@@ -3,8 +3,15 @@ import { unwrapNextImageUrl } from "@/lib/unwrap-image-url";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
-/** 본문 수신까지 제한 시간에 포함하고, 실제로 해독한 사진만 카드용 JPG로 반환한다. */
-export async function fetchRemoteImage(url: string, timeoutMs = 12000, articleUrl?: string, layout: "newsletter" | "newsroom" = "newsletter"): Promise<Buffer | null> {
+// 큰 포스터(예: 4961×7016 ≈ 35M픽셀)가 한도에 걸려 로고로 대체되던 문제 — JPEG는 축소하며 읽어 메모리 부담이 작다.
+const MAX_INPUT_PIXELS = 80_000_000;
+
+/**
+ * 본문 수신까지 제한 시간에 포함하고, 실제로 해독한 사진만 카드용 JPG로 반환한다.
+ * crop: 카드 비율(2:1)로 자를 때 어느 부분을 남길지. "centre"(기본)는 가운데, "attention"은 가장 눈에 띄는 영역
+ * (세로 포스터에서 제목 쪽을 잘 살림). 행사 Pick 이미지는 attention, 기사 카드는 기존대로 centre.
+ */
+export async function fetchRemoteImage(url: string, timeoutMs = 12000, articleUrl?: string, layout: "newsletter" | "newsroom" = "newsletter", crop: "centre" | "attention" = "centre"): Promise<Buffer | null> {
   let parsed: URL;
   try { parsed = new URL(url.trim()); } catch { return null; }
   if (!/^https?:$/.test(parsed.protocol)) return null;
@@ -61,7 +68,7 @@ export async function fetchRemoteImage(url: string, timeoutMs = 12000, articleUr
           reader.releaseLock();
         }
         if (Date.now() >= deadline) return null;
-        const image = sharp(Buffer.concat(chunks), { limitInputPixels: 20_000_000, failOn: "warning" });
+        const image = sharp(Buffer.concat(chunks), { limitInputPixels: MAX_INPUT_PIXELS, failOn: "warning" });
         const metadata = await image.metadata();
         if (!metadata.format || !["jpeg", "png", "webp", "gif", "heif", "avif"].includes(metadata.format) ||
             (metadata.width ?? 0) < 5 || (metadata.height ?? 0) < 5) continue;
@@ -69,7 +76,7 @@ export async function fetchRemoteImage(url: string, timeoutMs = 12000, articleUr
         return await image.rotate()
           .resize(layout === "newsroom"
             ? { width: 1600, height: 1600, fit: "inside", withoutEnlargement: true }
-            : { width: 510, height: 258, fit: "cover", position: "centre" })
+            : { width: 510, height: 258, fit: "cover", position: crop === "attention" ? sharp.strategy.attention : "centre" })
           .flatten({ background: "#EEEBE5" }).jpeg({ quality: 85 })
           .timeout({ seconds: 2 }).toBuffer();
       } catch (err) {

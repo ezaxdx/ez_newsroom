@@ -83,7 +83,8 @@ export async function GET(req: NextRequest) {
     } });
   }
 
-  const buffer = await fetchRemoteImage(url, 12000, req.nextUrl.searchParams.get("ref") ?? undefined);
+  const crop = req.nextUrl.searchParams.get("crop") === "attention" ? "attention" : "centre";
+  const buffer = await fetchRemoteImage(url, 12000, req.nextUrl.searchParams.get("ref") ?? undefined, "newsletter", crop);
   if (buffer) {
     return new NextResponse(new Uint8Array(buffer), {
       status: 200,

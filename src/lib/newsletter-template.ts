@@ -104,7 +104,8 @@ async function storedImageExists(url: string): Promise<boolean> {
   } catch { return false; }
 }
 
-export async function resolveNewsImage(image_url: string | null, site_url: string, articleUrl?: string): Promise<ResolvedImage> {
+// crop: "attention"이면 카드 비율로 자를 때 눈에 띄는 영역을 남긴다(행사 Pick용). 저장 경로를 분리해 기사 카드의 가운데 자르기 저장본과 섞이지 않게 한다.
+export async function resolveNewsImage(image_url: string | null, site_url: string, articleUrl?: string, crop: "centre" | "attention" = "centre"): Promise<ResolvedImage> {
   if (!image_url) return { src: null, reachable: false };
   let source: URL;
   try { source = new URL(image_url.trim(), site_url); } catch { return { src: null, reachable: false }; }
@@ -115,11 +116,11 @@ export async function resolveNewsImage(image_url: string | null, site_url: strin
 
   const storageUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const storageKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const path = `articles/v2/${createHash("sha256").update(source.href).digest("hex")}.jpg`;
+  const path = `${crop === "attention" ? "articles/v2-attn" : "articles/v2"}/${createHash("sha256").update(source.href).digest("hex")}.jpg`;
   const publicUrl = storageUrl ? `${storageUrl.replace(/\/$/, "")}/storage/v1/object/public/${IMAGE_BUCKET}/${path}` : null;
   if (publicUrl && await storedImageExists(publicUrl)) return { src: publicUrl, reachable: true };
 
-  const buffer = await fetchRemoteImage(source.href, 12000, articleUrl);
+  const buffer = await fetchRemoteImage(source.href, 12000, articleUrl, "newsletter", crop);
   if (buffer && storageUrl && storageKey && publicUrl) {
     try {
       const storage = createClient(storageUrl, storageKey, {
@@ -141,6 +142,7 @@ export async function resolveNewsImage(image_url: string | null, site_url: strin
   // 확보·저장에 실패해도 열람 시 프록시에서 다시 시도할 수 있도록 주소를 남긴다.
   const params = new URLSearchParams({ url: source.href, v: "4" });
   if (articleUrl) params.set("ref", articleUrl);
+  if (crop === "attention") params.set("crop", "attention");
   return { src: `${site_url}/api/image-proxy?${params}`, reachable: false };
 }
 
@@ -220,7 +222,7 @@ async function newsCard(item: NewsCard, vol: number, site_url: string): Promise<
 
 // ── Pick 행사 카드 ────────────────────────────────────────
 async function pickCard(ev: EventCard, vol: number, site_url: string): Promise<string> {
-  const { src: proxied, reachable } = await resolveNewsImage(ev.image_url ?? null, site_url, ev.website ?? undefined);
+  const { src: proxied, reachable } = await resolveNewsImage(ev.image_url ?? null, site_url, ev.website ?? undefined, "attention");
   // 뉴스 카드와 동일하게 서버에서 잘라낸 이미지를 카드 전체에 표시한다.
   const img = proxied
     ? `${reachable ? "" : `<!--IMG_FALLBACK:${ev.name}-->`}<table cellpadding="0" cellspacing="0" width="100%" style="width:100%;">
