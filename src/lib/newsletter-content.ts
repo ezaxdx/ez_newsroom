@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { NewsCard, EventCard } from "@/lib/newsletter-template";
 import { scoreEvent, WEEKLY_LIST_MIN_SCORE, WEEKLY_EXCLUDE_KEYWORDS, type ScoringContext } from "@/lib/event-score";
 import { calcLastScheduledRun } from "@/lib/schedule";
+import { loadEventImageCrops } from "@/lib/event-image";
 
 // ── 뉴스 ─────────────────────────────────────────────────────────────
 
@@ -57,6 +58,7 @@ export type FeaturedEventRaw = {
   id: string; event_name: string; start_date: string; end_date: string | null;
   venue: string | null; website: string | null; image_url: string | null; description: string | null;
   industry?: string | null; category?: string | null; organizer?: string | null;
+  image_crop?: number | null; // 메일에서 이미지를 자를 위치(0~100). null이면 attention
 };
 
 type PoolEvent = {
@@ -67,6 +69,12 @@ type PoolEvent = {
 
 const NEAR_TERM_DAYS = 30;       // 추천 행사는 발송 시점 기준 30일 이내 행사만
 const FEATURED_SLOTS = 4;
+
+// 추천 행사마다 저장된 이미지 자르는 위치를 붙인다. 컬럼이 아직 없으면(마이그레이션 전) 빈 값이라 기존 동작을 그대로 유지한다.
+async function withCrops(supabase: SupabaseClient, rows: FeaturedEventRaw[]): Promise<FeaturedEventRaw[]> {
+  const crops = await loadEventImageCrops(supabase, rows.map((r) => r.id));
+  return rows.map((r) => ({ ...r, image_crop: crops.get(r.id) ?? null }));
+}
 
 const normalizeVenue = (venue: string) => venue.replace(/\(.*?\)/g, "").replace(/[A-Za-z]/g, "").replace(/\s+/g, "").trim();
 const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 24 * 60 * 60 * 1000).toISOString().split("T")[0];
@@ -92,7 +100,7 @@ export async function selectEvents(supabase: SupabaseClient, opts: {
       .map((e) => ({ ...e, event_name: e.event_name ?? "", start_date: e.start_date ?? todayStr }))
       .sort((a, b) => a.start_date.localeCompare(b.start_date));
     const upcoming = await weeklyList(supabase, { today, scoring, todayStr, endOfWeekStr, excludeIds: new Set(featuredRaw.map((e) => e.id)) });
-    return { featuredRaw, upcoming, debug: { reused: true } };
+    return { featuredRaw: await withCrops(supabase, featuredRaw), upcoming, debug: { reused: true } };
   }
 
   // 후보 풀 — 공개 + 동시개최 제외(대표 행사만) + 30일 이내
@@ -157,7 +165,7 @@ export async function selectEvents(supabase: SupabaseClient, opts: {
 
   const upcoming = weeklyFromScored(scored, new Set(featuredRaw.map((e) => e.id)), endOfWeekStr);
   return {
-    featuredRaw, upcoming,
+    featuredRaw: await withCrops(supabase, featuredRaw), upcoming,
     debug: { manual: manualPicks.map((e) => e.event_name), auto: autoPicks.map((e) => `${e.event_name}(${e._score})`), pool: scored.length },
   };
 }

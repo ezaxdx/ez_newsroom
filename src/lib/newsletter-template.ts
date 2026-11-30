@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import { fetchRemoteImage } from "@/lib/fetch-remote-image";
+import { fetchRemoteImage, type CropSpec } from "@/lib/fetch-remote-image";
 import { newsletterSubject } from "@/lib/config";
 
 export type NewsCard = {
@@ -19,6 +19,7 @@ export type EventCard = {
   image_url?: string | null;
   website: string | null;
   description?: string | null;
+  image_crop?: number | null; // 카드로 자를 때 위치(0~100). null이면 attention
 };
 
 // 발송 시점에 수신자 id로 치환되는 자리표시자 (gmail-sender.ts 참고)
@@ -105,8 +106,9 @@ async function storedImageExists(url: string): Promise<boolean> {
 }
 
 // crop: "attention"이면 카드 비율로 자를 때 눈에 띄는 영역을 남긴다(행사 Pick용). 저장 경로를 분리해 기사 카드의 가운데 자르기 저장본과 섞이지 않게 한다.
-export async function resolveNewsImage(image_url: string | null, site_url: string, articleUrl?: string, crop: "centre" | "attention" = "centre"): Promise<ResolvedImage> {
+export async function resolveNewsImage(image_url: string | null, site_url: string, articleUrl?: string, crop: CropSpec = "centre"): Promise<ResolvedImage> {
   if (!image_url) return { src: null, reachable: false };
+  const cropKey: CropSpec = typeof crop === "number" ? Math.round(crop) : crop;
   let source: URL;
   try { source = new URL(image_url.trim(), site_url); } catch { return { src: null, reachable: false }; }
   if (!/^https?:$/.test(source.protocol)) return { src: null, reachable: false };
@@ -116,11 +118,14 @@ export async function resolveNewsImage(image_url: string | null, site_url: strin
 
   const storageUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const storageKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const path = `${crop === "attention" ? "articles/v2-attn" : "articles/v2"}/${createHash("sha256").update(source.href).digest("hex")}.jpg`;
+  const hash = createHash("sha256").update(source.href).digest("hex");
+  const path = typeof cropKey === "number" ? `articles/v2-crop/${hash}-${cropKey}.jpg`
+    : cropKey === "attention" ? `articles/v2-attn/${hash}.jpg`
+    : `articles/v2/${hash}.jpg`;
   const publicUrl = storageUrl ? `${storageUrl.replace(/\/$/, "")}/storage/v1/object/public/${IMAGE_BUCKET}/${path}` : null;
   if (publicUrl && await storedImageExists(publicUrl)) return { src: publicUrl, reachable: true };
 
-  const buffer = await fetchRemoteImage(source.href, 12000, articleUrl, "newsletter", crop);
+  const buffer = await fetchRemoteImage(source.href, 12000, articleUrl, "newsletter", cropKey);
   if (buffer && storageUrl && storageKey && publicUrl) {
     try {
       const storage = createClient(storageUrl, storageKey, {
@@ -142,7 +147,7 @@ export async function resolveNewsImage(image_url: string | null, site_url: strin
   // 확보·저장에 실패해도 열람 시 프록시에서 다시 시도할 수 있도록 주소를 남긴다.
   const params = new URLSearchParams({ url: source.href, v: "4" });
   if (articleUrl) params.set("ref", articleUrl);
-  if (crop === "attention") params.set("crop", "attention");
+  if (cropKey !== "centre") params.set("crop", String(cropKey));
   return { src: `${site_url}/api/image-proxy?${params}`, reachable: false };
 }
 
@@ -222,7 +227,7 @@ async function newsCard(item: NewsCard, vol: number, site_url: string): Promise<
 
 // ── Pick 행사 카드 ────────────────────────────────────────
 async function pickCard(ev: EventCard, vol: number, site_url: string): Promise<string> {
-  const { src: proxied, reachable } = await resolveNewsImage(ev.image_url ?? null, site_url, ev.website ?? undefined, "attention");
+  const { src: proxied, reachable } = await resolveNewsImage(ev.image_url ?? null, site_url, ev.website ?? undefined, ev.image_crop ?? "attention");
   // 뉴스 카드와 동일하게 서버에서 잘라낸 이미지를 카드 전체에 표시한다.
   const img = proxied
     ? `${reachable ? "" : `<!--IMG_FALLBACK:${ev.name}-->`}<table cellpadding="0" cellspacing="0" width="100%" style="width:100%;">

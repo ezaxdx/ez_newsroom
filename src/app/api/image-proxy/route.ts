@@ -3,7 +3,7 @@ import { readFile } from "fs/promises";
 import path from "path";
 import { createHash } from "crypto";
 import { createClient } from "@supabase/supabase-js";
-import { fetchRemoteImage } from "@/lib/fetch-remote-image";
+import { fetchRemoteImage, type CropSpec } from "@/lib/fetch-remote-image";
 
 /**
  * 외부 이미지 프록시
@@ -83,7 +83,11 @@ export async function GET(req: NextRequest) {
     } });
   }
 
-  const crop = req.nextUrl.searchParams.get("crop") === "attention" ? "attention" : "centre";
+  // crop: "attention" | 0~100 숫자(저장된 자르는 위치) | 없으면 가운데
+  const cropParam = req.nextUrl.searchParams.get("crop");
+  const crop: CropSpec = cropParam === "attention" ? "attention"
+    : cropParam && /^\d+(\.\d+)?$/.test(cropParam) ? Math.min(100, Math.max(0, Number(cropParam)))
+    : "centre";
   const buffer = await fetchRemoteImage(url, 12000, req.nextUrl.searchParams.get("ref") ?? undefined, "newsletter", crop);
   if (buffer) {
     return new NextResponse(new Uint8Array(buffer), {

@@ -38,7 +38,7 @@ export async function GET() {
   );
   const featuredEvents: EventCard[] = featuredRaw.map((e) => ({
     name: e.event_name, start_date: e.start_date, end_date: e.end_date, venue: e.venue,
-    image_url: e.image_url, website: e.website, description: descMap[e.id] ?? null,
+    image_url: e.image_url, website: e.website, description: descMap[e.id] ?? null, image_crop: e.image_crop ?? null,
   }));
 
   const kst = new Date(today.getTime() + 9 * 60 * 60 * 1000);

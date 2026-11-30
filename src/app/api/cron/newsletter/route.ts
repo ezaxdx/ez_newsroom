@@ -89,7 +89,7 @@ export async function GET(req: NextRequest) {
   );
   const featuredEvents: EventCard[] = featuredRaw.map((e) => ({
     name: e.event_name, start_date: e.start_date, end_date: e.end_date, venue: e.venue,
-    image_url: e.image_url, website: e.website, description: descMap[e.id] ?? null,
+    image_url: e.image_url, website: e.website, description: descMap[e.id] ?? null, image_crop: e.image_crop ?? null,
   }));
 
   // Vol 번호 — 수동 발송과 같은 기준 (발송·부분발송된 호 중 최대 + 1)
