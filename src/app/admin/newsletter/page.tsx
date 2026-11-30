@@ -5,6 +5,8 @@ import { Trash2, ToggleLeft, ToggleRight, Plus, Loader2, Sparkles, CheckCircle, 
 import NewsletterSchedule from "@/components/admin/NewsletterSchedule";
 import HelpPanel, { HelpTrigger, Section, Item, Indent, Note } from "@/components/admin/HelpPanel";
 import SectionInfoModal from "@/components/admin/SectionInfoModal";
+import PickImagePanel from "@/components/admin/PickImagePanel";
+import CropCriteriaCard from "@/components/admin/CropCriteriaCard";
 import { useTabParam } from "@/lib/useTabParam";
 import { extractContacts, type ParsedContact } from "@/lib/subscriber-excel";
 import { DEFAULT_EDITORIAL_PROMPT } from "@/lib/editorial-prompt";
@@ -1721,7 +1723,12 @@ export default function NewsletterPage() {
               </div>
             )}
 
-            {/* ── 행사 이미지 관리 ── */}
+            {/* ── 이번 호 Pick 이미지: 카드 모양 미리보기·판정·끌어서 자르기·후보 고르기 ── */}
+            <div style={{ ...cardStyle, marginTop: 8 }}>
+              <PickImagePanel />
+            </div>
+
+            {/* ── 행사 이미지 관리 (기존: 90일 이내 모든 후보 행사의 주소 직접 입력) ── */}
             <div style={{ ...cardStyle, marginTop: 8 }}>
               <button
                 onClick={() => {
@@ -1736,7 +1743,7 @@ export default function NewsletterPage() {
                 }}
               >
                 <span style={{ display: "inline-block", transform: imageEditorOpen ? "rotate(90deg)" : "none", transition: "transform 0.15s" }}>▸</span>
-                <span>EZ Letter Pick 이미지 관리</span>
+                <span>다른 행사 이미지 관리 (주소 직접 입력)</span>
               </button>
 
               {imageEditorOpen && (
@@ -2017,6 +2024,9 @@ export default function NewsletterPage() {
                 </div>
               )}
             </div>
+
+            {/* ── 이미지 자르기 기준(AI) ── */}
+            <CropCriteriaCard />
 
             {/* ── 자동 발송 설정 아코디언 ── */}
             <div style={{ ...cardStyle, marginTop: 8 }}>
