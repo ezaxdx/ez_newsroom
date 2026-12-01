@@ -2,7 +2,7 @@
 
 // 이번 호 만들기 아래 바 — 지금 미리보기를 최대 5명에게만 먼저 보내 보는 테스트 발송
 import { useState } from "react";
-import { Send } from "lucide-react";
+import { Send, X } from "lucide-react";
 
 const STORAGE_KEY = "newsletter-test-send-to";
 const MAX = 5;
@@ -56,7 +56,13 @@ export default function NewsletterTestSend({ html, subject, disabled }: { html: 
         <div style={{ position: "absolute", bottom: "calc(100% + 8px)", right: 0, width: 360, maxWidth: "85vw", zIndex: 30, padding: 14, borderRadius: 10,
           background: "var(--surface-container-lowest)", border: "1px solid var(--surface-container-highest)",
           boxShadow: "0 8px 24px color-mix(in srgb, var(--on-surface) 12%, transparent)" }}>
-          <p style={{ margin: "0 0 4px", fontSize: 13, fontWeight: 600 }}>테스트 발송</p>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+            <p style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>테스트 발송</p>
+            <button type="button" aria-label="테스트 발송 닫기" onClick={() => setOpen(false)}
+              style={{ display: "inline-flex", background: "none", border: "none", padding: 2, cursor: "pointer", color: "var(--on-surface-variant)" }}>
+              <X size={16} />
+            </button>
+          </div>
           <p style={{ margin: "0 0 10px", fontSize: 12, color: "var(--on-surface-variant)" }}>지금 미리보기를 입력한 주소로만 보내요. 발송 이력에는 남지 않아요.</p>
           <textarea value={to} onChange={(e) => setTo(e.target.value)} rows={2}
             placeholder={`받을 이메일 주소 (여러 명은 쉼표나 줄바꿈으로 구분, 최대 ${MAX}명)`}
