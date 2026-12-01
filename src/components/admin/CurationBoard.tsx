@@ -865,20 +865,28 @@ export default function CurationBoard({
         <div className="flex flex-col gap-2">
           {tab === "live" && filtered.length > 0
             ? (() => {
-                let prevCat = "";
-                return filtered.map((item, idx) => {
-                  const showHeader = item.category !== prevCat && filterCat === "ALL";
-                  if (showHeader) prevCat = item.category;
+                // 카테고리마다 머리글 띠가 있는 묶음으로 보여 준다 (전체 보기일 때)
+                const groups: { cat: string; rows: { item: NewsItem; idx: number }[] }[] = [];
+                filtered.forEach((item, idx) => {
+                  const last = groups[groups.length - 1];
+                  if (last && last.cat === item.category) last.rows.push({ item, idx });
+                  else groups.push({ cat: item.category, rows: [{ item, idx }] });
+                });
+                if (filterCat !== "ALL") return groups.flatMap((g) => g.rows.map(({ item, idx }) => card(item, idx)));
+                return groups.map((g) => {
+                  const top = topNewsMap.get(g.cat);
                   return (
-                    <div key={item.id}>
-                      {showHeader && (
-                        <div className="flex items-center gap-3 mt-3 mb-1 first:mt-0">
-                          <span className="text-xs font-semibold" style={{ color: "var(--on-surface-variant)" }}>{item.category}</span>
-                          <div className="flex-1 h-px" style={{ background: "var(--surface-container-highest)" }} />
-                        </div>
-                      )}
-                      {card(item, idx)}
-                    </div>
+                    <section key={g.cat} className="mb-4">
+                      <div className="flex items-center gap-3 px-4 py-2 rounded-lg mb-2"
+                        style={{ background: "var(--surface-container-high)", borderLeft: "4px solid var(--on-surface)" }}>
+                        <span className="text-sm font-bold">{g.cat}</span>
+                        <span className="text-xs" style={{ color: "var(--on-surface-variant)" }}>{g.rows.length}건</span>
+                        {top && <span className="text-xs truncate ml-auto" style={{ color: "var(--on-surface-variant)", maxWidth: "60%" }} title={top.title}>TOP · {top.title}</span>}
+                      </div>
+                      <div className="flex flex-col gap-2 pl-3" style={{ borderLeft: "1px solid var(--surface-container-highest)", marginLeft: 2 }}>
+                        {g.rows.map(({ item, idx }) => card(item, idx))}
+                      </div>
+                    </section>
                   );
                 });
               })()
