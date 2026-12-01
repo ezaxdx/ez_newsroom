@@ -5,12 +5,13 @@ import type React from "react";
 import { useRouter } from "next/navigation";
 import {
   GripVertical, Eye, EyeOff, ArrowUp, ArrowDown, Trash2,
-  Sparkles, Loader2, RefreshCw, TrendingUp, Pencil, ChevronDown, MoreHorizontal, Search,
+  Sparkles, Loader2, RefreshCw, TrendingUp, Pencil, ChevronDown, Search,
 } from "lucide-react";
 import { NewsItem } from "@/lib/types";
 import ArticleImg from "@/components/newsroom/ArticleImg";
 import { calcLastScheduledRun } from "@/lib/schedule";
 import { HelpTriggerConnected } from "@/components/admin/HelpPanel";
+import { Button, Chip, Badge, RowMenu, Modal, Field, Tabs, PageHeader, EmptyState as EmptyBox } from "@/components/admin/ui";
 import SettingsCard from "@/components/admin/SettingsCard";
 import CategoryEditor, { CategoryChangeDialog, CATEGORY_OPTIONS } from "@/components/admin/CategoryEditor";
 import { useTabParam } from "@/lib/useTabParam";
@@ -95,7 +96,6 @@ export default function CurationBoard({
   const [orderHistory, setOrderHistory] = useState<OrderHistory[]>([]);
   const [historyBusy, setHistoryBusy] = useState(false);
   const [historyError, setHistoryError] = useState("");
-  const [toolsOpen, setToolsOpen] = useState(false);
   const [toolPanel, setToolPanel] = useState<"history" | "restore" | "archive" | null>(null);
   const [query, setQuery] = useState("");
   const [observedAt] = useState(() => Date.now());
@@ -674,7 +674,6 @@ export default function CurationBoard({
   };
 
   const openTool = (panel: "history" | "restore" | "archive") => {
-    setToolsOpen(false);
     setToolPanel((cur) => (cur === panel ? null : panel));
     if (panel === "history" && toolPanel !== "history") void loadOrderHistory();
   };
@@ -711,63 +710,36 @@ export default function CurationBoard({
     staging: "직접 검토해서 발행할 기사",
     archive: "지난 회차 · 재발행하면 메인으로",
   };
-  const panelBox: React.CSSProperties = { background: "var(--surface-container-lowest)", border: "1px solid var(--surface-container-highest)", borderRadius: 10 };
-  const barBtn: React.CSSProperties = { height: 30, padding: "0 12px", borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" };
-
   return (
     <div>
       {/* 헤더 — 제목, 마지막 실행 요약, 실행·도구 */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight m-0 flex items-center gap-2">큐레이션 보드 <HelpTriggerConnected /></h2>
-          <p className="text-sm m-0 mt-0.5" style={{ color: "var(--on-surface-variant)" }}>
-            {lastRun
-              ? `마지막 실행 ${formatKSTDateTime(Date.parse(lastRun.run_at))} · 발행 ${lastRun.published} · 대기 ${lastRun.staged} · 실패 ${lastRun.failed}`
-              : "드래그로 순서를 조정하고 발행 상태를 관리합니다"}
-          </p>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <button
-            onClick={handleRunCuration}
-            disabled={running || archiving}
-            className="flex items-center gap-2 h-9 px-4 rounded-md text-sm font-semibold disabled:opacity-50 transition-opacity hover:opacity-80 whitespace-nowrap"
-            style={{ background: "var(--surface-container-lowest)", color: "var(--on-surface)", border: "1px solid var(--surface-container-highest)", cursor: "pointer" }}
-          >
+      <PageHeader
+        title="큐레이션 보드"
+        help={<HelpTriggerConnected />}
+        desc={lastRun
+          ? `마지막 실행 ${formatKSTDateTime(Date.parse(lastRun.run_at))} · 발행 ${lastRun.published} · 대기 ${lastRun.staged} · 실패 ${lastRun.failed}`
+          : "드래그로 순서를 조정하고 발행 상태를 관리합니다"}
+        actions={<>
+          <Button onClick={handleRunCuration} disabled={running || archiving}>
             {running ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
             {running ? "수집 중..." : "AI 큐레이션 실행"}
-          </button>
-          <div className="relative">
-            <button onClick={() => setToolsOpen((o) => !o)} aria-expanded={toolsOpen}
-              className="flex items-center gap-1.5 h-9 px-3 rounded-md text-sm font-semibold whitespace-nowrap"
-              style={{ background: "var(--surface-container-lowest)", color: "var(--on-surface)", border: "1px solid var(--surface-container-highest)", cursor: "pointer" }}>
-              도구 <ChevronDown size={13} />
-            </button>
-            {toolsOpen && (
-              <>
-                <div className="fixed inset-0 z-10" onClick={() => setToolsOpen(false)} />
-                <div className="absolute right-0 z-20 mt-1 py-1 rounded-lg" style={{ ...panelBox, minWidth: 190, boxShadow: "0 8px 24px color-mix(in srgb, var(--on-surface) 12%, transparent)" }}>
-                  {([["history", "순서 변경 기록"], ["restore", "저장 오류 복구"], ...(temporaryArchiveEnabled ? [["archive", "이전 회차 아카이빙 (임시)"]] : [])] as [string, string][]).map(([key, text]) => (
-                    <button key={key} onClick={() => openTool(key as "history" | "restore" | "archive")}
-                      style={{ display: "block", width: "100%", textAlign: "left", padding: "8px 14px", fontSize: 13, background: "none", border: "none", cursor: "pointer", color: "var(--on-surface)" }}>
-                      {text}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      </div>
+          </Button>
+          <RowMenu
+            trigger={<>도구 <ChevronDown size={13} /></>}
+            items={(([["history", "순서 변경 기록"], ["restore", "저장 오류 복구"], ...(temporaryArchiveEnabled ? [["archive", "이전 회차 아카이빙 (임시)"]] : [])] as [string, string][])).map(([key, text]) => ({ label: text, onClick: () => openTool(key as "history" | "restore" | "archive") }))}
+          />
+        </>}
+      />
 
       {orderNotice && <p role="status" className="text-sm mb-3" style={{ color: "var(--on-surface-variant)" }}>{orderNotice}</p>}
       {runResult && (
-        <div className="mb-3 px-4 py-2.5 rounded-lg text-sm" style={{ ...panelBox, color: "var(--on-surface)" }}>{runResult}</div>
+        <div className="adm-card mb-3 px-4 py-2.5 text-sm">{runResult}</div>
       )}
 
       {/* 도구 패널 */}
       {toolPanel === "history" && (
-        <div className="mb-4 p-4 text-sm" style={panelBox}>
-          <div className="flex items-center justify-between mb-2"><b>순서 변경 기록 · 최근 10건</b><button onClick={() => setToolPanel(null)} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--on-surface-variant)", fontSize: 12 }}>닫기</button></div>
+        <div className="adm-card mb-4 p-4 text-sm">
+          <div className="flex items-center justify-between mb-2"><b>순서 변경 기록 · 최근 10건</b><Button variant="ghost" size="sm" onClick={() => setToolPanel(null)}>닫기</Button></div>
           <div className="space-y-3">
             {historyBusy && <p className="m-0">불러오는 중...</p>}{historyError && <p role="alert" className="m-0">{historyError}</p>}
             {!historyBusy && !historyError && orderHistory.length === 0 && <p className="m-0">저장된 순서 변경 기록이 없습니다.</p>}
@@ -784,22 +756,19 @@ export default function CurationBoard({
         </div>
       )}
       {toolPanel === "restore" && (
-        <div className="mb-4 p-4 text-sm" style={panelBox}>
-          <div className="flex items-center justify-between mb-2"><b>저장 오류 복구</b><button onClick={() => setToolPanel(null)} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--on-surface-variant)", fontSize: 12 }}>닫기</button></div>
+        <div className="adm-card mb-4 p-4 text-sm">
+          <div className="flex items-center justify-between mb-2"><b>저장 오류 복구</b><Button variant="ghost" size="sm" onClick={() => setToolPanel(null)}>닫기</Button></div>
           <p className="m-0">저장 시 이 탭에 임시 보관한 편집안을 불러옵니다. 같은 회차에서만 복구할 수 있습니다.</p>
-          <button type="button" disabled={saving} onClick={restoreDraft} style={{ ...barBtn, marginTop: 10, opacity: saving ? 0.5 : 1 }}>임시 편집안 불러오기</button>
+          <Button className="mt-2.5" disabled={saving} onClick={restoreDraft}>임시 편집안 불러오기</Button>
         </div>
       )}
       {toolPanel === "archive" && temporaryArchiveEnabled && (
-        <div className="mb-4 p-4 text-sm" style={panelBox}>
-          <div className="flex items-center justify-between mb-2"><b>이전 회차 아카이빙 (임시)</b><button onClick={() => setToolPanel(null)} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--on-surface-variant)", fontSize: 12 }}>닫기</button></div>
+        <div className="adm-card mb-4 p-4 text-sm">
+          <div className="flex items-center justify-between mb-2"><b>이전 회차 아카이빙 (임시)</b><Button variant="ghost" size="sm" onClick={() => setToolPanel(null)}>닫기</Button></div>
           <p className="m-0 mb-2 text-xs" style={{ color: "var(--on-surface-variant)" }}>자동 발행 실패 시 수동 발행을 준비하는 임시 기능입니다. 최근 예약 시각 이전 기사만 아카이브로 넘깁니다.</p>
           <div className="flex gap-3 items-center flex-wrap">
-            <button onClick={() => void handleArchiveEdition()} disabled={archiving || saving || running} style={{ ...barBtn, opacity: archiving || saving || running ? 0.5 : 1 }}>
-              {archiving ? "처리 중…" : "이전 회차 아카이빙"}
-            </button>
-            <button onClick={() => void handleArchiveEdition(true)} disabled={archiving || saving || running}
-              className="text-xs underline disabled:opacity-50" style={{ background: "none", border: "none", color: "var(--on-surface-variant)", cursor: "pointer" }}>임시 기능 종료</button>
+            <Button onClick={() => void handleArchiveEdition()} disabled={archiving || saving || running}>{archiving ? "처리 중…" : "이전 회차 아카이빙"}</Button>
+            <button type="button" onClick={() => void handleArchiveEdition(true)} disabled={archiving || saving || running} className="adm-textlink disabled:opacity-50" style={{ fontSize: "var(--adm-fs-sm)" }}>임시 기능 종료</button>
           </div>
         </div>
       )}
@@ -809,16 +778,14 @@ export default function CurationBoard({
         {tabMeta.map(({ key, label, count }) => {
           const on = tab === key;
           return (
-            <button key={key} type="button" aria-pressed={on}
-              onClick={() => { setTab(key); setSelectedIds(new Set()); }}
-              className="rounded-lg px-4 py-3 text-left"
-              style={{ background: "var(--surface-container-lowest)", border: `1px solid ${on ? "var(--on-surface)" : "var(--surface-container-highest)"}`, cursor: "pointer", color: "var(--on-surface)" }}>
-              <p className="text-[0.72rem] m-0 font-semibold" style={{ color: "var(--on-surface-variant)" }}>{label}</p>
-              <p className="text-xl font-bold m-0 mt-0.5">
+            <button key={key} type="button" aria-pressed={on} className="adm-kpi"
+              onClick={() => { setTab(key); setSelectedIds(new Set()); }}>
+              <p className="adm-kpi__label">{label}</p>
+              <p className="adm-kpi__value">
                 {count}건
                 {key === "staging" && newStaging > 0 && <span className="text-xs font-semibold ml-2" style={{ color: "var(--color-warning-fg)" }}>신규 {newStaging}</span>}
               </p>
-              <p className="text-[0.7rem] m-0 mt-0.5" style={{ color: "var(--on-surface-variant)" }}>{kpiSub[key]}</p>
+              <p className="adm-kpi__sub">{kpiSub[key]}</p>
             </button>
           );
         })}
@@ -847,28 +814,20 @@ export default function CurationBoard({
         {["ALL", ...CATEGORIES].map((cat) => {
           const on = filterCat === cat;
           return (
-            <button key={cat} onClick={() => setFilterCat(cat)}
-              style={{ padding: "3px 11px", borderRadius: 20, fontSize: 12, cursor: "pointer",
-                border: `1px solid ${on ? "var(--on-surface)" : "var(--surface-container-highest)"}`,
-                background: on ? "var(--on-surface)" : "var(--surface-container-lowest)",
-                color: on ? "var(--surface-container-lowest)" : "var(--on-surface)" }}>
-              {cat === "ALL" ? "전체" : cat} {catCount(cat)}
-            </button>
+            <Chip key={cat} active={on} count={catCount(cat)} onClick={() => setFilterCat(cat)}>{cat === "ALL" ? "전체" : cat}</Chip>
           );
         })}
-        <div className="relative ml-auto">
-          <Search size={14} className="absolute" style={{ left: 10, top: 9, color: "var(--on-surface-variant)", pointerEvents: "none" }} />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="제목 검색" aria-label="제목 검색"
-            className="h-8 pl-8 pr-3 rounded-md text-sm outline-none w-56"
-            style={{ background: "var(--surface-container-lowest)", border: "1px solid color-mix(in srgb, var(--on-surface) 28%, transparent)", color: "var(--on-surface)" }} />
+        <div className="adm-search ml-auto">
+          <Search size={14} />
+          <input className="adm-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="제목 검색" aria-label="제목 검색" />
         </div>
       </div>
       {reorderDisabled && tab === "live" && <p className="text-xs m-0 mb-3" style={{ color: "var(--on-surface-variant)" }}>검색 중에는 순서를 바꿀 수 없어요. 검색어를 지우면 다시 바꿀 수 있어요.</p>}
 
       {/* ── 대기열 일괄 처리 바 ── */}
       {tab === "staging" && filtered.length > 0 && (
-        <div className="mb-3 flex items-center gap-3 flex-wrap px-3 py-2 rounded-lg" style={panelBox}>
-          <label className="flex items-center gap-2 text-xs font-medium cursor-pointer" style={{ color: "var(--on-surface-variant)" }}>
+        <div className="adm-card mb-3 flex items-center gap-3 flex-wrap px-3 py-2 rounded-lg">
+          <label className="flex items-center gap-2 cursor-pointer" style={{ fontSize: "var(--adm-fs-sm)", fontWeight: 600, color: "var(--on-surface)" }}>
             <input
               type="checkbox"
               checked={filtered.length > 0 && filtered.every((i) => selectedIds.has(i.id))}
@@ -881,16 +840,8 @@ export default function CurationBoard({
             {selectedIds.size > 0 ? `${selectedIds.size}건 선택됨` : "품질점수 높은 순"}
           </span>
           <div className="flex-1" />
-          <button onClick={bulkPublish} disabled={selectedIds.size === 0}
-            className="flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold disabled:opacity-40"
-            style={{ background: "var(--primary)", color: "var(--color-on-fill)", border: "none", cursor: selectedIds.size ? "pointer" : "default" }}>
-            <Eye size={13} /> 선택 발행
-          </button>
-          <button onClick={bulkDelete} disabled={selectedIds.size === 0}
-            className="flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold disabled:opacity-40"
-            style={{ background: "var(--surface-container-lowest)", color: "var(--color-danger-fg)", border: "1px solid var(--surface-container-highest)", cursor: selectedIds.size ? "pointer" : "default" }}>
-            <Trash2 size={13} /> 선택 삭제
-          </button>
+          <Button variant="primary" size="sm" onClick={bulkPublish} disabled={selectedIds.size === 0}><Eye size={13} /> 선택 발행</Button>
+          <Button variant="danger" size="sm" onClick={bulkDelete} disabled={selectedIds.size === 0}><Trash2 size={13} /> 선택 삭제</Button>
         </div>
       )}
 
@@ -950,7 +901,7 @@ export default function CurationBoard({
           ))}
           {archiveState?.error && (
             <p className="text-xs m-0" style={{ color: "var(--color-danger-fg)" }}>
-              {archiveState.error} <button onClick={() => void loadArchive(filterCat)} style={{ background: "none", border: "none", color: "var(--primary)", cursor: "pointer", textDecoration: "underline", fontSize: "inherit" }}>다시 시도</button>
+              {archiveState.error} <button type="button" className="adm-link" style={{ fontSize: "inherit" }} onClick={() => void loadArchive(filterCat)}>다시 시도</button>
             </p>
           )}
           {archiveState?.loaded && (
@@ -959,11 +910,9 @@ export default function CurationBoard({
                 {archiveState.total}건 중 {archive.length}건 표시
               </span>
               {archiveState.ids.length < archiveState.total && (
-                <button onClick={() => void loadArchive(filterCat)} disabled={archiveState.loading}
-                  className="h-8 px-4 rounded-md text-xs font-semibold disabled:opacity-50 flex items-center gap-2"
-                  style={{ background: "var(--surface-container-lowest)", color: "var(--on-surface)", border: "1px solid var(--surface-container-highest)", cursor: "pointer" }}>
+                <Button size="sm" onClick={() => void loadArchive(filterCat)} disabled={archiveState.loading}>
                   {archiveState.loading && <Loader2 size={12} className="animate-spin" />}더 보기 ({ARCHIVE_PAGE}건)
-                </button>
+                </Button>
               )}
             </div>
           )}
@@ -972,29 +921,22 @@ export default function CurationBoard({
 
       {/* ── 아래 고정 저장 바 — 변경이 있을 때만 나타남 ── */}
       {hasPendingChanges && (
-        <div className="flex items-center gap-3 flex-wrap mt-4"
-          style={{ position: "sticky", bottom: 12, zIndex: 20, background: "var(--on-surface)", color: "var(--surface-container-lowest)", borderRadius: 10, padding: "10px 14px", boxShadow: "0 8px 24px color-mix(in srgb, var(--on-surface) 28%, transparent)" }}>
+        <div className="adm-savebar">
           <span className="text-sm font-semibold">저장 안 한 변경이 있어요</span>
           <span className="text-xs" style={{ opacity: 0.75 }}>{changeParts.join(" · ")}</span>
           {orderChanged && (
             <>
-              <select aria-label="순서 변경 이유 (선택)" disabled={saving} value={orderReason} onChange={(e) => setOrderReason(e.target.value)}
-                className="h-8 rounded-md px-2 text-xs" style={{ background: "var(--surface-container-lowest)", color: "var(--on-surface)", border: "1px solid var(--surface-container-highest)" }}>
+              <select className="adm-input" aria-label="순서 변경 이유 (선택)" disabled={saving} value={orderReason} onChange={(e) => setOrderReason(e.target.value)}>
                 <option value="">순서 변경 이유 (선택)</option>
                 {Object.entries(ORDER_REASONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
-              <input aria-label="순서 변경 이유 메모 (선택)" disabled={saving} value={orderNote} onChange={(e) => setOrderNote(e.target.value)} maxLength={500}
-                placeholder="메모 (선택) 예: 연말이라 시장 전망을 읽으면 좋겠어서" title="개인 취향은 다음 자동 추천에 참고하지 않습니다."
-                className="h-8 rounded-md px-2 text-xs grow min-w-[160px]" style={{ background: "var(--surface-container-lowest)", color: "var(--on-surface)", border: "1px solid var(--surface-container-highest)", maxWidth: 360 }} />
+              <input className="adm-input grow min-w-[160px]" style={{ maxWidth: 360 }} aria-label="순서 변경 이유 메모 (선택)" disabled={saving} value={orderNote} onChange={(e) => setOrderNote(e.target.value)} maxLength={500}
+                placeholder="메모 (선택) 예: 연말이라 시장 전망을 읽으면 좋겠어서" title="개인 취향은 다음 자동 추천에 참고하지 않습니다." />
             </>
           )}
           <span className="ml-auto flex items-center gap-2">
-            <button type="button" onClick={revertAll} disabled={saving}
-              style={{ ...barBtn, background: "transparent", color: "var(--surface-container-lowest)", border: "1px solid color-mix(in srgb, var(--surface-container-lowest) 45%, transparent)", opacity: saving ? 0.5 : 1 }}>되돌리기</button>
-            <button type="button" onClick={handleSave} disabled={saving || archiving}
-              style={{ height: 30, padding: "0 16px", borderRadius: 6, fontSize: 12, fontWeight: 700, border: "none", background: "var(--surface-container-lowest)", color: "var(--on-surface)", cursor: saving || archiving ? "not-allowed" : "pointer", opacity: saving || archiving ? 0.5 : 1 }}>
-              {saving ? "저장 중..." : "변경사항 저장"}
-            </button>
+            <Button size="sm" onClick={revertAll} disabled={saving}>되돌리기</Button>
+            <Button size="sm" variant="primary" onClick={handleSave} disabled={saving || archiving}>{saving ? "저장 중..." : "변경사항 저장"}</Button>
           </span>
         </div>
       )}
@@ -1023,42 +965,32 @@ function RejectFitModal({ item, busy, error, onCancel, onConfirm }: {
   const [custom, setCustom] = useState("");
   const finalReason = reason === "직접 입력" ? custom.trim() : reason;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "rgba(0,0,0,0.35)" }} onClick={onCancel}>
-      <div className="w-full max-w-md rounded-xl p-5" style={{ background: "var(--surface-container-lowest)" }} onClick={(e) => e.stopPropagation()}>
-        <p className="font-bold text-sm m-0 mb-1" style={{ color: "var(--on-surface)" }}>부적합으로 표시</p>
-        <p className="text-xs m-0 mb-3 truncate" style={{ color: "var(--on-surface-variant)" }}>{item.title}</p>
-        <p className="text-xs m-0 mb-2" style={{ color: "var(--on-surface-variant)" }}>
+    <Modal
+      title="부적합으로 표시"
+      width={460}
+      onClose={onCancel}
+      error={error || null}
+      footer={<>
+        <Button onClick={onCancel}>취소</Button>
+        <Button variant="destructive" onClick={() => onConfirm(finalReason)} disabled={busy || !finalReason}>
+          {busy && <Loader2 size={12} className="animate-spin" />} 부적합으로 표시
+        </Button>
+      </>}
+    >
+      <div style={{ padding: "12px 0 8px" }}>
+        <p className="text-sm font-semibold m-0 mb-1 truncate" style={{ color: "var(--on-surface)" }}>{item.title}</p>
+        <p className="adm-hint">
           이 기사는 삭제되고, 제목과 사유가 다음 큐레이션의 적합성 판정 예시로 들어갑니다. 같은 기사는 다시 수집되지 않습니다.
           (중복·오류라서 지우는 거라면 일반 삭제를 쓰세요 — 학습되지 않습니다)
         </p>
         <div className="flex flex-wrap gap-1.5 mb-3">
-          {[...REJECT_REASONS, "직접 입력"].map((r) => (
-            <button key={r} onClick={() => setReason(r)}
-              className="px-2.5 py-1 rounded-full text-[0.72rem] font-semibold"
-              style={{
-                border: "1px solid var(--surface-container-highest)", cursor: "pointer",
-                background: reason === r ? "var(--on-surface)" : "transparent",
-                color: reason === r ? "var(--surface-container-lowest)" : "var(--on-surface-variant)",
-              }}>{r}</button>
-          ))}
+          {[...REJECT_REASONS, "직접 입력"].map((r) => <Chip key={r} active={reason === r} onClick={() => setReason(r)}>{r}</Chip>)}
         </div>
         {reason === "직접 입력" && (
-          <input value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={80} placeholder="예: 대학 홍보 기사"
-            className="w-full text-sm mb-3"
-            style={{ padding: "8px 10px", borderRadius: 6, border: "1px solid var(--surface-container-high)", background: "var(--surface-container-low)", color: "var(--on-surface)", outline: "none" }} />
+          <input className="adm-input" value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={80} placeholder="예: 대학 홍보 기사" />
         )}
-        {error && <p className="text-xs m-0 mb-2" style={{ color: "var(--color-danger-fg)" }}>{error}</p>}
-        <div className="flex justify-end gap-2">
-          <button onClick={onCancel} className="px-3 py-1.5 rounded-md text-xs font-semibold"
-            style={{ background: "var(--surface-container-highest)", color: "var(--on-surface-variant)", border: "none", cursor: "pointer" }}>취소</button>
-          <button onClick={() => onConfirm(finalReason)} disabled={busy || !finalReason}
-            className="flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-semibold"
-            style={{ background: "var(--color-danger)", color: "var(--color-on-fill)", border: "none", cursor: busy || !finalReason ? "default" : "pointer", opacity: busy || !finalReason ? 0.6 : 1 }}>
-            {busy && <Loader2 size={12} className="animate-spin" />} 부적합으로 표시
-          </button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -1099,37 +1031,33 @@ function EditArticlePanel({ item, focus, categoryOptions, saving, error, notice,
   useEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
   useEffect(() => { if (focus && detailState === "ready") classRef.current?.scrollIntoView({ block: "nearest" }); }, [focus, detailState]);
   const update = (key: keyof typeof fields, value: string) => setFields(previous => ({ ...previous, [key]: value }));
-  const inputStyle: React.CSSProperties = { background: "var(--surface-container-lowest)", border: "1px solid var(--surface-container-high)", borderRadius: 6, color: "var(--on-surface)", padding: "9px 11px", fontSize: "0.875rem", fontWeight: 400, lineHeight: 1.7, width: "100%", boxSizing: "border-box" };
   const valid = detailState === "ready" && !!fields.title.trim() && !!fields.summary_short.trim() && (!!fields.content_long.trim() || fields.content_long === baseline.content_long);
   return <div className="flex flex-col h-full min-h-0">
-    <div className="flex gap-2 flex-wrap p-4 border-b shrink-0" style={{ borderColor: "var(--surface-container-high)" }} role="tablist" aria-label="기사 편집 항목">
-      {([['content', '기사 내용'], ['image', '이미지·원문'], ['rewrite', '기사 다시 쓰기']] as const).map(([key, label]) =>
-        <button key={key} type="button" role="tab" aria-selected={pane === key} aria-controls={"edit-pane-" + item.id} disabled={saving} onClick={() => setPane(key)} className="px-3 py-2 rounded-md text-sm" style={{ background: pane === key ? "var(--primary)" : "var(--surface-container-highest)", color: pane === key ? "var(--on-primary)" : "var(--on-surface)" }}>{label}</button>)}
-    </div>
+    <Tabs className="shrink-0 px-4" value={pane} onChange={(v) => { if (!saving) setPane(v); }} items={[{ key: "content", label: "기사 내용" }, { key: "image", label: "이미지·원문" }, { key: "rewrite", label: "기사 다시 쓰기" }]} />
     <div className="overflow-y-auto p-4 sm:p-6 flex-1" id={"edit-pane-" + item.id} role="tabpanel" aria-label={pane === 'rewrite' ? '기사 다시 쓰기' : pane === 'image' ? '이미지·원문' : '기사 내용'}>
       {detailState === "loading" && <p role="status" className="text-sm">기사 내용을 불러오는 중…</p>}
       {detailState === "error" && <div role="alert" className="text-sm mb-4">기사 내용을 불러오지 못했습니다. <button type="button" className="underline" onClick={() => setReload(value => value + 1)}>다시 불러오기</button></div>}
       <fieldset disabled={saving || detailState !== "ready"} className="border-0 p-0 m-0 min-w-0 flex flex-col gap-4 disabled:opacity-60">
         {pane === "content" && <>
-          <label className="text-xs font-semibold">제목<textarea rows={2} className="block mt-2" value={fields.title} onChange={e => update('title', e.target.value)} style={inputStyle} /></label>
+          <Field label="제목"><textarea rows={2} className="adm-input" value={fields.title} onChange={e => update('title', e.target.value)} /></Field>
           <div ref={classRef} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <label className="text-xs font-semibold">카테고리<select className="block mt-2" value={fields.category} onChange={e => update('category', e.target.value)} style={inputStyle}>{[...new Set([...categoryOptions, fields.category])].map(value => <option key={value}>{value}</option>)}</select></label>
-            <label className="text-xs font-semibold">레벨<select className="block mt-2" value={fields.level} onChange={e => update('level', e.target.value)} style={inputStyle}>{['Beginner','Intermediate','Advanced'].map(value => <option key={value}>{value}</option>)}</select></label>
+            <Field label="카테고리"><select className="adm-input" value={fields.category} onChange={e => update('category', e.target.value)}>{[...new Set([...categoryOptions, fields.category])].map(value => <option key={value}>{value}</option>)}</select></Field>
+            <Field label="레벨"><select className="adm-input" value={fields.level} onChange={e => update('level', e.target.value)}>{['Beginner','Intermediate','Advanced'].map(value => <option key={value}>{value}</option>)}</select></Field>
           </div>
-          <label className="text-xs font-semibold">요약<textarea rows={3} className="block mt-2" value={fields.summary_short} onChange={e => update('summary_short', e.target.value)} style={inputStyle} /></label>
-          <label className="text-xs font-semibold">본문<textarea rows={8} className="block mt-2" value={fields.content_long} onChange={e => update('content_long', e.target.value)} style={inputStyle} /></label>
-          <label className="text-xs font-semibold">시사점<textarea rows={8} className="block mt-2" value={fields.implications} onChange={e => update('implications', e.target.value)} style={inputStyle} /></label>
+          <Field label="요약"><textarea rows={3} className="adm-input" value={fields.summary_short} onChange={e => update('summary_short', e.target.value)} /></Field>
+          <Field label="본문"><textarea rows={8} className="adm-input" value={fields.content_long} onChange={e => update('content_long', e.target.value)} /></Field>
+          <Field label="시사점"><textarea rows={8} className="adm-input" value={fields.implications} onChange={e => update('implications', e.target.value)} /></Field>
           <p className="text-xs m-0" style={{ color: "var(--on-surface-variant)" }}>여기서 카테고리·레벨을 바꾸면 분류 값만 저장됩니다. 글도 바꾸려면 ‘기사 다시 쓰기’를 선택하세요.</p>
         </>}
         {pane === "image" && <>
           <div className="relative rounded-lg overflow-hidden" style={{ aspectRatio: "16 / 9", background: "var(--surface-container-low)" }}><ArticleImg src={fields.image_url} alt="기사 대표 이미지" style={{ width: "100%", height: "100%", objectFit: "contain" }} /></div>
-          <label className="text-xs font-semibold">이미지 URL<input className="block mt-2" value={fields.image_url} onChange={e => update('image_url', e.target.value)} style={inputStyle} /></label>
+          <Field label="이미지 URL"><input className="adm-input" value={fields.image_url} onChange={e => update('image_url', e.target.value)} /></Field>
           <div className="text-xs">원문 주소<p className="break-all mt-2">{item.original_url}</p><a href={item.original_url} target="_blank" rel="noopener noreferrer" className="underline">원문 새 탭에서 보기</a></div>
         </>}
         {pane === "rewrite" && <>
           <h3 className="text-base font-semibold m-0">카테고리 관점으로 다시 쓰기</h3>
           <p className="text-sm m-0">현재 입력한 내용을 먼저 저장한 뒤 새 글을 만듭니다. 새 글은 지금 글과 비교하고 교체를 선택해야 적용됩니다.</p>
-          <label className="text-xs font-semibold">다시 쓸 카테고리<select className="block mt-2" value={fields.category} onChange={e => update('category', e.target.value)} style={inputStyle}>{[...new Set([...categoryOptions, fields.category])].map(value => <option key={value}>{value}</option>)}</select></label>
+          <Field label="다시 쓸 카테고리"><select className="adm-input" value={fields.category} onChange={e => update('category', e.target.value)}>{[...new Set([...categoryOptions, fields.category])].map(value => <option key={value}>{value}</option>)}</select></Field>
           <p className="text-xs m-0" style={{ color: "var(--on-surface-variant)" }}>다음 화면에서 글 수준을 유지하거나 변경할 수 있습니다. 원문을 확보하지 못한 기사는 카테고리만 변경할 수 있습니다.</p>
         </>}
       </fieldset>
@@ -1137,9 +1065,9 @@ function EditArticlePanel({ item, focus, categoryOptions, saving, error, notice,
     <footer className="p-4 border-t shrink-0 flex flex-wrap items-center justify-between gap-3" style={{ borderColor: "var(--surface-container-high)", background: "var(--surface-container-lowest)" }}>
       <span role={error ? "alert" : "status"} className="text-xs" style={{ color: error ? "var(--color-danger-fg)" : "var(--on-surface-variant)" }}>{error || (dirty ? "저장하지 않은 변경사항" : notice || "수정사항 없음")}</span>
       <div className="flex gap-2 flex-wrap">
-        <button type="button" disabled={saving || !onPrevious} onClick={onPrevious} className="px-3 py-2 rounded text-sm disabled:opacity-40" style={{ background: "var(--surface-container-highest)" }}>이전</button>
-        <button type="button" disabled={saving || !onNext} onClick={onNext} className="px-3 py-2 rounded text-sm disabled:opacity-40" style={{ background: "var(--surface-container-highest)" }}>다음</button>
-        <button type="button" disabled={saving || !valid} onClick={() => onSave({ ...fields, content_long: fields.content_long === baseline.content_long ? undefined : fields.content_long, categoryMode: pane === "rewrite" ? "rewrite" : "only" })} className="px-4 py-2 rounded text-sm font-semibold disabled:opacity-40" style={{ background: "var(--primary)", color: "var(--on-primary)" }}>{saving ? "저장 중…" : pane === "rewrite" ? "저장 후 다시 쓰기" : "저장"}</button>
+        <Button disabled={saving || !onPrevious} onClick={onPrevious}>이전</Button>
+        <Button disabled={saving || !onNext} onClick={onNext}>다음</Button>
+        <Button variant="primary" disabled={saving || !valid} onClick={() => onSave({ ...fields, content_long: fields.content_long === baseline.content_long ? undefined : fields.content_long, categoryMode: pane === "rewrite" ? "rewrite" : "only" })}>{saving ? "저장 중…" : pane === "rewrite" ? "저장 후 다시 쓰기" : "저장"}</Button>
       </div>
     </footer>
   </div>;
@@ -1174,10 +1102,7 @@ function ArticleCard({
   selected?: boolean;
   onToggleSelect?: (id: string) => void;
 }) {
-  const [menuOpen, setMenuOpen] = useState(false);
   const isDraggable = tab === "live" && !reorderDisabled;
-  const menuItem: React.CSSProperties = { display: "block", width: "100%", textAlign: "left", padding: "7px 14px", fontSize: 13, background: "none", border: "none", cursor: "pointer", color: "var(--on-surface)", whiteSpace: "nowrap", textDecoration: "none" };
-  const actionBtn: React.CSSProperties = { display: "inline-flex", alignItems: "center", gap: 5, height: 28, padding: "0 10px", borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" };
 
   return (
     <div
@@ -1205,16 +1130,13 @@ function ArticleCard({
       <div className="flex-1 min-w-[200px]">
         <div className="flex items-center gap-1.5 mb-1 flex-wrap">
           {isTopNews && (
-            <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.65rem] font-bold" style={{ background: "var(--primary)", color: "var(--color-on-fill)" }}>
-              <TrendingUp size={9} /> TOP
-            </span>
+            <span className="adm-badge" style={{ gap: 4, background: "var(--primary)", color: "var(--color-on-fill)" }}><TrendingUp size={9} /> TOP</span>
           )}
           <CategoryEditor item={item} onOpen={() => onEdit(item, "category")} />
           <button
             title="클릭하면 기사 편집 창이 열립니다 (레벨은 값만 바뀌고 글은 다시 쓰이지 않습니다. 저장하면 AI 레벨 판정의 참고 사례로 쌓입니다.)"
             onClick={() => onEdit(item, "level")}
-            className="px-2 py-0.5 rounded-full text-[0.65rem] font-semibold"
-            style={{ background: "var(--surface-container-high)", color: "var(--on-surface-variant)", border: "none", cursor: "pointer" }}
+            className="adm-badge adm-badge--btn"
           >
             {item.level ?? "Intermediate"}
           </button>
@@ -1237,7 +1159,7 @@ function ArticleCard({
             </span>
           )}
           {tab === "staging" && item.created_at && observedAt - new Date(item.created_at).getTime() < 48 * 60 * 60 * 1000 && (
-            <span className="px-2 py-0.5 rounded-full text-[0.65rem] font-bold" style={{ background: "var(--color-success-bg)", color: "var(--color-success-fg)" }}>NEW</span>
+            <Badge tone="success">NEW</Badge>
           )}
           {changed && <span className="text-[0.65rem] font-semibold" style={{ color: "var(--color-warning-fg)" }}>변경됨</span>}
           {tab === "live" && <span className="text-[0.65rem]" style={{ color: "var(--on-surface-variant)" }}>#{item.display_order}</span>}
@@ -1253,59 +1175,33 @@ function ArticleCard({
       <div className="flex items-center gap-1.5 flex-shrink-0 ml-auto">
         {isDraggable && (
           <>
-            <button title="위로" aria-label="위로" onClick={() => onMove(item.id, -1)} className="p-1.5 rounded" style={{ background: "transparent", border: "none", cursor: "pointer" }}>
-              <ArrowUp size={14} style={{ color: "var(--on-surface-variant)" }} />
-            </button>
-            <button title="아래로" aria-label="아래로" onClick={() => onMove(item.id, 1)} className="p-1.5 rounded" style={{ background: "transparent", border: "none", cursor: "pointer" }}>
-              <ArrowDown size={14} style={{ color: "var(--on-surface-variant)" }} />
-            </button>
+            <Button variant="ghost" icon title="위로" aria-label="위로" onClick={() => onMove(item.id, -1)}><ArrowUp size={14} /></Button>
+            <Button variant="ghost" icon title="아래로" aria-label="아래로" onClick={() => onMove(item.id, 1)}><ArrowDown size={14} /></Button>
           </>
         )}
 
         {tab === "archive" && (
-          <button title="재발행 (오늘 날짜로 메인에 다시 올리기)" onClick={() => onRepublish(item.id)} style={actionBtn}>
-            <RefreshCw size={12} /> 재발행
-          </button>
+          <Button size="sm" title="재발행 (오늘 날짜로 메인에 다시 올리기)" onClick={() => onRepublish(item.id)}><RefreshCw size={12} /> 재발행</Button>
         )}
 
         {tab !== "archive" && (
-          <button
-            title={item.is_published ? "발행 중 — 누르면 발행을 취소해요" : "누르면 발행해요"}
-            onClick={() => onTogglePublish(item.id)}
-            style={{ ...actionBtn, background: item.is_published ? "var(--surface-container-high)" : "var(--surface-container-lowest)" }}
-          >
+          <Button size="sm" title={item.is_published ? "발행 중 — 누르면 발행을 취소해요" : "누르면 발행해요"} onClick={() => onTogglePublish(item.id)}
+            style={item.is_published ? { background: "var(--surface-container-high)" } : undefined}>
             {item.is_published ? <Eye size={13} /> : <EyeOff size={13} style={{ color: "var(--on-surface-variant)" }} />}
             {item.is_published ? "발행 중" : "발행하기"}
-          </button>
+          </Button>
         )}
 
-        <button title="편집 (제목·요약·시사점·이미지·카테고리·레벨)" onClick={() => onEdit(item)} style={actionBtn}>
-          <Pencil size={12} /> 편집
-        </button>
+        <Button size="sm" title="편집 (제목·요약·시사점·이미지·카테고리·레벨)" onClick={() => onEdit(item)}><Pencil size={12} /> 편집</Button>
 
-        <div className="relative">
-          <button onClick={() => setMenuOpen((o) => !o)} aria-label="더보기" aria-expanded={menuOpen} className="p-1.5 rounded" style={{ background: "transparent", border: "none", cursor: "pointer" }}>
-            <MoreHorizontal size={16} style={{ color: "var(--on-surface-variant)" }} />
-          </button>
-          {menuOpen && (
-            <>
-              <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
-              <div className="absolute right-0 top-full z-20 mt-1 py-1 rounded-lg"
-                style={{ background: "var(--surface-container-lowest)", border: "1px solid var(--surface-container-highest)", boxShadow: "0 8px 24px color-mix(in srgb, var(--on-surface) 12%, transparent)" }}>
-                <a href={item.original_url} target="_blank" rel="noopener noreferrer" style={menuItem} onClick={() => setMenuOpen(false)}>원문 열기</a>
-                {item.category !== "EZPMP" && (
-                  <>
-                    <button style={{ ...menuItem, opacity: liked ? 0.5 : 1, cursor: liked ? "default" : "pointer" }} title="이런 기사를 더 뽑도록 학습해요"
-                      onClick={() => { setMenuOpen(false); onMarkGood(item); }}>{liked ? "좋은 기사로 학습됨" : "좋은 기사로 학습"}</button>
-                    <button style={menuItem} title="사유와 함께 학습하고 삭제해요 (다시 수집 안 됨)" onClick={() => { setMenuOpen(false); onReject(item); }}>부적합으로 학습·삭제</button>
-                  </>
-                )}
-                <button style={{ ...menuItem, color: "var(--color-danger-fg)", borderTop: "1px solid var(--surface-container-high)" }} title="중복·오류용 — 학습되지 않아요"
-                  onClick={() => { setMenuOpen(false); onRemove(item.id); }}>삭제</button>
-              </div>
-            </>
-          )}
-        </div>
+        <RowMenu items={[
+          { label: "원문 열기", onClick: () => window.open(item.original_url, "_blank", "noopener,noreferrer") },
+          ...(item.category !== "EZPMP" ? [
+            { label: liked ? "좋은 기사로 학습됨" : "좋은 기사로 학습", disabled: liked, title: "이런 기사를 더 뽑도록 학습해요", onClick: () => onMarkGood(item) },
+            { label: "부적합으로 학습·삭제", title: "사유와 함께 학습하고 삭제해요 (다시 수집 안 됨)", onClick: () => onReject(item) },
+          ] : []),
+          { label: "삭제", danger: true, title: "중복·오류용 — 학습되지 않아요", onClick: () => onRemove(item.id) },
+        ]} />
       </div>
     </div>
   );
@@ -1318,10 +1214,5 @@ function EmptyState({ tab }: { tab: Tab }) {
     : tab === "staging"
     ? "대기 중인 기사가 없습니다."
     : "아카이브된 기사가 없습니다.";
-  return (
-    <div className="flex items-center justify-center py-16 rounded-lg text-sm"
-      style={{ background: "var(--surface-container-highest)", color: "var(--on-surface-variant)" }}>
-      {msg}
-    </div>
-  );
+  return <EmptyBox title={msg} />;
 }

@@ -362,3 +362,36 @@
   .adm-badge--btn:disabled { opacity: 0.5; cursor: wait; }
   .adm-input--sm { height: var(--adm-h-sm); padding: 0 6px; font-size: var(--adm-fs-sm); }
 }
+
+@layer components {
+  .adm-btn--destructive { background: var(--color-danger); border-color: var(--color-danger); color: var(--color-on-fill); }
+  .adm-btn--destructive:hover:not(:disabled) { background: var(--color-danger-fg); border-color: var(--color-danger-fg); }
+  .adm-menu button:disabled { opacity: 0.5; cursor: default; }
+
+  .adm-page-head--row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .adm-page-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  /* ── 요약 수치 카드(눌러서 보기 전환도 겸함) ── */
+  .adm-kpi { padding: 14px 16px; text-align: left; cursor: pointer; border: 1px solid var(--adm-line-strong); border-radius: var(--adm-r-card); background: var(--surface-container-lowest); color: var(--on-surface); transition: border-color 0.12s; }
+  .adm-kpi:hover { border-color: var(--outline-variant); }
+  .adm-kpi[aria-pressed="true"] { border-color: var(--on-surface); }
+  .adm-kpi__label { margin: 0; font-size: var(--adm-fs-sm); font-weight: 600; color: var(--on-surface-variant); }
+  .adm-kpi__value { margin: 2px 0 0; font-size: var(--adm-fs-xl); font-weight: 700; }
+  .adm-kpi__sub { margin: 2px 0 0; font-size: var(--adm-fs-xs); color: var(--on-surface-variant); }
+
+  /* ── 아래 고정 저장 바(어두운 면) ── */
+  .adm-savebar {
+    position: sticky; bottom: 12px; z-index: 20; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 16px; padding: 10px 14px;
+    border-radius: var(--adm-r-card); background: var(--on-surface); color: var(--surface-container-lowest); box-shadow: var(--adm-shadow-menu);
+  }
+  .adm-savebar .adm-btn { background: transparent; border-color: color-mix(in srgb, var(--surface-container-lowest) 45%, transparent); color: var(--surface-container-lowest); }
+  .adm-savebar .adm-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--surface-container-lowest) 12%, transparent); }
+  .adm-savebar .adm-btn--primary { background: var(--surface-container-lowest); border-color: transparent; color: var(--on-surface); }
+  .adm-savebar .adm-btn--primary:hover:not(:disabled) { background: var(--surface-container-high); }
+  .adm-savebar .adm-input { width: auto; height: var(--adm-h-sm); font-size: var(--adm-fs-sm); }
+
+  /* ── 검색칸(앞에 돋보기) ── */
+  .adm-search { position: relative; display: inline-flex; align-items: center; }
+  .adm-search svg { position: absolute; left: 10px; pointer-events: none; color: var(--on-surface-variant); }
+  .adm-search .adm-input { padding-left: 32px; width: 224px; }
+}

@@ -8,11 +8,14 @@ import { MoreHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /* ── 페이지 머리말 — 제목 + 한 줄 설명 + 제목 옆 ? 도움말(help 에 HelpTrigger 를 넘김) ── */
-export function PageHeader({ title, desc, help }: { title: string; desc?: ReactNode; help?: ReactNode }) {
+export function PageHeader({ title, desc, help, actions }: { title: string; desc?: ReactNode; help?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="adm-page-head">
-      <h1 className="adm-page-title">{title}{help}</h1>
-      {desc && <p className="adm-page-desc">{desc}</p>}
+    <div className="adm-page-head adm-page-head--row">
+      <div>
+        <h1 className="adm-page-title">{title}{help}</h1>
+        {desc && <p className="adm-page-desc">{desc}</p>}
+      </div>
+      {actions && <div className="adm-page-actions">{actions}</div>}
     </div>
   );
 }
@@ -47,7 +50,7 @@ export function Callout({ title, children }: { title?: string; children: ReactNo
 
 /* ── 버튼 ── */
 export function Button({ variant = "secondary", size = "md", icon, className, type = "button", ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "secondary" | "ghost" | "danger";
+  variant?: "primary" | "secondary" | "ghost" | "danger" | "destructive";
   size?: "sm" | "md" | "lg";
   icon?: boolean;   // 글자 없이 아이콘만 있는 정사각 버튼
 }) {
@@ -119,20 +122,24 @@ export function Field({ label, hint, children }: { label: ReactNode; hint?: Reac
 }
 
 /* ── 행 끝의 ⋯ 메뉴 ── */
-export type RowMenuItem = { label: string; onClick: () => void; danger?: boolean };
-export function RowMenu({ items, label = "더보기" }: { items: RowMenuItem[]; label?: string }) {
+export type RowMenuItem = { label: string; onClick: () => void; danger?: boolean; disabled?: boolean; title?: string };
+export function RowMenu({ items, label = "더보기", trigger }: { items: RowMenuItem[]; label?: string; trigger?: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="adm-menu-wrap">
-      <Button variant="ghost" icon aria-label={label} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <MoreHorizontal size={16} />
-      </Button>
+      {trigger ? (
+        <Button aria-expanded={open} onClick={() => setOpen((o) => !o)}>{trigger}</Button>
+      ) : (
+        <Button variant="ghost" icon aria-label={label} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          <MoreHorizontal size={16} />
+        </Button>
+      )}
       {open && (
         <>
           <div className="adm-menu-backdrop" onClick={() => setOpen(false)} />
           <div className="adm-menu" role="menu">
             {items.map((it) => (
-              <button key={it.label} type="button" role="menuitem" className={it.danger ? "adm-menu__danger" : undefined}
+              <button key={it.label} type="button" role="menuitem" className={it.danger ? "adm-menu__danger" : undefined} disabled={it.disabled} title={it.title}
                 onClick={() => { setOpen(false); it.onClick(); }}>
                 {it.label}
               </button>
