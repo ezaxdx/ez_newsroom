@@ -31,20 +31,31 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const unauth = await requireAdmin();
   if (unauth) return unauth;
-  const { categories, carouselSec, categorySettings, levelPrompts, autoSchedule, qualityThresholds, companyContext, focusKeywords } = await req.json();
+  // categorySettingsPatch / levelPromptsPatch: { [카테고리]: { 바꿀 필드만 } } — 해당 카테고리 것만 합쳐서 저장한다
+  // (항목별 저장이라 다른 카테고리나 같은 카테고리의 다른 항목을 덮어쓰지 않게)
+  const { categories, carouselSec, categorySettings, levelPrompts, categorySettingsPatch, levelPromptsPatch, autoSchedule, qualityThresholds, companyContext, focusKeywords } = await req.json();
   const supabase = createAdminClient();
 
   const { data: existing } = await supabase
     .from("curation_settings")
-    .select("id")
+    .select("id, category_settings, level_prompts")
     .limit(1)
     .single();
+
+  const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+  const mergePatch = (base: unknown, patch: unknown) => {
+    const out: Record<string, unknown> = isObj(base) ? { ...base } : {};
+    if (isObj(patch)) for (const [cat, fields] of Object.entries(patch)) if (isObj(fields)) out[cat] = { ...(isObj(out[cat]) ? out[cat] : {}), ...fields };
+    return out;
+  };
 
   const payload = {
     nav_categories: categories,
     carousel_interval_sec: carouselSec,
     ...(categorySettings !== undefined && { category_settings: categorySettings }),
+    ...(categorySettingsPatch !== undefined && { category_settings: mergePatch(categorySettings !== undefined ? categorySettings : existing?.category_settings, categorySettingsPatch) }),
     ...(levelPrompts !== undefined && { level_prompts: levelPrompts }),
+    ...(levelPromptsPatch !== undefined && { level_prompts: mergePatch(levelPrompts !== undefined ? levelPrompts : existing?.level_prompts, levelPromptsPatch) }),
     ...(autoSchedule !== undefined && { auto_schedule: autoSchedule }),
     ...(qualityThresholds !== undefined && { quality_thresholds: qualityThresholds }),
     ...(companyContext !== undefined && { company_context: companyContext }),

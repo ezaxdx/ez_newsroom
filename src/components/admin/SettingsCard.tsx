@@ -4,10 +4,11 @@
 import { useState, type ReactNode } from "react";
 
 export default function SettingsCard({
-  title, summary, alert = false, defaultOpen = false, onToggle, children,
+  title, summary, alert = false, dirty = false, defaultOpen = false, onToggle, children,
 }: {
   title: string;
   summary?: ReactNode;
+  dirty?: boolean;                 // 저장 안 한 변경이 있으면 제목 옆에 "변경됨" 표시 (접어 둬도 보이게)
   alert?: boolean;                 // true면 요약을 경고색으로 (예: Gmail 연동 안 됨)
   defaultOpen?: boolean;
   onToggle?: (open: boolean) => void;
@@ -24,6 +25,9 @@ export default function SettingsCard({
       >
         <span aria-hidden style={{ display: "inline-block", width: 12, fontSize: 12, transform: open ? "rotate(90deg)" : "none", transition: "transform 0.15s" }}>▸</span>
         <span style={{ fontSize: 13, fontWeight: 700 }}>{title}</span>
+        {dirty && (
+          <span style={{ padding: "1px 7px", borderRadius: 4, fontSize: 11, fontWeight: 600, background: "var(--color-warning-bg)", color: "var(--color-warning-fg)" }}>변경됨</span>
+        )}
         {summary && (
           <span style={{ marginLeft: "auto", fontSize: 12, fontWeight: alert ? 600 : 400, color: alert ? "var(--color-danger)" : "var(--on-surface-variant)" }}>
             {summary}
