@@ -56,15 +56,14 @@ function makeDefault(cat: string): CategorySetting {
   };
 }
 
-function calcScheduleWindow(days: number[]): number {
-  if (!days || days.length <= 1) return 7;
-  const sorted = [...days].sort((a, b) => a - b);
-  let maxGap = 0;
-  for (let i = 0; i < sorted.length - 1; i++) {
-    maxGap = Math.max(maxGap, sorted[i + 1] - sorted[i]);
-  }
-  maxGap = Math.max(maxGap, sorted[0] + 7 - sorted[sorted.length - 1]);
-  return maxGap;
+// 자동 큐레이션이 뉴스를 가져오는 구간 — 서버(curate-v2)가 "직전 실행 시각 ~ 이번 실행 시각"으로 정하는 것과 같은 규칙.
+// 예) 화·목이면 화요일 실행분은 직전 목요일부터 5일치, 목요일 실행분은 화요일부터 2일치.
+function runWindows(days: number[]): { day: number; prev: number; gap: number }[] {
+  const sorted = [...new Set(days)].sort((a, b) => a - b);
+  return sorted.map((day, i) => {
+    const prev = sorted[(i - 1 + sorted.length) % sorted.length];
+    return { day, prev, gap: ((day - prev + 7) % 7) || 7 };
+  });
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -307,7 +306,7 @@ export default function SettingsPage() {
   const idx = navCategories.indexOf(tab);
 
   return (
-    <div className="p-8">
+    <div className="p-8" style={{ maxWidth: 1280 }}>
       <div style={{ marginBottom: 20 }}>
         <h2 className="text-xl font-bold tracking-tight m-0 flex items-center gap-2">큐레이션 설정 <HelpTrigger onClick={() => setHelpOpen(true)} /></h2>
         <p className="text-sm m-0 mt-0.5" style={{ color: "var(--on-surface-variant)" }}>
@@ -332,7 +331,7 @@ export default function SettingsPage() {
 
       <SettingsCard title="자동 큐레이션 스케줄" dirty={dirty.schedule}
         summary={autoSchedule.enabled
-          ? `켜짐 · ${autoSchedule.days.map((d) => DAY_LABELS[d]).join("·") || "요일 없음"} ${String(autoSchedule.hour).padStart(2, "0")}:00 · 노출 ${calcScheduleWindow(autoSchedule.days)}일`
+          ? `켜짐 · ${runWindows(autoSchedule.days).map((w) => `${DAY_LABELS[w.day]} ${w.gap}일치`).join(" · ") || "요일 없음"} · ${String(autoSchedule.hour).padStart(2, "0")}:00 기준`
           : "꺼짐"}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
           <button type="button" onClick={() => setAutoSchedule((s) => ({ ...s, enabled: !s.enabled }))}
@@ -341,7 +340,7 @@ export default function SettingsPage() {
           </button>
           <span style={{ fontSize: 13, fontWeight: 600 }}>{autoSchedule.enabled ? "켜짐" : "꺼짐"}</span>
           <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>
-            {autoSchedule.enabled ? `메인 노출 기간 ${calcScheduleWindow(autoSchedule.days)}일` : "설정한 요일·시각에 자동으로 AI 큐레이션이 실행돼요"}
+            {autoSchedule.enabled ? "선택한 요일에 자동으로 AI 큐레이션이 실행돼요" : "켜면 선택한 요일에 자동으로 AI 큐레이션이 실행돼요"}
           </span>
         </div>
         {autoSchedule.enabled && (
@@ -363,11 +362,29 @@ export default function SettingsPage() {
               </div>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span style={label}>실행 시각 (한국시간)</span>
+              <span style={label}>기준 시각 (한국시간)</span>
               <select value={autoSchedule.hour} onChange={(e) => setAutoSchedule((s) => ({ ...s, hour: Number(e.target.value) }))} style={inputStyle}>
                 {Array.from({ length: 24 }, (_, i) => <option key={i} value={i}>{String(i).padStart(2, "0")}:00</option>)}
               </select>
             </div>
+            {autoSchedule.days.length > 0 && (
+              <div style={{ background: "var(--surface-container-low)", borderRadius: 8, padding: "10px 12px" }}>
+                <p style={{ ...label, margin: "0 0 6px" }}>뉴스를 가져오는 구간 (실행할 때마다 자동 계산)</p>
+                {runWindows(autoSchedule.days).map((w) => (
+                  <p key={w.day} style={{ margin: 0, fontSize: 13, lineHeight: 1.8 }}>
+                    <strong>{DAY_LABELS[w.day]}요일 실행</strong> → {DAY_LABELS[w.prev]}요일 {String(autoSchedule.hour).padStart(2, "0")}:00 ~ {DAY_LABELS[w.day]}요일 {String(autoSchedule.hour).padStart(2, "0")}:00 <span style={{ color: "var(--on-surface-variant)" }}>({w.gap}일치)</span>
+                  </p>
+                ))}
+                <p style={{ margin: "8px 0 0", fontSize: 12, color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
+                  구간은 선택한 요일 사이의 간격으로 정해져요. 직접 일수를 정하는 설정은 없어요. 자동 실행은 매일 한국시간 오전 8시쯤(최대 1시간 지연) 확인해서 선택한 요일에만 돌아요.
+                </p>
+                {autoSchedule.hour > 8 && (
+                  <p style={{ margin: "6px 0 0", fontSize: 12, color: "var(--color-warning-fg)", lineHeight: 1.6 }}>
+                    기준 시각이 8시보다 늦으면, 실행 시점에는 이번 기준 시각이 아직 오지 않은 것으로 계산돼서 한 회차 전 구간을 가져올 수 있어요. 8시 이하를 권장해요.
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         )}
         <SaveRow dirty={dirty.schedule} saving={saving === "schedule"} saved={justSaved === "schedule"} onSave={saveSchedule} />
