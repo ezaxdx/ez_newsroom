@@ -627,8 +627,8 @@ export default function CurationBoard({
         <header className="flex items-center justify-between flex-wrap gap-3 p-4 border-b shrink-0" style={{ borderColor: "var(--surface-container-high)" }}>
           <div><h2 className="text-lg font-semibold m-0">{rewriteFor ? "기사 다시 쓰기" : "기사 편집"}</h2><p className="text-xs m-0 mt-1" style={{ color: "var(--on-surface-variant)" }}>{selectedIndex + 1} / {editorList.length} · {editingItem.category}</p></div>
           <div className="flex gap-2 flex-wrap">
-            <button type="button" onClick={() => setEditorWide(value => !value)} className="px-3 py-2 rounded-md text-sm" style={{ background: "var(--surface-container-highest)" }}>{editorWide ? "좁게 보기" : "넓게 보기"}</button>
-            <button type="button" onClick={closeEditor} disabled={editSaving} className="px-3 py-2 rounded-md text-sm disabled:opacity-50" style={{ background: "var(--surface-container-highest)" }}>닫기</button>
+            <Button onClick={() => setEditorWide(value => !value)}>{editorWide ? "좁게 보기" : "넓게 보기"}</Button>
+            <Button onClick={closeEditor} disabled={editSaving}>닫기</Button>
           </div>
         </header>
           <section className="min-w-0 min-h-0 flex-1" aria-label="기사 편집 내용">
