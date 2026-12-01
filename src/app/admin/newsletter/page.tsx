@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import { Trash2, ToggleLeft, ToggleRight, Plus, Loader2, Sparkles, CheckCircle, XCircle, ExternalLink, Download, Settings } from "lucide-react";
 import NewsletterSchedule from "@/components/admin/NewsletterSchedule";
 import HelpPanel, { HelpTrigger, Section, Item, Indent, Note } from "@/components/admin/HelpPanel";
@@ -50,7 +50,9 @@ type Tab = "send" | "history" | "subscribers" | "gmail" | "settings";
 const DAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"];
 
 export default function NewsletterPage() {
-  const [tab, setTab] = useTabParam<Tab>("tab", "send");
+  const [rawTab, setTab] = useTabParam<Tab>("tab", "send");
+  // Gmail 연동은 설정 탭으로 합쳐졌다 — 예전 주소(?tab=gmail)도 설정 탭으로 연다
+  const tab: Tab = rawTab === "gmail" ? "settings" : rawTab;
 
   // ── Send tab state ──
   const [editorialText, setEditorialText] = useState("");
@@ -64,11 +66,18 @@ export default function NewsletterPage() {
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const [previewMeta, setPreviewMeta] = useState<{ vol_number: number; send_date: string; featured_ids: string[] } | null>(null);
   const previewRevision = useRef(0);
-  function invalidatePreview() {
-    previewRevision.current++;
-    setPreviewHtml(null);
-    setPreviewMeta(null);
-  }
+  // 미리보기는 입력(인사말·헤더·EZPMP 제외·Pick 이미지)이 바뀌면 자동으로 다시 만든다.
+  // 마지막으로 성공한 미리보기가 어떤 입력으로 만들어졌는지(previewDoneKey)와 지금 입력을 비교해 "오래된 미리보기"를 알아낸다.
+  const [previewDoneKey, setPreviewDoneKey] = useState<string | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [previewNonce, setPreviewNonce] = useState(0); // Pick 이미지처럼 서버 쪽 값이 바뀌었을 때 올려서 다시 만들게 함
+  const [pickStatus, setPickStatus] = useState<{ loading: boolean; needsCheck: number; yearWarnings: number }>({ loading: true, needsCheck: 0, yearWarnings: 0 });
+  const [checkOpen, setCheckOpen] = useState(false);       // 하단 "발송 전 확인" 목록
+  const [bigPreview, setBigPreview] = useState(false);     // PC 크기로 크게 보기
+  const [contentOpen, setContentOpen] = useState(false);   // 콘텐츠 섹션 펼치기
+  const [contentCounts, setContentCounts] = useState<{ news: number; picks: number; upcoming: number } | null>(null);
+  // 서버 쪽 값(배너·헤더 이미지 목록·행사 이미지 등)이 바뀌었으니 미리보기를 다시 만들어 달라는 신호
+  function invalidatePreview() { setPreviewNonce((n) => n + 1); }
   const [subjectOverride, setSubjectOverride] = useState(""); // 비워두면 기본 제목([EZ Letter] Vol.N · 날짜) 그대로 발송
   const [headerImages, setHeaderImages] = useState<{ label: string; url: string; flap_url?: string; box_color?: string }[]>([{ label: "기본", url: "/images/ez-letter-header.png" }]);
   const [headerImageLabel, setHeaderImageLabel] = useState("기본");
@@ -78,8 +87,19 @@ export default function NewsletterPage() {
   const [newHeaderBoxColor, setNewHeaderBoxColor] = useState("");
   const [addingHeaderImage, setAddingHeaderImage] = useState(false);
   const [addHeaderImageError, setAddHeaderImageError] = useState<string | null>(null);
-  const [showImageSettings, setShowImageSettings] = useState(false); // 매일 쓰는 설정이 아니라 기본은 접어둠
   const selectedHeaderImage = headerImages.find((h) => h.label === headerImageLabel) ?? headerImages[0];
+  const previewInputKey = useMemo(
+    () => JSON.stringify([editorialText, skipEzpmp, selectedHeaderImage.url, selectedHeaderImage.flap_url ?? "", selectedHeaderImage.box_color ?? "", previewNonce]),
+    [editorialText, skipEzpmp, selectedHeaderImage.url, selectedHeaderImage.flap_url, selectedHeaderImage.box_color, previewNonce],
+  );
+  const previewStale = previewDoneKey !== previewInputKey;
+  useEffect(() => {
+    if (tab !== "send") return;
+    // 인사말을 치는 동안은 서버를 계속 부르지 않도록 잠깐 기다렸다가 만든다(처음 한 번은 바로)
+    const t = setTimeout(() => { void refreshPreview(previewInputKey); }, previewDoneKey === null ? 200 : 1800);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, previewInputKey]);
   const [previewing, setPreviewing] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendElapsed, setSendElapsed] = useState(0);
@@ -437,6 +457,7 @@ export default function NewsletterPage() {
       const newsTitles = allNews.map((n) => n.title).filter(Boolean);
       const eventNames = (json.featured_events ?? []).map((e: { name: string }) => e.name).filter(Boolean);
       setEditorialCtx({ news_titles: newsTitles, event_names: eventNames });
+      setContentCounts({ news: newsTitles.length, picks: eventNames.length, upcoming: (json.upcoming_events ?? []).length });
     } catch {
       // 실패해도 fallback(DB 직접 조회)으로 진행됨
     }
@@ -675,11 +696,12 @@ export default function NewsletterPage() {
     handleEditorialInput();
   }
 
-  async function handlePreview() {
+  // 미리보기를 서버에서 새로 만든다. key = 이 미리보기를 만드는 시점의 입력(previewInputKey).
+  // 만드는 동안 더 새로운 요청이 시작되면 이 응답은 버려서, 오래된 내용이 미리보기·발송에 쓰이지 않게 한다.
+  async function refreshPreview(key: string) {
+    const revision = ++previewRevision.current;
     setPreviewing(true);
-    invalidatePreview();
-    const revision = previewRevision.current;
-    setSendResult(null);
+    setPreviewError(null);
     try {
       const res = await fetch("/api/admin/newsletter/send", {
         method: "POST",
@@ -692,26 +714,39 @@ export default function NewsletterPage() {
         }),
       });
       const json = await res.json();
-      if (revision !== previewRevision.current) {
-        setSendResult({ ok: false, message: "내용이 변경되었습니다. 미리보기를 다시 생성해 주세요." });
-        return;
-      }
+      if (revision !== previewRevision.current) return;
       if (res.ok && json.html) {
         setPreviewHtml(json.html);
         setPreviewMeta({ vol_number: json.vol_number, send_date: json.send_date, featured_ids: json.featured_ids ?? [] });
+        setPreviewDoneKey(key);
       } else {
-        setSendResult({ ok: false, message: json.error ?? "미리보기 실패" });
+        setPreviewError(json.error ?? "미리보기를 만들지 못했어요");
       }
     } catch {
-      setSendResult({ ok: false, message: "네트워크 오류" });
+      if (revision === previewRevision.current) setPreviewError("네트워크 오류로 미리보기를 만들지 못했어요");
     } finally {
-      setPreviewing(false);
+      if (revision === previewRevision.current) setPreviewing(false);
     }
+  }
+
+  // [새로고침] 버튼 — 자동 갱신과 같은 동작을 바로 실행
+  async function handlePreview() {
+    setSendResult(null);
+    await refreshPreview(previewInputKey);
+  }
+
+  function goToSection(id: string) {
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setCheckOpen(false);
   }
 
   const BATCH_SIZE = 25; // 서버 BATCH_LIMIT과 동일하게 유지
 
   async function handleSend() {
+    if (previewing) {
+      setSendResult({ ok: false, message: "미리보기를 갱신하는 중이에요. 끝난 뒤에 다시 눌러 주세요." });
+      return;
+    }
     if (!activeCount) {
       setSendResult({ ok: false, message: activeCount === null ? "수신자 수를 불러오는 중입니다. 잠시 후 다시 시도하세요." : "활성 수신자가 없습니다." });
       return;
@@ -741,7 +776,8 @@ export default function NewsletterPage() {
           header_image_url: selectedHeaderImage.url,
           ...(selectedHeaderImage.flap_url ? { editorial_flap_url: selectedHeaderImage.flap_url } : {}),
           ...(selectedHeaderImage.box_color ? { editorial_box_color: selectedHeaderImage.box_color } : {}),
-          ...(previewHtml && previewMeta ? {
+          // 입력이 바뀐 뒤의 오래된 미리보기(previewStale)는 쓰지 않는다 — 서버가 지금 입력으로 새로 만든다
+          ...(previewHtml && previewMeta && !previewStale ? {
             cached_html: previewHtml,
             cached_vol: previewMeta.vol_number,
             cached_send_date: previewMeta.send_date,
@@ -1292,7 +1328,7 @@ export default function NewsletterPage() {
     && issues.some((i) => (i.sent_at ?? i.created_at).slice(0, 10) < twoWeeksAgoStr);
 
   return (
-    <div className="px-4 sm:px-8" style={{ paddingTop: 28, paddingBottom: 28, maxWidth: 900 }}>
+    <div className="px-4 sm:px-8" style={{ paddingTop: 28, paddingBottom: 28, maxWidth: 1280 }}>
       <h1 className="text-xl font-bold tracking-tight m-0 flex items-center gap-2" style={{ marginBottom: 24 }}>
         뉴스레터 관리
         <HelpTrigger onClick={() => setHelpOpen(true)} />
@@ -1300,25 +1336,109 @@ export default function NewsletterPage() {
 
       {/* Tabs (좁은 화면에서 가로 스크롤) */}
       <div style={{ display: "flex", gap: 4, marginBottom: 0, borderBottom: "1px solid var(--surface-container-highest)", overflowX: "auto" }}>
-        <button style={tabStyle("send")} onClick={() => setTab("send")}>발송</button>
-        <button style={tabStyle("settings")} onClick={() => setTab("settings")}>발송 설정</button>
+        <button style={tabStyle("send")} onClick={() => setTab("send")}>이번 호 만들기</button>
         <button style={tabStyle("history")} onClick={() => setTab("history")}>이력</button>
         <button style={tabStyle("subscribers")} onClick={() => setTab("subscribers")}>수신자</button>
-        <button
-          style={tabStyle("gmail")}
-          onClick={() => { setTab("gmail"); if (gmailStatus === "loading") fetchGmailStatus(); }}
-        >
-          📧 Gmail 연동
+        <button style={tabStyle("settings")} onClick={() => setTab("settings")}>
+          설정
           {gmailStatus === "disconnected" && (
-            <span style={{ marginLeft: 5, display: "inline-block", width: 6, height: 6, borderRadius: "50%", background: "var(--color-danger)", verticalAlign: "middle" }} />
+            <span title="Gmail 연동이 필요해요" style={{ marginLeft: 5, display: "inline-block", width: 6, height: 6, borderRadius: "50%", background: "var(--color-danger)", verticalAlign: "middle" }} />
           )}
         </button>
       </div>
 
       <div style={{ paddingTop: 20 }}>
-        {/* ── SEND TAB ── */}
+        {/* ── SEND TAB (이번 호 만들기) ── */}
         {tab === "send" && (
           <div>
+            <style>{`
+              .issue-grid { display: grid; grid-template-columns: minmax(0, 1fr) 460px; gap: 16px; align-items: start; }
+              .issue-side { position: sticky; top: 12px; }
+              @media (max-width: 1100px) { .issue-grid { grid-template-columns: minmax(0, 1fr); } .issue-side { position: static; } }
+            `}</style>
+
+            <p style={{ margin: "0 0 12px", fontSize: 13, color: "var(--on-surface-variant)" }}>
+              {previewMeta ? `Vol.${previewMeta.vol_number} · ${previewMeta.send_date}` : "이번 호"}
+              {activeCount !== null && ` · 수신자 ${activeCount}명`}
+            </p>
+
+            {sending && (
+              <div style={{
+                padding: "10px 14px", borderRadius: 6, marginBottom: 16,
+                background: "var(--color-info-bg)", color: "var(--color-info-fg)",
+                fontSize: 13, fontWeight: 500,
+                display: "flex", alignItems: "center", gap: 10,
+              }}>
+                <Loader2 size={14} style={{ animation: "spin 1s linear infinite", flexShrink: 0 }} />
+                <span>
+                  발송 중... {sendElapsed}초 경과
+                  {activeCount && activeCount > 0 && (
+                    <span style={{ marginLeft: 6, fontWeight: 400, color: "var(--color-info-fg)", opacity: 0.8 }}>
+                      (예상 소요: {Math.ceil(activeCount * 0.4)}초)
+                    </span>
+                  )}
+                  <span style={{ display: "block", fontSize: 11, marginTop: 2, fontWeight: 400 }}>
+                    창을 닫지 마세요. 발송이 완료되면 자동으로 결과가 표시됩니다.
+                  </span>
+                </span>
+              </div>
+            )}
+
+            {sendResult && (
+              <div style={{
+                padding: "10px 14px", borderRadius: 6, marginBottom: 16,
+                background: sendResult.ok ? "var(--color-success-bg)" : "var(--color-danger-bg)",
+                color: sendResult.ok ? "var(--color-success-fg)" : "var(--color-danger-fg)",
+                fontSize: 13, fontWeight: 500,
+              }}>
+                {sendResult.message}
+              </div>
+            )}
+
+            <div className="issue-grid">
+              <div style={{ minWidth: 0 }}>
+
+                {/* ① 콘텐츠 — 자동으로 골라진 내용을 한 줄로 보여 주고, 필요할 때만 펼침 */}
+                <div id="sec-content" style={cardStyle}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <p style={{ margin: 0, fontSize: 13, fontWeight: 700 }}>
+                      콘텐츠{" "}
+                      <span style={{ fontWeight: 400, color: "var(--on-surface-variant)" }}>
+                        {contentCounts
+                          ? `뉴스 ${contentCounts.news}건 · Pick ${contentCounts.picks}건 · 이번 주 행사 ${contentCounts.upcoming}건이 자동으로 골라졌어요`
+                          : "불러오는 중…"}
+                      </span>
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setContentOpen((o) => !o)}
+                      style={{ background: "none", border: "none", padding: 0, fontSize: 12, color: "var(--on-surface-variant)", textDecoration: "underline", cursor: "pointer" }}
+                    >
+                      {contentOpen ? "접기" : "펼쳐서 보기"}
+                    </button>
+                  </div>
+                  {contentOpen && editorialCtx && (
+                    <div style={{ marginTop: 10, fontSize: 12, lineHeight: 1.7, color: "var(--on-surface-variant)" }}>
+                      <p style={{ margin: "0 0 2px", fontWeight: 600 }}>뉴스</p>
+                      <ul style={{ margin: "0 0 8px", paddingLeft: 18 }}>
+                        {editorialCtx.news_titles.map((t, i) => <li key={i}>{t}</li>)}
+                      </ul>
+                      <p style={{ margin: "0 0 2px", fontWeight: 600 }}>Pick 행사</p>
+                      <ul style={{ margin: 0, paddingLeft: 18 }}>
+                        {editorialCtx.event_names.map((t, i) => <li key={i}>{t}</li>)}
+                      </ul>
+                    </div>
+                  )}
+                  <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 12, fontSize: 13, cursor: "pointer", userSelect: "none", width: "fit-content" }}>
+                    <input type="checkbox" checked={skipEzpmp} onChange={(e) => setSkipEzpmp(e.target.checked)} />
+                    <span style={{ color: skipEzpmp ? "var(--color-danger)" : "var(--on-surface-variant)" }}>
+                      EZPMP 섹션 제외 {skipEzpmp ? "✓" : ""}
+                    </span>
+                  </label>
+                </div>
+
+                {/* ② 인사말 */}
+                <div id="sec-editorial">
             <div style={cardStyle}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
                 <label style={{ fontSize: 13, fontWeight: 600, color: "var(--on-surface-variant)" }}>
@@ -1517,215 +1637,55 @@ export default function NewsletterPage() {
               </div>
             </div>
 
-            <button
-              onClick={() => setShowImageSettings((v) => !v)}
-              style={{
-                display: "flex", alignItems: "center", gap: 6, marginBottom: showImageSettings ? 12 : 16,
-                background: "none", border: "none", cursor: "pointer", padding: 0,
-                fontSize: 13, fontWeight: 600, color: "var(--on-surface-variant)",
-              }}
-            >
-              <span style={{ display: "inline-block", transform: showImageSettings ? "rotate(90deg)" : "none", transition: "transform 0.15s" }}>▸</span>
-              제목 / 헤더 이미지 설정 (선택)
-            </button>
+                  <div style={cardStyle}>
+                    <p style={{ margin: "0 0 6px", fontSize: 13, fontWeight: 600, color: "var(--on-surface-variant)" }}>
+                      메일 제목 <span style={{ fontWeight: 400 }}>(비워두면 기본 제목으로 발송)</span>
+                    </p>
+                    <input
+                      type="text"
+                      value={subjectOverride}
+                      onChange={(e) => setSubjectOverride(e.target.value)}
+                      placeholder={previewMeta ? newsletterSubject(previewMeta.vol_number, previewMeta.send_date) : newsletterSubject("N", "발송일")}
+                      style={{
+                        width: "100%", padding: "8px 12px", borderRadius: 6,
+                        border: "1px solid var(--surface-container-highest)",
+                        background: "var(--surface-container-low)", color: "var(--on-surface)",
+                        fontSize: 14, boxSizing: "border-box",
+                      }}
+                    />
+                  </div>
+                </div>
 
-            {showImageSettings && (
-            <>
-            <div style={{ marginBottom: 16 }}>
-              <p style={{ fontSize: 13, fontWeight: 600, marginBottom: 6, color: "var(--on-surface-variant)" }}>
-                제목 (비워두면 기본 제목으로 발송)
-              </p>
-              <input
-                type="text"
-                value={subjectOverride}
-                onChange={(e) => setSubjectOverride(e.target.value)}
-                placeholder={previewMeta ? newsletterSubject(previewMeta.vol_number, previewMeta.send_date) : newsletterSubject("N", "발송일")}
-                style={{
-                  width: "100%", padding: "8px 12px", borderRadius: 6,
-                  border: "1px solid var(--surface-container-highest)",
-                  background: "var(--surface-container-low)", color: "var(--on-surface)",
-                  fontSize: 14, boxSizing: "border-box",
-                }}
-              />
-            </div>
-
-            <div style={{ marginBottom: 16 }}>
-              <p style={{ fontSize: 13, fontWeight: 600, marginBottom: 6, color: "var(--on-surface-variant)" }}>
-                헤더 이미지
-              </p>
-              <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
-                <select
-                  value={headerImageLabel}
-                  onChange={(e) => { setHeaderImageLabel(e.target.value); invalidatePreview(); }}
-                  style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid var(--surface-container-highest)",
-                    background: "var(--surface-container-low)", color: "var(--on-surface)", fontSize: 13 }}
-                >
-                  {headerImages.map((h) => (
-                    <option key={h.label} value={h.label}>{h.label}</option>
-                  ))}
-                </select>
-              </div>
-              <p style={{ margin: 0, fontSize: 11, color: "var(--on-surface-variant)" }}>
-                새 이벤트 이미지를 등록하려면 &quot;발송 설정&quot; 탭 → &quot;헤더/이벤트 이미지 추가&quot;에서 만들어두세요.
-              </p>
-            </div>
-            </>
-            )}
-
-            <label style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 10, fontSize: 13, cursor: "pointer", userSelect: "none", width: "fit-content" }}>
-              <input
-                type="checkbox"
-                checked={skipEzpmp}
-                onChange={e => { setSkipEzpmp(e.target.checked); invalidatePreview(); }}
-              />
-              <span style={{ color: skipEzpmp ? "var(--color-danger)" : "var(--on-surface-variant)" }}>
-                EZPMP 섹션 제외 {skipEzpmp ? "✓" : ""}
-              </span>
-            </label>
-
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: 16 }}>
-              <button
-                onClick={handlePreview}
-                disabled={previewing}
-                style={{
-                  display: "flex", alignItems: "center", gap: 6,
-                  padding: "8px 18px", borderRadius: 6, border: "1px solid var(--primary)",
-                  background: "transparent", color: "var(--primary)", fontWeight: 600,
-                  fontSize: 14, cursor: previewing ? "not-allowed" : "pointer",
-                  opacity: previewing ? 0.6 : 1,
-                }}
-              >
-                {previewing && <Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} />}
-                미리보기
-              </button>
-
-              {previewHtml && (
-                <button
-                  onClick={async () => {
-                    const prodUrl = SITE_URL;
-                    const fixed = previewHtml.replace(/https?:\/\/localhost:\d+/g, prodUrl);
-                    const blob = new Blob([fixed], { type: "text/html;charset=utf-8" });
-                    const a = document.createElement("a");
-                    a.href = URL.createObjectURL(blob);
-                    a.download = `ez-letter-vol${previewMeta?.vol_number ?? ""}.html`;
-                    a.click();
-                    URL.revokeObjectURL(a.href);
-                    // Vol 번호 + 발송일 DB 기록
-                    if (previewMeta?.vol_number && previewMeta?.send_date) {
-                      await fetch("/api/admin/newsletter/record-download", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                          vol_number: previewMeta.vol_number,
-                          send_date: previewMeta.send_date,
-                          editorial_text: editorialText,
-                        }),
-                      });
-                    }
-                  }}
-                  style={{
-                    display: "flex", alignItems: "center", gap: 6,
-                    padding: "8px 18px", borderRadius: 6,
-                    border: "1px solid var(--on-surface-variant)",
-                    background: "transparent", color: "var(--on-surface-variant)", fontWeight: 600,
-                    fontSize: 14, cursor: "pointer",
-                  }}
-                >
-                  <Download size={14} />
-                  HTML 다운로드
-                </button>
-              )}
-
-              {(() => {
-                const isDone = sendProgress && sendProgress.remainingCount === 0;
-                const round = sendProgress?.round ?? 0;
-                const label = isDone
-                  ? "발송 완료"
-                  : sendProgress
-                    ? `발송 (${round + 1}회차)`
-                    : "발송 (1회차)";
-                return (
-                  <button
-                    onClick={handleSend}
-                    disabled={sending || !!isDone}
-                    style={{
-                      display: "flex", alignItems: "center", gap: 6,
-                      padding: "8px 18px", borderRadius: 6, border: "none",
-                      background: isDone ? "var(--color-success)" : "var(--primary)",
-                      color: "var(--color-on-fill)", fontWeight: 600,
-                      fontSize: 14, cursor: (sending || isDone) ? "not-allowed" : "pointer",
-                      opacity: (sending || isDone) ? 0.7 : 1,
-                    }}
-                  >
-                    {sending && <Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} />}
-                    {label}
-                  </button>
-                );
-              })()}
-
-              <NewsletterSchedule html={previewHtml} vol={previewMeta?.vol_number} subject={subjectOverride.trim() || (previewMeta ? newsletterSubject(previewMeta.vol_number, previewMeta.send_date) : "")} editorial={editorialText} featured={previewMeta?.featured_ids} disabled={sending || !!sendProgress} />
-
-              {activeCount !== null && (
-                <span style={{ fontSize: 13, color: "var(--on-surface-variant)" }}>
-                  현재 활성 수신자: <strong>{activeCount}명</strong>
-                </span>
-              )}
-            </div>
-
-            {sending && (
-              <div style={{
-                padding: "10px 14px", borderRadius: 6, marginBottom: 16,
-                background: "var(--color-info-bg)", color: "var(--color-info-fg)",
-                fontSize: 13, fontWeight: 500,
-                display: "flex", alignItems: "center", gap: 10,
-              }}>
-                <Loader2 size={14} style={{ animation: "spin 1s linear infinite", flexShrink: 0 }} />
-                <span>
-                  발송 중... {sendElapsed}초 경과
-                  {activeCount && activeCount > 0 && (
-                    <span style={{ marginLeft: 6, fontWeight: 400, color: "var(--color-info-fg)", opacity: 0.8 }}>
-                      (예상 소요: {Math.ceil(activeCount * 0.4)}초)
-                    </span>
-                  )}
-                  <span style={{ display: "block", fontSize: 11, marginTop: 2, fontWeight: 400 }}>
-                    창을 닫지 마세요. 발송이 완료되면 자동으로 결과가 표시됩니다.
-                  </span>
-                </span>
-              </div>
-            )}
-
-            {sendResult && (
-              <div style={{
-                padding: "10px 14px", borderRadius: 6, marginBottom: 16,
-                background: sendResult.ok ? "var(--color-success-bg)" : "var(--color-danger-bg)",
-                color: sendResult.ok ? "var(--color-success-fg)" : "var(--color-danger-fg)",
-                fontSize: 13, fontWeight: 500,
-              }}>
-                {sendResult.message}
-              </div>
-            )}
-
-            {previewHtml && (
-              <div style={cardStyle}>
-                <p style={{ margin: "0 0 10px", fontSize: 13, fontWeight: 600, color: "var(--on-surface-variant)" }}>미리보기</p>
-                {previewHtml.includes("<!--IMG_FALLBACK:") && (
-                  <p style={{ fontSize: 13, color: "var(--color-warning-fg)" }} role="status">
-                    이미지 {(previewHtml.match(/<!--IMG_FALLBACK:/g) ?? []).length}건의 확보·저장을 확인하지 못했습니다.
-                    해당 사진은 열람 시 다시 불러오며, 실패하면 기본 이미지가 표시됩니다.
-                  </p>
-                )}
-                <iframe
-                  ref={iframeRef}
-                  srcDoc={previewHtml}
-                  style={{ width: "100%", height: 700, border: "1px solid var(--surface-container-highest)", borderRadius: 6 }}
-                  title="뉴스레터 미리보기"
-                />
-              </div>
-            )}
+                {/* ③ 이미지 — 헤더 선택 + 이번 호 Pick 4칸 */}
+                <div id="sec-images">
+                  <div style={cardStyle}>
+                    <p style={{ margin: "0 0 10px", fontSize: 13, fontWeight: 700 }}>이미지</p>
+                    <p style={{ margin: "0 0 6px", fontSize: 12, color: "var(--on-surface-variant)" }}>헤더</p>
+                    <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={selectedHeaderImage.url}
+                        alt=""
+                        style={{ width: 96, height: 56, objectFit: "cover", borderRadius: 4, background: "var(--surface-container-high)", border: "1px solid var(--surface-container-highest)" }}
+                      />
+                      <select
+                        value={headerImageLabel}
+                        onChange={(e) => setHeaderImageLabel(e.target.value)}
+                        style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-low)", color: "var(--on-surface)", fontSize: 13 }}
+                      >
+                        {headerImages.map((h) => (
+                          <option key={h.label} value={h.label}>{h.label}</option>
+                        ))}
+                      </select>
+                      <span style={{ fontSize: 11, color: "var(--on-surface-variant)" }}>
+                        새 헤더 이미지는 &quot;설정&quot; 탭에서 등록해요.
+                      </span>
+                    </div>
+                  </div>
 
             {/* ── 이번 호 Pick 이미지: 카드 모양 미리보기·판정·끌어서 자르기·후보 고르기 ── */}
             <div style={{ ...cardStyle, marginTop: 8 }}>
-              <PickImagePanel />
+              <PickImagePanel onStatus={setPickStatus} onChanged={() => setPreviewNonce((n) => n + 1)} />
             </div>
 
             {/* ── 행사 이미지 관리 (기존: 90일 이내 모든 후보 행사의 주소 직접 입력) ── */}
@@ -1846,7 +1806,203 @@ export default function NewsletterPage() {
                 </div>
               )}
             </div>
+                </div>
+              </div>
 
+              {/* 미리보기 — 항상 오른쪽에 고정, 입력이 바뀌면 자동으로 갱신 */}
+              <div className="issue-side">
+                <div style={{ ...cardStyle, marginBottom: 0, padding: 14 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
+                    <p style={{ margin: 0, fontSize: 13, fontWeight: 700 }}>미리보기</p>
+                    <span style={{ fontSize: 11, display: "inline-flex", alignItems: "center", gap: 4, color: previewError ? "var(--color-danger-fg)" : "var(--on-surface-variant)" }}>
+                      {previewing ? (
+                        <><Loader2 size={11} style={{ animation: "spin 1s linear infinite" }} />갱신 중…</>
+                      ) : previewError ? "만들지 못했어요" : previewStale ? "변경됨 — 곧 갱신돼요" : "최신"}
+                    </span>
+                  </div>
+                  <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
+                    <button
+                      type="button" disabled={!previewHtml} onClick={() => setBigPreview(true)}
+                      style={{ height: 26, padding: "0 10px", borderRadius: 6, fontSize: 12, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)", cursor: previewHtml ? "pointer" : "not-allowed" }}
+                    >
+                      PC 크기로 보기
+                    </button>
+                    <button
+                      type="button" disabled={previewing} onClick={handlePreview}
+                      style={{ height: 26, padding: "0 10px", borderRadius: 6, fontSize: 12, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)", cursor: previewing ? "not-allowed" : "pointer" }}
+                    >
+                      새로고침
+                    </button>
+                  </div>
+                  {previewError && (
+                    <p role="status" style={{ margin: "0 0 8px", fontSize: 12, color: "var(--color-danger-fg)" }}>{previewError}</p>
+                  )}
+                  {previewHtml?.includes("<!--IMG_FALLBACK:") && (
+                    <p role="status" style={{ margin: "0 0 8px", fontSize: 12, color: "var(--color-warning-fg)" }}>
+                      이미지 {(previewHtml.match(/<!--IMG_FALLBACK:/g) ?? []).length}건의 확보·저장을 확인하지 못했어요. 열람 시 다시 불러오며, 실패하면 기본 이미지가 보여요.
+                    </p>
+                  )}
+                  {previewHtml ? (
+                    <iframe
+                      ref={iframeRef}
+                      srcDoc={previewHtml}
+                      title="뉴스레터 미리보기"
+                      style={{ width: "100%", height: "calc(100vh - 280px)", minHeight: 480, border: "1px solid var(--surface-container-highest)", borderRadius: 6, opacity: previewStale ? 0.6 : 1, transition: "opacity 0.15s", background: "var(--surface-container-lowest)" }}
+                    />
+                  ) : (
+                    <div style={{ height: 320, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontSize: 13, color: "var(--on-surface-variant)", border: "1px dashed var(--outline-variant)", borderRadius: 6 }}>
+                      {previewing ? <><Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} />미리보기를 만드는 중…</> : "미리보기가 아직 없어요"}
+                    </div>
+                  )}
+                  <p style={{ margin: "8px 0 0", fontSize: 11, color: "var(--on-surface-variant)" }}>
+                    인사말·헤더·이미지를 바꾸면 자동으로 다시 만들어져요. 발송은 이 미리보기와 같은 내용으로 나가요.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* 아래 고정 바 — 발송 전 확인 목록 + 다운로드·예약·발송 */}
+            {(() => {
+              const plainEditorial = editorialText.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim();
+              const checks: { key: string; ok: boolean; label: string; action?: { text: string; run: () => void } }[] = [
+                previewHtml && !previewError
+                  ? { key: "content", ok: true, label: "콘텐츠가 자동으로 골라졌어요" }
+                  : { key: "content", ok: false, label: "미리보기를 만드는 중이에요" },
+                plainEditorial.length > 0
+                  ? { key: "editorial", ok: true, label: "인사말이 작성됐어요" }
+                  : { key: "editorial", ok: false, label: "인사말이 비어 있어요", action: { text: "이동", run: () => goToSection("sec-editorial") } },
+                pickStatus.loading
+                  ? { key: "images", ok: false, label: "Pick 이미지를 확인하는 중이에요" }
+                  : pickStatus.needsCheck > 0
+                    ? { key: "images", ok: false, label: `이미지 ${pickStatus.needsCheck}개 확인이 필요해요`, action: { text: "이동", run: () => goToSection("sec-images") } }
+                    : { key: "images", ok: true, label: "Pick 이미지가 모두 적합해요" },
+                pickStatus.yearWarnings > 0
+                  ? { key: "years", ok: false, label: `이미지 속 연도 경고 ${pickStatus.yearWarnings}개 (발송은 막지 않아요)`, action: { text: "이동", run: () => goToSection("sec-images") } }
+                  : { key: "years", ok: true, label: "이미지 속 연도에 문제가 없어요" },
+                previewError
+                  ? { key: "fresh", ok: false, label: "미리보기를 만들지 못했어요 — 발송하면 서버가 새로 만들어요", action: { text: "다시 시도", run: () => void handlePreview() } }
+                  : previewing || previewStale
+                    ? { key: "fresh", ok: false, label: "미리보기를 갱신하는 중이에요 — 끝나면 발송할 수 있어요" }
+                    : { key: "fresh", ok: true, label: "미리보기가 최신이에요" },
+              ];
+              const okCount = checks.filter((c) => c.ok).length;
+              const blockedByPreview = previewing || (previewStale && !previewError);
+              const isDone = !!sendProgress && sendProgress.remainingCount === 0;
+              const round = sendProgress?.round ?? 0;
+              const sendLabel = isDone ? "발송 완료" : sendProgress ? `발송 (${round + 1}회차)` : "발송 (1회차)";
+              return (
+                <div style={{
+                  position: "sticky", bottom: 0, zIndex: 20, marginTop: 8,
+                  background: "var(--surface-container-lowest)", border: "1px solid var(--surface-container-highest)", borderRadius: 10,
+                  padding: "10px 14px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap",
+                }}>
+                  <div style={{ position: "relative" }}>
+                    <button
+                      type="button" onClick={() => setCheckOpen((o) => !o)}
+                      style={{ height: 32, padding: "0 12px", borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: "pointer", border: "1px solid var(--surface-container-highest)", background: okCount === checks.length ? "var(--color-success-bg)" : "var(--color-warning-bg)", color: okCount === checks.length ? "var(--color-success-fg)" : "var(--color-warning-fg)" }}
+                    >
+                      발송 전 확인 {okCount}/{checks.length} {checkOpen ? "▾" : "▴"}
+                    </button>
+                    {checkOpen && (
+                      <div style={{ position: "absolute", bottom: "calc(100% + 8px)", left: 0, width: 380, maxWidth: "80vw", background: "var(--surface-container-lowest)", border: "1px solid var(--surface-container-highest)", borderRadius: 8, padding: "6px 12px", boxShadow: "0 8px 24px color-mix(in srgb, var(--on-surface) 12%, transparent)" }}>
+                        {checks.map((c, i) => (
+                          <div key={c.key} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "7px 0", borderTop: i === 0 ? "none" : "1px solid var(--surface-container-high)", fontSize: 12, fontWeight: c.ok ? 400 : 600, color: c.ok ? "var(--on-surface-variant)" : "var(--on-surface)" }}>
+                            <span>{c.ok ? "✓" : "!"} {c.label}</span>
+                            {c.action && (
+                              <button type="button" onClick={c.action.run} style={{ height: 24, padding: "0 10px", borderRadius: 6, fontSize: 12, cursor: "pointer", whiteSpace: "nowrap", border: "1px solid var(--on-surface)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }}>
+                                {c.action.text}
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+              {previewHtml && (
+                <button
+                  onClick={async () => {
+                    const prodUrl = SITE_URL;
+                    const fixed = previewHtml.replace(/https?:\/\/localhost:\d+/g, prodUrl);
+                    const blob = new Blob([fixed], { type: "text/html;charset=utf-8" });
+                    const a = document.createElement("a");
+                    a.href = URL.createObjectURL(blob);
+                    a.download = `ez-letter-vol${previewMeta?.vol_number ?? ""}.html`;
+                    a.click();
+                    URL.revokeObjectURL(a.href);
+                    // Vol 번호 + 발송일 DB 기록
+                    if (previewMeta?.vol_number && previewMeta?.send_date) {
+                      await fetch("/api/admin/newsletter/record-download", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          vol_number: previewMeta.vol_number,
+                          send_date: previewMeta.send_date,
+                          editorial_text: editorialText,
+                        }),
+                      });
+                    }
+                  }}
+                  style={{
+                    display: "flex", alignItems: "center", gap: 6,
+                    padding: "8px 18px", borderRadius: 6,
+                    border: "1px solid var(--on-surface-variant)",
+                    background: "transparent", color: "var(--on-surface-variant)", fontWeight: 600,
+                    fontSize: 14, cursor: "pointer",
+                  }}
+                >
+                  <Download size={14} />
+                  HTML 다운로드
+                </button>
+              )}
+                    <NewsletterSchedule
+                      html={previewStale ? null : previewHtml}
+                      vol={previewMeta?.vol_number}
+                      subject={subjectOverride.trim() || (previewMeta ? newsletterSubject(previewMeta.vol_number, previewMeta.send_date) : "")}
+                      editorial={editorialText}
+                      featured={previewMeta?.featured_ids}
+                      disabled={sending || !!sendProgress || blockedByPreview}
+                    />
+                    <button
+                      onClick={handleSend}
+                      disabled={sending || isDone || blockedByPreview}
+                      title={blockedByPreview ? "미리보기를 갱신하는 중이에요" : undefined}
+                      style={{
+                        display: "flex", alignItems: "center", gap: 6, height: 34,
+                        padding: "0 18px", borderRadius: 6, border: "none",
+                        background: isDone ? "var(--color-success)" : "var(--primary)",
+                        color: "var(--color-on-fill)", fontWeight: 600, fontSize: 14,
+                        cursor: (sending || isDone || blockedByPreview) ? "not-allowed" : "pointer",
+                        opacity: (sending || isDone || blockedByPreview) ? 0.6 : 1,
+                      }}
+                    >
+                      {sending && <Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} />}
+                      {sendLabel}
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* PC 크기로 크게 보기 */}
+            {bigPreview && previewHtml && (
+              <div
+                onClick={() => setBigPreview(false)}
+                style={{ position: "fixed", inset: 0, zIndex: 60, background: "color-mix(in srgb, var(--on-surface) 55%, transparent)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}
+              >
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  style={{ background: "var(--surface-container-lowest)", borderRadius: 10, padding: 12, width: "min(720px, 100%)", maxHeight: "100%", display: "flex", flexDirection: "column", gap: 8 }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span style={{ fontSize: 13, fontWeight: 700 }}>미리보기 (PC 크기)</span>
+                    <button type="button" onClick={() => setBigPreview(false)} style={{ height: 26, padding: "0 10px", borderRadius: 6, fontSize: 12, cursor: "pointer", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }}>닫기</button>
+                  </div>
+                  <iframe srcDoc={previewHtml} title="뉴스레터 미리보기(크게)" style={{ width: "100%", height: "82vh", border: "1px solid var(--surface-container-highest)", borderRadius: 6, background: "var(--surface-container-lowest)" }} />
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -3135,9 +3291,10 @@ export default function NewsletterPage() {
           </div>
         </HelpPanel>
 
-        {/* ── GMAIL TAB ── */}
-        {tab === "gmail" && (
-          <div style={{ maxWidth: 520 }}>
+        {/* ── Gmail 연동 (설정 탭 맨 아래) ── */}
+        {tab === "settings" && (
+          <div style={{ maxWidth: 520, marginTop: 24 }}>
+            <p style={{ margin: "0 0 10px", fontSize: 14, fontWeight: 700 }}>Gmail 연동</p>
             {/* 상태 카드 */}
             <div style={{ ...cardStyle, display: "flex", alignItems: "center", gap: 16 }}>
               {gmailStatus === "loading" && <Loader2 size={20} style={{ animation: "spin 1s linear infinite", color: "var(--on-surface-variant)" }} />}

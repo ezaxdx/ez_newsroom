@@ -108,7 +108,10 @@ const btn = (primary = false): React.CSSProperties => ({
   color: primary ? "var(--color-on-fill)" : "var(--on-surface)",
 });
 
-export default function PickImagePanel() {
+export type PickStatus = { loading: boolean; needsCheck: number; yearWarnings: number };
+
+/** onStatus: 확인할 것·연도 경고 개수를 부모(발송 전 확인 목록)에 알린다. onChanged: 이미지를 저장했을 때(미리보기를 다시 만들 때) 호출 */
+export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s: PickStatus) => void; onChanged?: () => void }) {
   const [picks, setPicks] = useState<Pick[]>([]);
   const [loading, setLoading] = useState(true);
   const [supported, setSupported] = useState(true);
@@ -157,6 +160,8 @@ export default function PickImagePanel() {
     return a.judgement ?? "pending";
   };
   const needsCheck = picks.filter((p) => ["none", "crop", "low", "failed"].includes(stateOf(p))).length;
+  const yearWarnings = picks.filter((p) => { const a = assess[p.id]; return !!a && !a.pending && !!yearWarning(a.years, yearOf(p.start_date)); }).length;
+  useEffect(() => { onStatus?.({ loading, needsCheck, yearWarnings }); }, [loading, needsCheck, yearWarnings, onStatus]);
 
   function openCard(p: Pick) {
     if (openId === p.id) { setOpenId(null); setDraft(null); setCands(null); return; }
@@ -211,6 +216,7 @@ export default function PickImagePanel() {
       setToast(j.saved_crop === false ? "이미지는 저장했지만 자르는 위치는 저장하지 못했어요 (DB 마이그레이션 필요)" : "저장했어요");
       setOpenId(null); setDraft(null); setCands(null);
       await load();
+      onChanged?.();
     } catch { setToast("저장 중 오류가 났어요"); }
     setSaving(false);
   }
