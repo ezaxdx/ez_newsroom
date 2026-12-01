@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { Loader2, Plus } from "lucide-react";
-import { Button, Chip, Badge, Switch, Field, RowMenu, Modal, ModalSection, EmptyState } from "@/components/admin/ui";
+import { Button, Tabs, Badge, Switch, Field, RowMenu, Modal, ModalSection, EmptyState } from "@/components/admin/ui";
 import SectionInfoModal from "@/components/admin/SectionInfoModal";
 import { POPUP_PAGES } from "@/lib/popup";
 import { EFFECT_LABELS, EFFECT_KEYFRAMES, EffectOverlay } from "@/components/newsroom/PopupBanner";
@@ -366,17 +366,20 @@ export default function PopupManager() {
   return (
     <>
     <div className="flex flex-col gap-4 mb-8">
-      {/* 상태 칩 + 새 팝업 */}
-      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        {([
-          { key: "live" as const, label: "노출 중" },
-          { key: "scheduled" as const, label: "예정" },
-          { key: "past" as const, label: "지난 팝업" },
-          { key: "all" as const, label: "전체" },
-        ]).map(({ key, label }) => (
-          <Chip key={key} active={viewMode === key} count={counts[key]} onClick={() => setViewMode(key)}>{label}</Chip>
-        ))}
-        <Button variant="primary" onClick={openNew} style={{ marginLeft: "auto" }}><Plus size={14} /> 새 팝업</Button>
+      {/* 상태 탭 + 새 팝업 */}
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <Tabs
+          className="flex-1"
+          value={viewMode}
+          onChange={setViewMode}
+          items={[
+            { key: "live", label: "노출 중", badge: <Badge tone={counts.live > 0 ? "success" : "neutral"}>{counts.live}</Badge> },
+            { key: "scheduled", label: "예정", badge: <Badge tone={counts.scheduled > 0 ? "warning" : "neutral"}>{counts.scheduled}</Badge> },
+            { key: "past", label: "지난 팝업", badge: <Badge>{counts.past}</Badge> },
+            { key: "all", label: "전체", badge: <Badge>{counts.all}</Badge> },
+          ]}
+        />
+        <Button variant="primary" onClick={openNew}><Plus size={14} /> 새 팝업</Button>
       </div>
 
       {loading ? (
