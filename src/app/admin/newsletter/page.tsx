@@ -126,6 +126,10 @@ export default function NewsletterPage() {
   const [newName, setNewName] = useState("");
   const [addingSubscriber, setAddingSubscriber] = useState(false);
   const [subError, setSubError] = useState<string | null>(null);
+  const [subQuery, setSubQuery] = useState("");
+  const [subFilter, setSubFilter] = useState<"all" | "active" | "inactive" | "unsub">("all");
+  const [subPage, setSubPage] = useState(0);
+  const [addOpen, setAddOpen] = useState(false);
 
   // ── History tab state ──
   const [issues, setIssues] = useState<Issue[]>([]);
@@ -2150,90 +2154,107 @@ export default function NewsletterPage() {
         )}
 
         {/* ── SUBSCRIBERS TAB ── */}
-        {tab === "subscribers" && (
+        {tab === "subscribers" && (() => {
+          // 요약 · 필터 · 페이지 계산
+          const PAGE_SIZE = 50;
+          const totalSubs = subscribers.length;
+          const activeSubs = subscribers.filter((s) => s.is_active).length;
+          const unsubbed = subscribers.filter((s) => s.unsubscribed_at);
+          const unsubRate = totalSubs ? Math.round((unsubbed.length / totalSubs) * 100) : 0;
+          const inactiveSubs = subscribers.filter((s) => !s.is_active).length;
+          // 명단이 매달 통째로 교체되므로, 지금 명단이 언제 업로드된 것인지(=가장 오래된 추가일) 기준으로 표시
+          const listMonth = subscribers.length > 0
+            ? subscribers.reduce((min, s) => (s.created_at < min ? s.created_at : min), subscribers[0].created_at).slice(0, 7)
+            : new Date().toISOString().slice(0, 7);
+          const q = subQuery.trim().toLowerCase();
+          const filtered = subscribers.filter((s) => {
+            if (subFilter === "active" && !s.is_active) return false;
+            if (subFilter === "inactive" && s.is_active) return false;
+            if (subFilter === "unsub" && !s.unsubscribed_at) return false;
+            return !q || (s.name ?? "").toLowerCase().includes(q) || s.email.toLowerCase().includes(q);
+          });
+          const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+          const page = Math.min(subPage, pages - 1);
+          const pageRows = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+          const pageAllSelected = pageRows.length > 0 && pageRows.every((s) => selectedSubIds.has(s.id));
+          const filterAllSelected = filtered.length > 0 && filtered.every((s) => selectedSubIds.has(s.id));
+          const metric = (label: string, value: React.ReactNode, sub?: React.ReactNode) => (
+            <div style={{ ...cardStyle, marginBottom: 0, padding: "12px 14px" }}>
+              <p style={{ margin: 0, fontSize: 11, color: "var(--on-surface-variant)" }}>{label}</p>
+              <p style={{ margin: "2px 0 0", fontSize: 20, fontWeight: 600 }}>{value}</p>
+              {sub && <p style={{ margin: "2px 0 0", fontSize: 11, color: "var(--on-surface-variant)" }}>{sub}</p>}
+            </div>
+          );
+          const chip = (key: typeof subFilter, label: string, n: number) => (
+            <button
+              key={key} type="button"
+              onClick={() => { setSubFilter(key); setSubPage(0); }}
+              style={{
+                padding: "3px 11px", borderRadius: 20, fontSize: 12, cursor: "pointer",
+                border: `1px solid ${subFilter === key ? "var(--on-surface)" : "var(--surface-container-highest)"}`,
+                background: subFilter === key ? "var(--on-surface)" : "var(--surface-container-lowest)",
+                color: subFilter === key ? "var(--surface-container-lowest)" : "var(--on-surface)",
+              }}
+            >
+              {label} {n.toLocaleString()}
+            </button>
+          );
+          const ghostBtn: React.CSSProperties = {
+            display: "inline-flex", alignItems: "center", gap: 5, height: 32, padding: "0 12px", borderRadius: 6, fontSize: 13, fontWeight: 500,
+            border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)",
+            cursor: "pointer", textDecoration: "none",
+          };
+          return (
           <div>
-            <div style={cardStyle}>
-              <form onSubmit={handleAddSubscriber} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <input
-                  type="email"
-                  value={newEmail}
-                  onChange={(e) => setNewEmail(e.target.value)}
-                  placeholder="이메일 주소"
-                  required
-                  style={{
-                    flex: "1 1 200px", padding: "8px 12px", borderRadius: 6,
-                    border: "1px solid var(--surface-container-highest)",
-                    background: "var(--surface-container-low)",
-                    color: "var(--on-surface)", fontSize: 14,
-                  }}
-                />
-                <input
-                  type="text"
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  placeholder="이름 (선택)"
-                  style={{
-                    flex: "1 1 140px", padding: "8px 12px", borderRadius: 6,
-                    border: "1px solid var(--surface-container-highest)",
-                    background: "var(--surface-container-low)",
-                    color: "var(--on-surface)", fontSize: 14,
-                  }}
-                />
-                <button
-                  type="submit"
-                  disabled={addingSubscriber}
-                  style={{
-                    display: "flex", alignItems: "center", gap: 5,
-                    padding: "8px 14px", borderRadius: 6, border: "none",
-                    background: "var(--primary)", color: "var(--color-on-fill)",
-                    fontWeight: 600, fontSize: 14,
-                    cursor: addingSubscriber ? "not-allowed" : "pointer",
-                    opacity: addingSubscriber ? 0.6 : 1,
-                  }}
-                >
-                  <Plus size={14} />
-                  추가
-                </button>
-              </form>
+            {/* 요약 */}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginBottom: 12 }}>
+              {metric("전체", `${totalSubs.toLocaleString()}명`)}
+              {metric("발송 대상 (활성)", `${activeSubs.toLocaleString()}명`)}
+              {metric("수신거부", <>{unsubbed.length.toLocaleString()}명 <span style={{ fontSize: 12, fontWeight: 400, color: "var(--on-surface-variant)" }}>{unsubRate}%</span></>, "집계만 되고 발송 대상에서는 빠지지 않아요")}
+              {metric("명단 기준", <>{listMonth} <button type="button" onClick={openSnapshotModal} style={{ background: "none", border: "none", padding: 0, fontSize: 12, fontWeight: 400, color: "var(--on-surface-variant)", textDecoration: "underline", cursor: "pointer" }}>지난 명단</button></>)}
+            </div>
 
-              {/* 엑셀 업로드 */}
-              <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--surface-container-highest)" }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-                  <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: "var(--on-surface-variant)" }}>
-                    엑셀 일괄 업로드
+            <div style={cardStyle}>
+              {/* 작업 줄 */}
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                <button type="button" onClick={() => excelFileRef.current?.click()} disabled={excelUploading}
+                  style={{ ...ghostBtn, cursor: excelUploading ? "not-allowed" : "pointer", opacity: excelUploading ? 0.6 : 1 }}>
+                  {excelUploading ? "업로드 중..." : "엑셀로 명단 올리기"}
+                </button>
+                <a href="/api/admin/newsletter/subscribers/template" download="subscribers_template.xlsx" style={ghostBtn}>템플릿 받기</a>
+                <button type="button" onClick={() => setAddOpen((o) => !o)} style={ghostBtn}>
+                  <Plus size={14} />한 명 추가
+                </button>
+                <SectionInfoModal title="엑셀 업로드 안내">
+                  <p style={{ margin: "0 0 10px" }}>
+                    <strong>사내 연락망을 그대로 올려주세요.</strong> 직급(A열, G열), 이름(B열, H열), 이메일(E열, K열)에 맞춰 필요 정보를 찾고, 이메일이 없거나 계약직(직급에 ^)인 경우는 제외하고 발송합니다.
                   </p>
-                  <a
-                    href="/api/admin/newsletter/subscribers/template"
-                    download="subscribers_template.xlsx"
-                    style={{
-                      display: "inline-flex", alignItems: "center", gap: 4,
-                      padding: "4px 10px", borderRadius: 6,
-                      border: "1px solid var(--primary)",
-                      background: "transparent", color: "var(--primary)",
-                      fontSize: 12, fontWeight: 500, textDecoration: "none",
-                      cursor: "pointer",
-                    }}
-                  >
-                    ⬇ 템플릿 다운로드
-                  </a>
-                </div>
-                <p style={{ margin: "0 0 8px", fontSize: 12, color: "var(--on-surface-variant)" }}>
-                  <strong>사내 연락망을 업로드해주세요.</strong> 직급(A열, G열), 이름(B열, H열), 이메일(E열, K열)에 맞춰 필요 정보를 찾고 이메일이 없거나 계약직(직급에 ^)인 경우 제외하고 발송합니다.<br />엑셀 업로드 시 발송 대상 확인을 요청하니 내용을 확인해주세요.<br />연락망 형식이 아닌 엑셀은 시트·열 위치와 상관없이 이메일을 자동으로 찾고, 템플릿(name · email 열)도 그대로 쓸 수 있습니다.
-                </p>
-                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                  <button
-                    onClick={() => excelFileRef.current?.click()}
-                    disabled={excelUploading}
-                    style={{
-                      padding: "7px 14px", borderRadius: 6,
-                      border: "1px solid var(--surface-container-highest)",
-                      background: "var(--surface-container)", color: "var(--on-surface)",
-                      fontSize: 13, cursor: excelUploading ? "not-allowed" : "pointer",
-                      fontWeight: 500, opacity: excelUploading ? 0.6 : 1,
-                    }}
-                  >
-                    {excelUploading ? "업로드 중..." : "파일 선택"}
+                  <p style={{ margin: "0 0 10px" }}>올리면 저장하기 전에 발송 대상을 미리 보여주니, 내용을 확인하고 반영해 주세요.</p>
+                  <p style={{ margin: 0 }}>연락망 형식이 아닌 엑셀은 시트·열 위치와 상관없이 이메일을 자동으로 찾고, &quot;템플릿 받기&quot;로 받은 양식(name · email 열)도 그대로 쓸 수 있어요.</p>
+                </SectionInfoModal>
+                <input
+                  type="text" value={subQuery}
+                  onChange={(e) => { setSubQuery(e.target.value); setSubPage(0); }}
+                  placeholder="이름 또는 이메일 검색"
+                  style={{ marginLeft: "auto", width: 220, height: 32, padding: "0 10px", borderRadius: 6, fontSize: 13,
+                    border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-low)", color: "var(--on-surface)" }}
+                />
+              </div>
+
+              {addOpen && (
+                <form onSubmit={handleAddSubscriber} style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+                  <input type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} placeholder="이메일 주소" required
+                    style={{ flex: "1 1 200px", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-low)", color: "var(--on-surface)", fontSize: 14 }} />
+                  <input type="text" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="이름 (선택)"
+                    style={{ flex: "1 1 140px", padding: "8px 12px", borderRadius: 6, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-low)", color: "var(--on-surface)", fontSize: 14 }} />
+                  <button type="submit" disabled={addingSubscriber}
+                    style={{ display: "flex", alignItems: "center", gap: 5, padding: "8px 14px", borderRadius: 6, border: "none", background: "var(--primary)", color: "var(--color-on-fill)", fontWeight: 600, fontSize: 14, cursor: addingSubscriber ? "not-allowed" : "pointer", opacity: addingSubscriber ? 0.6 : 1 }}>
+                    <Plus size={14} />추가
                   </button>
+                </form>
+              )}
+
+              <div style={{ marginTop: 10 }}>
                   {excelResult && (
                     <div style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>
                       <span>✅ 추가 {excelResult.inserted}명 / 중복 스킵 {excelResult.skipped}명{excelResult.deactivated ? ` / 비활성화 ${excelResult.deactivated}명` : ""}</span>
@@ -2245,7 +2266,8 @@ export default function NewsletterPage() {
                       )}
                     </div>
                   )}
-                </div>
+              </div>
+
                 {excelPreview && (() => {
                   const plan = excelPlan();
                   if (!plan) return null;
@@ -2297,241 +2319,155 @@ export default function NewsletterPage() {
                     </div>
                   );
                 })()}
-                <input
-                  ref={excelFileRef}
-                  type="file"
-                  accept=".xlsx,.xls"
-                  style={{ display: "none" }}
-                  onChange={handleExcelUpload}
-                />
-              </div>
+              <input ref={excelFileRef} type="file" accept=".xlsx,.xls" style={{ display: "none" }} onChange={handleExcelUpload} />
 
               {subError && (
                 <p style={{ margin: "8px 0 0", fontSize: 13, color: "var(--color-danger)" }}>{subError}</p>
               )}
-            </div>
 
-            {/* 수신거부 현황 */}
-            {(() => {
-              const totalSubs = subscribers.length;
-              const unsubbed = subscribers.filter((s) => s.unsubscribed_at);
-              const unsubRate = totalSubs ? Math.round((unsubbed.length / totalSubs) * 100) : 0;
-              const recentUnsub = [...unsubbed].sort((a, b) =>
-                (b.unsubscribed_at ?? "").localeCompare(a.unsubscribed_at ?? "")
-              ).slice(0, 10);
-              // 명단이 매달 통째로 교체되므로, 지금 명단이 언제 업로드된 것인지(=가장 오래된 추가일) 기준으로 표시
-              const listMonth = subscribers.length > 0
-                ? subscribers.reduce((min, s) => (s.created_at < min ? s.created_at : min), subscribers[0].created_at).slice(0, 7)
-                : new Date().toISOString().slice(0, 7);
-
-              return (
-                <>
-                  <div style={cardStyle}>
-                    <p style={{ margin: "0 0 4px", fontSize: 12, fontWeight: 600, color: "var(--on-surface-variant)" }}>
-                      수신거부 현황 ({listMonth} 명단 기준)
-                    </p>
-                    <p style={{ margin: 0, fontSize: 28, fontWeight: 700 }}>{unsubRate}%</p>
-                    <p style={{ margin: "2px 0 0", fontSize: 13, color: "var(--on-surface-variant)" }}>
-                      {unsubbed.length.toLocaleString()} / {totalSubs.toLocaleString()}명 · 발송 대상에서는 제외되지 않고 집계만 됨
-                    </p>
-                  </div>
-
-                  {recentUnsub.length > 0 && (
-                    <div style={{ ...cardStyle, padding: 0, overflow: "hidden" }}>
-                      <p style={{ margin: 0, padding: "14px 16px 8px", fontSize: 12, fontWeight: 600, color: "var(--on-surface-variant)" }}>
-                        최근 수신거부 (최대 10건)
-                      </p>
-                      <div style={{ overflowX: "auto" }}>
-                        <table style={{ width: "100%", minWidth: 420, borderCollapse: "collapse", fontSize: 13 }}>
-                          <thead>
-                            <tr style={{ background: "var(--surface-container-high)" }}>
-                              <th style={thStyle}>이메일</th>
-                              <th style={thStyle}>이름</th>
-                              <th style={thStyle}>수신거부일</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {recentUnsub.map((s) => (
-                              <tr key={s.id} style={{ borderTop: "1px solid var(--surface-container-highest)" }}>
-                                <td style={tdStyle}>{s.email}</td>
-                                <td style={tdStyle}>{s.name ?? "-"}</td>
-                                <td style={tdStyle}>{new Date(s.unsubscribed_at!).toLocaleDateString("ko-KR")}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  )}
-                </>
-              );
-            })()}
-
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-              <span style={{ fontSize: 13, color: "var(--on-surface-variant)" }}>
-                총 <strong>{subscribers.length}명</strong> / 활성 <strong>{subscribers.filter((s) => s.is_active).length}명</strong>
-                <button
-                  onClick={openSnapshotModal}
-                  style={{
-                    marginLeft: 10, padding: "3px 10px", borderRadius: 20, fontSize: 12,
-                    border: "1px solid var(--surface-container-highest)",
-                    background: "var(--surface-container)", color: "var(--on-surface-variant)",
-                    cursor: "pointer", fontWeight: 500,
-                  }}
-                >
-                  지난 명단 기록
-                </button>
-              </span>
-              {selectedSubIds.size > 0 && (
-                <div style={{ display: "flex", gap: 8 }}>
-                  <button
-                    onClick={handleBulkActivate}
-                    disabled={bulkActivating}
-                    style={{
-                      display: "flex", alignItems: "center", gap: 5,
-                      padding: "6px 14px", borderRadius: 6, border: "none",
-                      background: "var(--color-success)", color: "var(--color-on-fill)",
-                      fontWeight: 600, fontSize: 13,
-                      cursor: bulkActivating ? "not-allowed" : "pointer",
-                      opacity: bulkActivating ? 0.6 : 1,
-                    }}
-                  >
-                    {bulkActivating ? "처리 중..." : `선택 ${selectedSubIds.size}명 활성화`}
-                  </button>
-                  <button
-                    onClick={handleBulkDeactivate}
-                    disabled={bulkDeactivating}
-                    style={{
-                      display: "flex", alignItems: "center", gap: 5,
-                      padding: "6px 14px", borderRadius: 6, border: "none",
-                      background: "var(--color-warning)", color: "var(--color-on-fill)",
-                      fontWeight: 600, fontSize: 13,
-                      cursor: bulkDeactivating ? "not-allowed" : "pointer",
-                      opacity: bulkDeactivating ? 0.6 : 1,
-                    }}
-                  >
-                    {bulkDeactivating ? "처리 중..." : `선택 ${selectedSubIds.size}명 비활성화`}
-                  </button>
-                  <button
-                    onClick={handleBulkDelete}
-                    disabled={bulkDeleting}
-                    style={{
-                      display: "flex", alignItems: "center", gap: 5,
-                      padding: "6px 14px", borderRadius: 6, border: "none",
-                      background: "var(--color-danger)", color: "var(--color-on-fill)",
-                      fontWeight: 600, fontSize: 13,
-                      cursor: bulkDeleting ? "not-allowed" : "pointer",
-                      opacity: bulkDeleting ? 0.6 : 1,
-                    }}
-                  >
-                    <Trash2 size={13} />
-                    {bulkDeleting ? "삭제 중..." : `선택 ${selectedSubIds.size}명 삭제`}
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {subLoading ? (
-              <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--on-surface-variant)", fontSize: 14 }}>
-                <Loader2 size={16} style={{ animation: "spin 1s linear infinite" }} />
-                불러오는 중...
+              {/* 필터 */}
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "12px 0 10px" }}>
+                {chip("all", "전체", totalSubs)}
+                {chip("active", "활성", activeSubs)}
+                {chip("inactive", "비활성", inactiveSubs)}
+                {chip("unsub", "수신거부", unsubbed.length)}
               </div>
-            ) : (
-              <div style={{ ...cardStyle, padding: 0, overflowX: "auto" }}>
-                <table style={{ width: "100%", minWidth: 640, borderCollapse: "collapse", fontSize: 13 }}>
-                  <thead>
-                    <tr style={{ background: "var(--surface-container-high)" }}>
-                      <th style={{ ...thStyle, textAlign: "center", width: 36 }}>
-                        <input
-                          type="checkbox"
-                          checked={subscribers.length > 0 && subscribers.every((s) => selectedSubIds.has(s.id))}
-                          onChange={() => {
-                            const allSelected = subscribers.every((s) => selectedSubIds.has(s.id));
-                            setSelectedSubIds(allSelected ? new Set() : new Set(subscribers.map((s) => s.id)));
-                          }}
-                          style={{ width: 14, height: 14, cursor: "pointer" }}
-                        />
-                      </th>
-                      <th style={thStyle}>이름</th>
-                      <th style={thStyle}>이메일</th>
-                      <th style={{ ...thStyle, textAlign: "center" }}>활성</th>
-                      <th style={thStyle}>추가일</th>
-                      <th style={thStyle}>수신거부일</th>
-                      <th style={{ ...thStyle, textAlign: "center" }}>삭제</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {subscribers.length === 0 ? (
-                      <tr>
-                        <td colSpan={7} style={{ padding: "20px", textAlign: "center", color: "var(--on-surface-variant)" }}>
-                          등록된 수신자가 없습니다.
-                        </td>
-                      </tr>
-                    ) : (
-                      subscribers.map((sub) => (
-                        <tr key={sub.id} style={{
-                          borderTop: "1px solid var(--surface-container-highest)",
-                          background: selectedSubIds.has(sub.id) ? "color-mix(in srgb, #dc2626 6%, transparent)" : undefined,
-                        }}>
-                          <td style={{ ...tdStyle, textAlign: "center" }}>
+
+              {subLoading ? (
+                <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--on-surface-variant)", fontSize: 14 }}>
+                  <Loader2 size={16} style={{ animation: "spin 1s linear infinite" }} />
+                  불러오는 중...
+                </div>
+              ) : (
+                <>
+                  <div style={{ border: "1px solid var(--surface-container-highest)", borderRadius: 8, overflowX: "auto" }}>
+                    <table style={{ width: "100%", minWidth: 640, borderCollapse: "collapse", fontSize: 13 }}>
+                      <thead>
+                        <tr style={{ background: "var(--surface-container-high)" }}>
+                          <th style={{ ...thStyle, textAlign: "center", width: 36 }}>
                             <input
-                              type="checkbox"
-                              checked={selectedSubIds.has(sub.id)}
+                              type="checkbox" checked={pageAllSelected}
                               onChange={() => {
                                 setSelectedSubIds((prev) => {
                                   const s = new Set(prev);
-                                  if (s.has(sub.id)) {
-                                    s.delete(sub.id);
-                                  } else {
-                                    s.add(sub.id);
-                                  }
+                                  if (pageAllSelected) pageRows.forEach((r) => s.delete(r.id));
+                                  else pageRows.forEach((r) => s.add(r.id));
                                   return s;
                                 });
                               }}
                               style={{ width: 14, height: 14, cursor: "pointer" }}
                             />
-                          </td>
-                          <td style={tdStyle}>{sub.name ?? "-"}</td>
-                          <td style={tdStyle}>{sub.email}</td>
-                          <td style={{ ...tdStyle, textAlign: "center" }}>
-                            <button
-                              onClick={() => handleToggle(sub)}
-                              style={{ background: "none", border: "none", cursor: "pointer", padding: 0, lineHeight: 0 }}
-                              title={sub.is_active ? "비활성화" : "활성화"}
-                            >
-                              {sub.is_active ? (
-                                <ToggleRight size={22} color="var(--primary)" />
-                              ) : (
-                                <ToggleLeft size={22} color="var(--on-surface-variant)" />
-                              )}
-                            </button>
-                          </td>
-                          <td style={tdStyle}>
-                            {new Date(sub.created_at).toLocaleDateString("ko-KR")}
-                          </td>
-                          <td style={tdStyle}>
-                            {sub.unsubscribed_at
-                              ? <span style={{ color: "var(--color-danger)" }}>{new Date(sub.unsubscribed_at).toLocaleDateString("ko-KR")} (본인 신청)</span>
-                              : "-"}
-                          </td>
-                          <td style={{ ...tdStyle, textAlign: "center" }}>
-                            <button
-                              onClick={() => handleDelete(sub.id)}
-                              style={{ background: "none", border: "none", cursor: "pointer", padding: 0, lineHeight: 0, color: "var(--color-danger)" }}
-                              title="삭제"
-                            >
-                              <Trash2 size={15} />
-                            </button>
-                          </td>
+                          </th>
+                          <th style={thStyle}>이름</th>
+                          <th style={thStyle}>이메일</th>
+                          <th style={{ ...thStyle, textAlign: "center" }}>활성</th>
+                          <th style={thStyle}>추가일</th>
+                          <th style={thStyle}>수신거부일</th>
+                          <th style={{ ...thStyle, textAlign: "center" }}>삭제</th>
                         </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
+                      </thead>
+                      <tbody>
+                        {pageRows.length === 0 ? (
+                          <tr>
+                            <td colSpan={7} style={{ padding: "20px", textAlign: "center", color: "var(--on-surface-variant)" }}>
+                              {totalSubs === 0 ? "등록된 수신자가 없습니다." : "조건에 맞는 수신자가 없습니다."}
+                            </td>
+                          </tr>
+                        ) : (
+                          pageRows.map((sub) => (
+                            <tr key={sub.id} style={{
+                              borderTop: "1px solid var(--surface-container-highest)",
+                              background: selectedSubIds.has(sub.id) ? "color-mix(in srgb, var(--color-danger) 6%, transparent)" : undefined,
+                            }}>
+                              <td style={{ ...tdStyle, textAlign: "center" }}>
+                                <input
+                                  type="checkbox" checked={selectedSubIds.has(sub.id)}
+                                  onChange={() => {
+                                    setSelectedSubIds((prev) => {
+                                      const s = new Set(prev);
+                                      if (s.has(sub.id)) s.delete(sub.id); else s.add(sub.id);
+                                      return s;
+                                    });
+                                  }}
+                                  style={{ width: 14, height: 14, cursor: "pointer" }}
+                                />
+                              </td>
+                              <td style={tdStyle}>{sub.name ?? "-"}</td>
+                              <td style={tdStyle}>{sub.email}</td>
+                              <td style={{ ...tdStyle, textAlign: "center" }}>
+                                <button onClick={() => handleToggle(sub)} style={{ background: "none", border: "none", cursor: "pointer", padding: 0, lineHeight: 0 }} title={sub.is_active ? "비활성화" : "활성화"}>
+                                  {sub.is_active ? <ToggleRight size={22} color="var(--primary)" /> : <ToggleLeft size={22} color="var(--on-surface-variant)" />}
+                                </button>
+                              </td>
+                              <td style={tdStyle}>{new Date(sub.created_at).toLocaleDateString("ko-KR")}</td>
+                              <td style={tdStyle}>
+                                {sub.unsubscribed_at
+                                  ? <span style={{ color: "var(--color-danger)" }}>{new Date(sub.unsubscribed_at).toLocaleDateString("ko-KR")} (본인 신청)</span>
+                                  : "-"}
+                              </td>
+                              <td style={{ ...tdStyle, textAlign: "center" }}>
+                                <button onClick={() => handleDelete(sub.id)} style={{ background: "none", border: "none", cursor: "pointer", padding: 0, lineHeight: 0, color: "var(--color-danger)" }} title="삭제">
+                                  <Trash2 size={15} />
+                                </button>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* 페이지 */}
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 10, fontSize: 12, color: "var(--on-surface-variant)", flexWrap: "wrap" }}>
+                    <span>
+                      {filtered.length === 0 ? "0명" : `${(page * PAGE_SIZE + 1).toLocaleString()}–${Math.min((page + 1) * PAGE_SIZE, filtered.length).toLocaleString()} / ${filtered.length.toLocaleString()}명`}
+                    </span>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                      <button type="button" disabled={page === 0} onClick={() => setSubPage(page - 1)} style={{ ...ghostBtn, height: 26, padding: "0 10px", fontSize: 12, opacity: page === 0 ? 0.4 : 1, cursor: page === 0 ? "not-allowed" : "pointer" }}>이전</button>
+                      <span>{page + 1} / {pages}</span>
+                      <button type="button" disabled={page >= pages - 1} onClick={() => setSubPage(page + 1)} style={{ ...ghostBtn, height: 26, padding: "0 10px", fontSize: 12, opacity: page >= pages - 1 ? 0.4 : 1, cursor: page >= pages - 1 ? "not-allowed" : "pointer" }}>다음</button>
+                    </span>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* 선택 바 — 선택하면 아래에 고정돼 나타나서 화면이 밀리지 않는다 */}
+            {selectedSubIds.size > 0 && (
+              <div style={{
+                position: "sticky", bottom: 0, zIndex: 20, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap",
+                background: "var(--surface-container-lowest)", border: "1px solid var(--surface-container-highest)", borderRadius: 10, padding: "8px 14px",
+              }}>
+                <span style={{ fontSize: 13, fontWeight: 600 }}>{selectedSubIds.size.toLocaleString()}명 선택</span>
+                {!filterAllSelected && filtered.length > pageRows.length && (
+                  <button type="button" onClick={() => setSelectedSubIds(new Set(filtered.map((s) => s.id)))}
+                    style={{ background: "none", border: "none", padding: 0, fontSize: 12, color: "var(--on-surface-variant)", textDecoration: "underline", cursor: "pointer" }}>
+                    조건에 맞는 {filtered.length.toLocaleString()}명 모두 선택
+                  </button>
+                )}
+                <button type="button" onClick={() => setSelectedSubIds(new Set())}
+                  style={{ background: "none", border: "none", padding: 0, fontSize: 12, color: "var(--on-surface-variant)", textDecoration: "underline", cursor: "pointer" }}>
+                  선택 해제
+                </button>
+                <span style={{ marginLeft: "auto", display: "inline-flex", gap: 8 }}>
+                  <button onClick={handleBulkActivate} disabled={bulkActivating}
+                    style={{ height: 30, padding: "0 12px", borderRadius: 6, border: "none", background: "var(--color-success)", color: "var(--color-on-fill)", fontWeight: 600, fontSize: 13, cursor: bulkActivating ? "not-allowed" : "pointer", opacity: bulkActivating ? 0.6 : 1 }}>
+                    {bulkActivating ? "처리 중..." : "활성화"}
+                  </button>
+                  <button onClick={handleBulkDeactivate} disabled={bulkDeactivating}
+                    style={{ height: 30, padding: "0 12px", borderRadius: 6, border: "none", background: "var(--color-warning)", color: "var(--color-on-fill)", fontWeight: 600, fontSize: 13, cursor: bulkDeactivating ? "not-allowed" : "pointer", opacity: bulkDeactivating ? 0.6 : 1 }}>
+                    {bulkDeactivating ? "처리 중..." : "비활성화"}
+                  </button>
+                  <button onClick={handleBulkDelete} disabled={bulkDeleting}
+                    style={{ height: 30, padding: "0 12px", borderRadius: 6, border: "none", background: "var(--color-danger)", color: "var(--color-on-fill)", fontWeight: 600, fontSize: 13, display: "inline-flex", alignItems: "center", gap: 5, cursor: bulkDeleting ? "not-allowed" : "pointer", opacity: bulkDeleting ? 0.6 : 1 }}>
+                    <Trash2 size={13} />{bulkDeleting ? "삭제 중..." : "삭제"}
+                  </button>
+                </span>
               </div>
             )}
           </div>
-        )}
+          );
+        })()}
 
         {/* ── HISTORY TAB ── */}
         {tab === "history" && (
