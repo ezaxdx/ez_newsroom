@@ -80,15 +80,6 @@ export default function NewsletterSchedule({ html, vol, subject, editorial, feat
     : isPast ? "지난 시각은 고를 수 없어요."
     : "";
 
-  // 25명씩 1분 간격 → 걸리는 시간과 끝나는 시각(추정)
-  let estimate = "";
-  if (recipientCount && Number.isFinite(startMs)) {
-    const minutes = Math.max(1, Math.ceil(recipientCount / BATCH));
-    const end = kstParts(new Date(startMs + minutes * 60000));
-    const sameDay = end.date === date;
-    estimate = `${BATCH}명씩 1분 간격이라 약 ${minutes}분 걸려요. ${time}에 시작해서 ${sameDay ? "" : "다음 날 "}${pad(end.h)}:${pad(end.m)}쯤 끝나요.`;
-  }
-
   const quick = (() => {
     const now = kstParts(new Date());
     const toMonday = ((8 - now.dow) % 7) || 7;
@@ -189,7 +180,7 @@ export default function NewsletterSchedule({ html, vol, subject, editorial, feat
           </button>
         ))}
       </div>
-      {estimate && <p style={{ margin: "0 0 14px", fontSize: 12, color: "var(--on-surface-variant)" }}>{estimate}</p>}
+      <p style={{ margin: "0 0 14px", fontSize: 12, color: "var(--on-surface-variant)" }}>발송 방법 : 1분 간격으로 {BATCH}명씩 끊어서 발송</p>
 
       <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 10, marginBottom: 8 }}>
         {blockReason && <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>{blockReason}</span>}

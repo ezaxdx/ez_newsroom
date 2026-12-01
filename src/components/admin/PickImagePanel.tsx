@@ -402,10 +402,6 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
           {loading ? "" : needsCheck > 0 ? `확인할 것 ${needsCheck}` : "모두 적합"}
         </span>
       </div>
-      <p style={{ margin: "0 0 10px", fontSize: 12, color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
-        카드를 누르면 아래에 편집 화면이 열려요. 포스터를 잘라 쓴 칸은 이미지를 끌어서 보여 줄 부분을 정할 수 있어요.
-      </p>
-
       {!supported && (
         <p style={{ margin: "0 0 10px", fontSize: 12, padding: "8px 10px", borderRadius: 6, background: "var(--color-warning-bg)", color: "var(--color-warning-fg)", lineHeight: 1.6 }}>
           DB 마이그레이션 전이라 자르는 위치와 이미지 검사 결과가 저장되지 않아요.
@@ -432,7 +428,7 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
         </div>
       )}
       <p style={{ margin: "8px 0 0", fontSize: 11, color: "var(--on-surface-variant)" }}>
-        기준: 가로 {CARD_W}×{CARD_H}({CARD_RATIO.toFixed(2)}:1) 카드에 꽉 채워 보여요. 자른 뒤에도 80% 이상 남으면 &quot;적합&quot;이에요.
+        기준: 가로 {CARD_W}×{CARD_H}({CARD_RATIO.toFixed(2)}:1) 카드에 꽉 채워 보여요.
       </p>
     </div>
   );
