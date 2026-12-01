@@ -99,7 +99,7 @@ export default function CurationBoard({
   const [toolPanel, setToolPanel] = useState<"history" | "restore" | "archive" | null>(null);
   const [query, setQuery] = useState("");
   const [observedAt] = useState(() => Date.now());
-  const dragId = useRef<string | null>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const saveAttemptRef = useRef<{fingerprint:string;requestId:string}|null>(null);
   // 대기열 일괄 처리용 선택 상태
@@ -168,37 +168,69 @@ export default function CurationBoard({
   ];
 
   // ── 드래그 (메인 표시 중만) ──
-  // 같은 카테고리 안에서만 순서를 바꾼다. 카테고리 묶음 순서는 고정이라 다른 묶음으로 끌어도 화면이 안 바뀌고 '변경됨'만 남기 때문.
-  const handleDragStart = (id: string) => { if (!saving) dragId.current = id; };
-  const handleDragEnter = (id: string) => {
-    const from = dragId.current;
-    if (!from || from === id) { setOverId(null); return; }
-    const a = itemsById.get(from), b = itemsById.get(id);
-    setOverId(a && b && a.category === b.category ? id : null);
-  };
-  const handleDragEnd = () => {
-    const fromId = dragId.current;
-    const toId = overId;
-    dragId.current = null;
-    setOverId(null);
-    if (saving || !fromId || !toId || fromId === toId) return;
-
-    // 화면에 보이는 목록(filtered) 기준으로 계산 — 카테고리 필터가 걸려 있으면 전체 라이브 목록과 위치가 어긋나기 때문
-    const visible = filtered;
+  // 브라우저 기본 드래그앤드롭(HTML5)은 브라우저·확장 프로그램마다 동작이 달라서, 마우스 이동을 직접 읽는 방식으로 구현했다.
+  // 손잡이(⋮⋮)를 잡고 끌면 되고, 같은 카테고리 안에서만 놓을 수 있다 (카테고리 묶음 순서는 고정이라 다른 묶음으로 끌면 화면이 안 바뀌고 '변경됨'만 남기 때문).
+  const reorderItems = (fromId: string, toId: string, visible: NewsItem[]) => {
+    // 화면에 보이는 목록(visible) 기준으로 계산 — 카테고리 필터가 걸려 있으면 전체 라이브 목록과 위치가 어긋나기 때문
     const from = visible.findIndex((i) => i.id === fromId);
     const to = visible.findIndex((i) => i.id === toId);
-    if (from < 0 || to < 0) return;
-
+    if (from < 0 || to < 0 || from === to) return;
     const reordered = visible.map((i) => i.id);
     const [moved] = reordered.splice(from, 1);
     reordered.splice(to, 0, moved);
-
     setItems((prev) => {
       // 화면에 보이는 기사들에게만 새 순번(0,1,2...)을 매김 — 가려진 기사·아카이브·대기열의 display_order는 건드리지 않음.
       // 같은 값을 가진 기사끼리는 맞바꿔도 순서가 안 바뀌므로 매번 새 값을 매겨 확실히 갈라놓음
       const orderMap = new Map(reordered.map((id, i) => [id, i]));
       return prev.map((item) => orderMap.has(item.id) ? { ...item, display_order: orderMap.get(item.id)! } : item);
     });
+  };
+
+  const startDrag = (id: string, e: React.PointerEvent) => {
+    if (saving || reorderDisabled || e.button !== 0) return;
+    const src = itemsById.get(id);
+    if (!src) return;
+    e.preventDefault();
+    const visible = filtered;          // 드래그하는 동안 목록은 바뀌지 않으므로 시작 시점 값을 그대로 쓴다
+    const byId = itemsById;
+    let over: string | null = null;
+    let lastX = e.clientX, lastY = e.clientY;
+    const prevSelect = document.body.style.userSelect;
+    const prevCursor = document.body.style.cursor;
+    document.body.style.userSelect = "none";
+    document.body.style.cursor = "grabbing";
+    setDraggingId(id); setOverId(null);
+
+    const pick = () => {
+      const el = document.elementFromPoint(lastX, lastY)?.closest("[data-card-id]") as HTMLElement | null;
+      const cid = el?.dataset.cardId ?? null;
+      over = cid && cid !== id && byId.get(cid)?.category === src.category ? cid : null;
+      setOverId(over);
+    };
+    const onMove = (ev: PointerEvent) => { lastX = ev.clientX; lastY = ev.clientY; pick(); };
+    // 화면 위·아래 끝에 가까우면 스크롤 — 긴 목록에서도 끌어서 옮길 수 있게
+    const scroller = window.setInterval(() => {
+      if (lastY < 90) { window.scrollBy(0, -14); pick(); }
+      else if (lastY > window.innerHeight - 90) { window.scrollBy(0, 14); pick(); }
+    }, 16);
+    const end = (commit: boolean) => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+      window.removeEventListener("keydown", onKey);
+      window.clearInterval(scroller);
+      document.body.style.userSelect = prevSelect;
+      document.body.style.cursor = prevCursor;
+      setDraggingId(null); setOverId(null);
+      if (commit && over) reorderItems(id, over, visible);
+    };
+    const onUp = () => end(true);
+    const onCancel = () => end(false);
+    const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape") end(false); };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
+    window.addEventListener("keydown", onKey);
   };
 
   // ── actions ──
@@ -659,9 +691,8 @@ export default function CurationBoard({
       dropTarget={overId === item.id}
       reorderDisabled={reorderDisabled || saving}
       observedAt={observedAt}
-      onDragStart={handleDragStart}
-      onDragEnter={handleDragEnter}
-      onDragEnd={handleDragEnd}
+      dragging={draggingId === item.id}
+      onGripDown={startDrag}
       onTogglePublish={togglePublish}
       onMove={moveItem}
       onRemove={remove}
@@ -942,9 +973,9 @@ export default function CurationBoard({
       {/* ── 아래 고정 저장 바 — 변경이 있을 때만 나타남 ── */}
       {hasPendingChanges && (
         <div className="flex items-center gap-3 flex-wrap mt-4"
-          style={{ position: "sticky", bottom: 0, zIndex: 20, ...panelBox, borderColor: "var(--surface-container-highest)", padding: "9px 14px", boxShadow: "0 -4px 16px color-mix(in srgb, var(--on-surface) 6%, transparent)" }}>
+          style={{ position: "sticky", bottom: 12, zIndex: 20, background: "var(--on-surface)", color: "var(--surface-container-lowest)", borderRadius: 10, padding: "10px 14px", boxShadow: "0 8px 24px color-mix(in srgb, var(--on-surface) 28%, transparent)" }}>
           <span className="text-sm font-semibold">저장 안 한 변경이 있어요</span>
-          <span className="text-xs" style={{ color: "var(--on-surface-variant)" }}>{changeParts.join(" · ")}</span>
+          <span className="text-xs" style={{ opacity: 0.75 }}>{changeParts.join(" · ")}</span>
           {orderChanged && (
             <>
               <select aria-label="순서 변경 이유 (선택)" disabled={saving} value={orderReason} onChange={(e) => setOrderReason(e.target.value)}
@@ -958,9 +989,10 @@ export default function CurationBoard({
             </>
           )}
           <span className="ml-auto flex items-center gap-2">
-            <button type="button" onClick={revertAll} disabled={saving} style={{ ...barBtn, opacity: saving ? 0.5 : 1 }}>되돌리기</button>
+            <button type="button" onClick={revertAll} disabled={saving}
+              style={{ ...barBtn, background: "transparent", color: "var(--surface-container-lowest)", border: "1px solid color-mix(in srgb, var(--surface-container-lowest) 45%, transparent)", opacity: saving ? 0.5 : 1 }}>되돌리기</button>
             <button type="button" onClick={handleSave} disabled={saving || archiving}
-              style={{ height: 30, padding: "0 16px", borderRadius: 6, fontSize: 12, fontWeight: 600, border: "none", background: "var(--primary)", color: "var(--color-on-fill)", cursor: saving || archiving ? "not-allowed" : "pointer", opacity: saving || archiving ? 0.5 : 1 }}>
+              style={{ height: 30, padding: "0 16px", borderRadius: 6, fontSize: 12, fontWeight: 700, border: "none", background: "var(--surface-container-lowest)", color: "var(--on-surface)", cursor: saving || archiving ? "not-allowed" : "pointer", opacity: saving || archiving ? 0.5 : 1 }}>
               {saving ? "저장 중..." : "변경사항 저장"}
             </button>
           </span>
@@ -1116,7 +1148,7 @@ function EditArticlePanel({ item, focus, categoryOptions, saving, error, notice,
 /* ── 카드 컴포넌트 ── */
 function ArticleCard({
   item, tab, qualityThresholds, isTopNews, changed, dropTarget, reorderDisabled, observedAt,
-  onDragStart, onDragEnter, onDragEnd,
+  dragging, onGripDown,
   onTogglePublish, onMove, onRemove, onRepublish, onEdit, onMarkGood, onReject, liked,
   selected, onToggleSelect,
 }: {
@@ -1132,9 +1164,8 @@ function ArticleCard({
   dropTarget: boolean;
   reorderDisabled: boolean;
   observedAt: number;
-  onDragStart: (id: string) => void;
-  onDragEnter: (id: string) => void;
-  onDragEnd: () => void;
+  dragging: boolean;
+  onGripDown: (id: string, e: React.PointerEvent) => void;
   onTogglePublish: (id: string) => void;
   onMove: (id: string, dir: -1 | 1) => void;
   onRemove: (id: string) => void;
@@ -1150,24 +1181,24 @@ function ArticleCard({
 
   return (
     <div
-      draggable={isDraggable}
-      onDragStart={isDraggable ? (e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", item.id); onDragStart(item.id); } : undefined}
-      onDragEnter={isDraggable ? () => onDragEnter(item.id) : undefined}
-      onDragEnd={isDraggable ? onDragEnd : undefined}
-      onDragOver={isDraggable ? (e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; } : undefined}
+      data-card-id={item.id}
       className="flex flex-wrap items-center gap-3 px-4 py-3 rounded-lg"
       style={{
         background: dropTarget ? "var(--surface-container-low)" : changed ? "var(--color-warning-bg)" : "var(--surface-container-lowest)",
         border: `${dropTarget ? 2 : 1}px solid ${dropTarget || isTopNews ? "var(--primary)" : "var(--surface-container-highest)"}`,
-        cursor: isDraggable ? "grab" : "default",
-        opacity: 1,
+        opacity: dragging ? 0.45 : 1,
       }}
     >
       {/* 대기열 선택 체크박스 (staging 탭에서만) / 드래그 손잡이 */}
       {onToggleSelect ? (
         <input type="checkbox" checked={!!selected} onChange={() => onToggleSelect(item.id)} aria-label="기사 선택" className="flex-shrink-0" style={{ cursor: "pointer", width: 16, height: 16 }} />
       ) : (
-        <GripVertical size={16} className="flex-shrink-0" style={{ color: isDraggable ? "var(--on-surface-variant)" : "transparent" }} />
+        isDraggable ? (
+          <span role="button" aria-label="끌어서 순서 바꾸기" title="끌어서 순서를 바꿔요 (같은 카테고리 안에서)" onPointerDown={(e) => onGripDown(item.id, e)}
+            className="flex-shrink-0 flex items-center justify-center rounded" style={{ width: 24, height: 32, cursor: "grab", touchAction: "none", color: "var(--on-surface-variant)" }}>
+            <GripVertical size={18} />
+          </span>
+        ) : <span className="flex-shrink-0" style={{ width: 24 }} />
       )}
 
       {/* content */}
@@ -1219,7 +1250,7 @@ function ArticleCard({
       </div>
 
       {/* actions */}
-      <div className="flex items-center gap-1.5 flex-shrink-0 ml-auto" onDragStart={(e) => e.stopPropagation()}>
+      <div className="flex items-center gap-1.5 flex-shrink-0 ml-auto">
         {isDraggable && (
           <>
             <button title="위로" aria-label="위로" onClick={() => onMove(item.id, -1)} className="p-1.5 rounded" style={{ background: "transparent", border: "none", cursor: "pointer" }}>

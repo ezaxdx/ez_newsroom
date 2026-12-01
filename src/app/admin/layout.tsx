@@ -139,7 +139,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </aside>
 
       {/* ── Main ── */}
-      <main className="flex-1 overflow-auto min-w-0">{children}</main>
+      <main className="flex-1 min-w-0">{children}</main>
     </div>
   );
 }
