@@ -258,6 +258,7 @@ function AuditedItemRow({ item }: { item: NewsItem }) {
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [showAllIssues, setShowAllIssues] = useState(false);
 
   const startEdit = () => {
     setForm({ title: item.title, summary_short: item.summary_short, content_long: item.content_long, implications: item.implications ?? "" });
@@ -355,30 +356,48 @@ function AuditedItemRow({ item }: { item: NewsItem }) {
 
   return (
     <div style={{
-      padding: "8px 10px", borderRadius: 6,
-      background: "var(--surface-container)",
+      padding: "14px 16px", borderRadius: 10,
+      background: "var(--surface-container-lowest)",
       border: "1px solid var(--surface-container-high)",
+      borderLeft: `4px solid ${(item.faithfulness_score ?? 0) <= 4 && item.faithfulness_score != null ? "var(--color-danger)" : item.faithfulness_score == null ? "var(--surface-container-highest)" : "var(--color-warning)"}`,
     }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8, marginBottom: 4 }}>
-        <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--on-surface)", lineHeight: 1.4 }}>{item.title}</p>
-        <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-          <span style={{
-            fontSize: "0.65rem", fontWeight: 700, padding: "1px 7px", borderRadius: 10,
-            background: (item.faithfulness_score ?? 0) <= 4 ? "color-mix(in srgb, var(--color-danger) 9%, transparent)" : "color-mix(in srgb, var(--color-warning) 9%, transparent)",
-            color: (item.faithfulness_score ?? 0) <= 4 ? "var(--color-danger)" : "var(--color-warning)",
-          }}>
-            충실도 {item.faithfulness_score ?? "-"}
-          </span>
-          <a href={item.original_url} target="_blank" rel="noopener noreferrer"
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
+        <div style={{ minWidth: 0 }}>
+          <p style={{ margin: 0, fontSize: "0.9rem", fontWeight: 600, color: "var(--on-surface)", lineHeight: 1.5 }}>{item.title}</p>
+          <p style={{ margin: "2px 0 0", fontSize: "0.72rem", color: "var(--on-surface-variant)" }}>
+            {[item.category, item.published_at ? new Date(item.published_at).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric" }) + " 발행" : null].filter(Boolean).join(" · ")}
+          </p>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+          {item.faithfulness_score != null && (
+            <span style={{
+              fontSize: "0.72rem", fontWeight: 700, padding: "2px 9px", borderRadius: 10,
+              background: item.faithfulness_score <= 4 ? "color-mix(in srgb, var(--color-danger) 9%, transparent)" : "color-mix(in srgb, var(--color-warning) 9%, transparent)",
+              color: item.faithfulness_score <= 4 ? "var(--color-danger)" : "var(--color-warning)",
+            }}>
+              충실도 {item.faithfulness_score}/10
+            </span>
+          )}
+          <a href={item.original_url} target="_blank" rel="noopener noreferrer" title="원문 보기"
             style={{ display: "flex", color: "var(--on-surface-variant)" }}>
-            <ExternalLink size={12} />
+            <ExternalLink size={14} />
           </a>
         </div>
       </div>
       {(item.faithfulness_issues ?? []).length > 0 && (
-        <ul style={{ margin: "0 0 6px", paddingLeft: 16, fontSize: "0.68rem", color: "var(--on-surface-variant)" }}>
-          {(item.faithfulness_issues ?? []).map((issue, i) => <li key={i}>{issue}</li>)}
-        </ul>
+        <div style={{ margin: "10px 0 12px", padding: "10px 12px", borderRadius: 8, background: "var(--surface-container-low)" }}>
+          <p style={{ margin: "0 0 4px", fontSize: "0.7rem", fontWeight: 700, color: "var(--on-surface-variant)" }}>AI 지적 {(item.faithfulness_issues ?? []).length}건</p>
+          <ul style={{ margin: 0, paddingLeft: 16, display: "flex", flexDirection: "column", gap: 4 }}>
+            {(showAllIssues ? (item.faithfulness_issues ?? []) : (item.faithfulness_issues ?? []).slice(0, 1)).map((issue, i) => (
+              <li key={i} style={{ fontSize: "0.8rem", lineHeight: 1.65, color: "var(--on-surface)" }}>{issue}</li>
+            ))}
+          </ul>
+          {(item.faithfulness_issues ?? []).length > 1 && (
+            <button type="button" onClick={() => setShowAllIssues((v) => !v)} style={{ marginTop: 6, padding: 0, border: "none", background: "none", cursor: "pointer", fontSize: "0.74rem", fontWeight: 600, color: "var(--primary)" }}>
+              {showAllIssues ? "접기" : `나머지 ${(item.faithfulness_issues ?? []).length - 1}건 보기`}
+            </button>
+          )}
+        </div>
       )}
 
       {!editing ? (
@@ -853,7 +872,7 @@ function NewsTab({ news, view }: { news: NewsItem[]; view: "overview" | "issues"
         <p style={{ margin: "0 0 12px", fontSize: "0.75rem", color: "var(--on-surface-variant)" }}>{AUDIT_KIND_HINT[auditKind]}</p>
 
         {contentAudit.byKind[auditKind].length > 0 ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {contentAudit.byKind[auditKind].slice(0, auditShown).map((n) => (
               <AuditedItemRow key={n.id} item={n} />
             ))}
