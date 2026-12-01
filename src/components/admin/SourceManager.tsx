@@ -426,6 +426,7 @@ export default function SourceManager() {
   const [keywordsOpen, setKeywordsOpen] = useState(false);
   const [newKeyword, setNewKeyword] = useState("");
   const [savingKeywords, setSavingKeywords] = useState(false);
+  const [catFilter, setCatFilter] = useState<string | null>(null); // 카테고리 카드를 누르면 아래 목록을 그 카테고리로 좁힘
 
   const load = async () => {
     const [rssData, catData] = await Promise.all([fetch("/api/admin/rss").then((r) => r.json()), fetch("/api/admin/categories").then((r) => r.json())]);
@@ -437,12 +438,29 @@ export default function SourceManager() {
   useEffect(() => { load().finally(() => setLoading(false)); }, []);
 
   const byActiveThenWeight = (a: RssSource, b: RssSource) => Number(b.is_active) - Number(a.is_active) || (b.weight ?? 0) - (a.weight ?? 0) || a.source_name.localeCompare(b.source_name);
-  const keywordRows = sources.filter((s) => KEYWORD_TYPES.includes(s.source_type)).sort(byActiveThenWeight);
-  const sourceRows = sources.filter((s) => SOURCE_TYPES.includes(s.source_type)).sort(byActiveThenWeight);
+  const inCat = (s: RssSource) => catFilter === null || s.default_category === catFilter;
+  const keywordRows = sources.filter((s) => KEYWORD_TYPES.includes(s.source_type) && inCat(s)).sort(byActiveThenWeight);
+  const sourceRows = sources.filter((s) => SOURCE_TYPES.includes(s.source_type) && inCat(s)).sort(byActiveThenWeight);
   const legacyRows = sources.filter((s) => !KEYWORD_TYPES.includes(s.source_type) && !SOURCE_TYPES.includes(s.source_type));
   const activeCount = sources.filter((s) => s.is_active && s.source_type !== "api" && s.source_type !== "gmail").length;
   const okCount = sources.filter((s) => s.is_active && s.last_status === "ok").length;
   const problemCount = sources.filter((s) => s.is_active && (s.last_status === "error" || (s.zero_streak ?? 0) >= 3)).length;
+
+  // 카테고리별 요약 — 메뉴 카테고리 + EZPMP + (있다면) 섞여 있음. 이전 방식(Gmail·공공 API)은 세지 않음
+  const countable = sources.filter((s) => KEYWORD_TYPES.includes(s.source_type) || SOURCE_TYPES.includes(s.source_type));
+  const catKeys = [...new Set([...categories, "EZPMP", ...countable.map((s) => s.default_category)])].filter((c) => c && (c !== MIXED || countable.some((s) => s.default_category === MIXED)));
+  const catStats = catKeys.map((c) => {
+    const rows = countable.filter((s) => s.default_category === c);
+    const active = rows.filter((s) => s.is_active);
+    return {
+      key: c,
+      active: active.length,
+      total: rows.length,
+      keywords: active.filter((s) => KEYWORD_TYPES.includes(s.source_type)).length,
+      pinned: active.filter((s) => SOURCE_TYPES.includes(s.source_type)).length,
+      problems: active.filter((s) => s.last_status === "error" || (s.zero_streak ?? 0) >= 3).length,
+    };
+  });
 
   const toggleActive = async (s: RssSource) => {
     setSources((prev) => prev.map((x) => (x.id === s.id ? { ...x, is_active: !x.is_active } : x)));
@@ -481,7 +499,7 @@ export default function SourceManager() {
   const sourceGrid = "minmax(0,1.6fr) 110px 80px 52px minmax(0,1.1fr) minmax(0,1.3fr) 112px";
 
   return (
-    <div className="p-4 sm:p-8">
+    <div className="p-4 sm:p-8" style={{ maxWidth: 1280 }}>
       <div className="flex items-start justify-between mb-5 gap-3">
         <div>
           <h2 className="text-xl font-bold tracking-tight m-0 flex items-center gap-2">수집 소스 <HelpTrigger onClick={() => setHelpOpen(true)} /></h2>
@@ -504,6 +522,37 @@ export default function SourceManager() {
           </div>
         ))}
       </div>
+
+      {/* 카테고리별 요약 — 누르면 아래 목록이 그 카테고리만 보여요 */}
+      {!loading && catStats.length > 0 && (
+        <div className="mb-5">
+          <div className="flex items-center gap-2 mb-2">
+            <p className="text-xs font-semibold m-0" style={{ color: "var(--on-surface-variant)" }}>카테고리별</p>
+            {catFilter !== null && (
+              <button onClick={() => setCatFilter(null)} className="text-xs" style={{ background: "none", border: "none", cursor: "pointer", color: "var(--on-surface-variant)", textDecoration: "underline" }}>
+                {categoryLabel(catFilter)} 필터 해제
+              </button>
+            )}
+          </div>
+          <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}>
+            {catStats.map((c) => {
+              const on = catFilter === c.key;
+              return (
+                <button key={c.key} type="button" onClick={() => setCatFilter(on ? null : c.key)} aria-pressed={on}
+                  className="rounded-lg px-4 py-3 text-left"
+                  style={{ background: "var(--surface-container-lowest)", border: `1px solid ${on ? "var(--on-surface)" : "var(--surface-container-highest)"}`, cursor: "pointer", color: "var(--on-surface)" }}>
+                  <p className="text-[0.7rem] m-0 font-semibold" style={{ color: "var(--on-surface-variant)" }}>{categoryLabel(c.key)}</p>
+                  <p className="text-lg font-bold m-0 mt-0.5">{c.active}개 <span className="text-xs font-normal" style={{ color: "var(--on-surface-variant)" }}>활성{c.total > c.active ? ` · 꺼짐 ${c.total - c.active}` : ""}</span></p>
+                  <p className="text-[0.7rem] m-0" style={{ color: "var(--on-surface-variant)" }}>키워드 {c.keywords} · 지정 소스 {c.pinned}</p>
+                  <p className="text-[0.7rem] m-0 mt-0.5 font-semibold" style={{ color: c.problems > 0 ? TONE.bad.fg : "var(--on-surface-variant)" }}>
+                    {c.problems > 0 ? `점검 필요 ${c.problems}개` : c.active === 0 ? "활성 소스 없음" : "문제 없음"}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {loading ? (
         <div className="flex items-center justify-center py-16"><Loader2 size={20} className="animate-spin" style={{ color: "var(--on-surface-variant)" }} /></div>
