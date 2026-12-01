@@ -6,7 +6,7 @@ import NewsletterSchedule from "@/components/admin/NewsletterSchedule";
 import NewsletterTestSend from "@/components/admin/NewsletterTestSend";
 import HelpPanel, { HelpTrigger, Section, Item, Indent, Note } from "@/components/admin/HelpPanel";
 import SectionInfoModal from "@/components/admin/SectionInfoModal";
-import { Tabs, PageHeader, Button, Modal, EmptyState, Switch, Chip, Banner, Badge } from "@/components/admin/ui";
+import { Tabs, PageHeader, Button, Modal, EmptyState, Switch, Chip, Banner, Badge, Field } from "@/components/admin/ui";
 import PickImagePanel from "@/components/admin/PickImagePanel";
 import CropCriteriaCard from "@/components/admin/CropCriteriaCard";
 import SettingsCard from "@/components/admin/SettingsCard";
@@ -53,6 +53,25 @@ type Tab = "send" | "history" | "subscribers" | "gmail" | "settings";
 
 const DAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"];
 
+function FilePreview({ file, height = 110 }: { file: File; height?: number }) {
+  const [url, setUrl] = useState<string | null>(null);
+  // 읽기가 끝난 뒤에 상태를 바꾼다(데이터 주소라 따로 정리할 것이 없다)
+  useEffect(() => {
+    let alive = true;
+    const reader = new FileReader();
+    reader.onload = () => { if (alive) setUrl(typeof reader.result === "string" ? reader.result : null); };
+    reader.readAsDataURL(file);
+    return () => { alive = false; };
+  }, [file]);
+  return (
+    <span style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {url && <img src={url} alt="" style={{ maxHeight: height, maxWidth: "100%", objectFit: "contain", borderRadius: 4 }} />}
+      <span className="adm-sub" style={{ margin: 0 }}>{file.name}</span>
+    </span>
+  );
+}
+
 export default function NewsletterPage() {
   const [rawTab, setTab] = useTabParam<Tab>("tab", "send");
   // Gmail 연동은 설정 탭으로 합쳐졌다 — 예전 주소(?tab=gmail)도 설정 탭으로 연다
@@ -91,6 +110,7 @@ export default function NewsletterPage() {
   const [newHeaderBoxColor, setNewHeaderBoxColor] = useState("");
   const [addingHeaderImage, setAddingHeaderImage] = useState(false);
   const [addHeaderImageError, setAddHeaderImageError] = useState<string | null>(null);
+  const [showAddTemplate, setShowAddTemplate] = useState(false);   // 새 템플릿 추가 팝업
   const selectedHeaderImage = headerImages.find((h) => h.label === headerImageLabel) ?? headerImages[0];
   const previewInputKey = useMemo(
     () => JSON.stringify([editorialText, skipEzpmp, selectedHeaderImage.url, selectedHeaderImage.flap_url ?? "", selectedHeaderImage.box_color ?? "", previewNonce]),
@@ -348,6 +368,7 @@ export default function NewsletterPage() {
         setNewHeaderFile(null);
         setNewHeaderFlapFile(null);
         setNewHeaderBoxColor("");
+        setShowAddTemplate(false);
       } else {
         setAddHeaderImageError(json.error ?? "추가 실패");
       }
@@ -1712,93 +1733,83 @@ export default function NewsletterPage() {
                 })}
               </div>
 
-              <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 10 }}>
-                <p style={{ margin: 0, fontSize: "var(--adm-fs-base)", fontWeight: 600 }}>새 템플릿 추가</p>
-                <SectionInfoModal title="템플릿 안내">
-                  <p style={{ margin: "0 0 10px" }}>
-                    <b>제목</b> — 발송 이메일의 제목(subject). 비워두면 기본 제목([EZ Letter] Vol.N · 발송일) 그대로 발송됩니다.
-                  </p>
-                  <p style={{ margin: "0 0 4px" }}>
-                    <b>템플릿(헤더)</b> — 뉴스레터 맨 위에 나오는 배경 이미지 전체. 로고·태그라인 등이 전부 이 이미지 한 장 안에 포함돼 있어서, 로고만 따로 바꾸는 기능은 없고 이미지 전체를 새로 만들어 교체해야 함.
-                  </p>
-                  <p style={{ margin: "0 0 10px", color: "var(--on-surface-variant)" }}>
-                    권장 사이즈: 600×440px (레티나 대비 1200×880px), PNG/JPG
-                  </p>
-                  <p style={{ margin: "0 0 4px" }}>
-                    <b>인사말 장식 이미지</b> — 인사말(에디토리얼) 박스 위쪽에 얹히는 장식 그림(예: 삼각형 모양). 선택사항이라 안 넣으면 장식 없이 기본 박스만 표시됨.
-                  </p>
-                  <p style={{ margin: 0, color: "var(--on-surface-variant)" }}>
-                    권장 사이즈: 폭 560~600px, 투명 배경 PNG. 그림 좌우에 흰 여백을 많이 두고 내보내면 실제 박스 폭보다 좁아 보이므로, 여백을 최소화해서 그림이 폭 전체에 가깝게 차도록 내보낼 것.
-                  </p>
-                </SectionInfoModal>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+                <p className="adm-hint" style={{ margin: 0, lineHeight: 1.6 }}>
+                  여기서 등록해두면 &quot;이번 호 만들기&quot; 탭의 템플릿 선택에서 바로 골라 쓸 수 있습니다.
+                </p>
+                <Button variant="primary" onClick={() => { setAddHeaderImageError(null); setShowAddTemplate(true); }}><Plus size={14} /> 새 템플릿 추가</Button>
               </div>
-              <p style={{ margin: "0 0 12px", fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
-                여기서 등록해두면 &quot;이번 호 만들기&quot; 탭의 템플릿 선택에서 바로 골라 쓸 수 있습니다.
-              </p>
-              <div style={{ display: "flex", flexDirection: "column", gap: 10, maxWidth: 460 }}>
-                <input type="text" placeholder="이름 (예: 8/4 이벤트)"
-                  value={newHeaderLabel} onChange={(e) => setNewHeaderLabel(e.target.value)} className="adm-input"
-                />
-                <label style={{
-                  display: "block", padding: "10px 12px", borderRadius: 6,
-                  border: `1px dashed ${newHeaderFile ? "var(--primary)" : "var(--surface-container-highest)"}`,
-                  background: "var(--surface-container-lowest)", cursor: "pointer",
-                }}>
-                  <span style={{ fontSize: "var(--adm-fs-base)", fontWeight: 600, color: "var(--on-surface)" }}>
-                    템플릿 이미지 {newHeaderFile ? `선택됨: ${newHeaderFile.name}` : "선택하기"}
-                  </span>
-                  <span style={{ display: "block", marginTop: 2, fontSize: "var(--adm-fs-xs)", color: "var(--on-surface-variant)" }}>
-                    PNG/JPG, 600×440px 권장 (뉴스레터 맨 위 배경 전체 — 로고 포함)
-                  </span>
-                  <input
-                    type="file" accept="image/png,image/jpeg,image/webp"
-                    onChange={(e) => setNewHeaderFile(e.target.files?.[0] ?? null)}
-                    style={{ display: "none" }}
-                  />
-                </label>
-                <label style={{
-                  display: "block", padding: "10px 12px", borderRadius: 6,
-                  border: `1px dashed ${newHeaderFlapFile ? "var(--primary)" : "var(--surface-container-highest)"}`,
-                  background: "var(--surface-container-lowest)", cursor: "pointer",
-                }}>
-                  <span style={{ fontSize: "var(--adm-fs-base)", fontWeight: 600, color: "var(--on-surface)" }}>
-                    인사말 장식 이미지 {newHeaderFlapFile ? `선택됨: ${newHeaderFlapFile.name}` : "선택하기 (선택사항)"}
-                  </span>
-                  <span style={{ display: "block", marginTop: 2, fontSize: "var(--adm-fs-xs)", color: "var(--on-surface-variant)" }}>
-                    투명 배경 PNG, 폭 560~600px 권장 (인사말 박스 위에 얹히는 장식 — 좌우 여백 최소화해서 내보내기)
-                  </span>
-                  <input
-                    type="file" accept="image/png,image/jpeg,image/webp"
-                    onChange={(e) => setNewHeaderFlapFile(e.target.files?.[0] ?? null)}
-                    style={{ display: "none" }}
-                  />
-                </label>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <input type="text" placeholder="테두리 박스 색상 hex (예: B1D482, 선택사항)"
-                    value={newHeaderBoxColor} onChange={(e) => setNewHeaderBoxColor(e.target.value)} className="adm-input" style={{ flex: 1 }}
-                  />
-                  {newHeaderBoxColor.trim() && (
-                    <span style={{
-                      display: "inline-block", width: 24, height: 24, borderRadius: 5,
-                      border: "1px solid var(--surface-container-highest)",
-                      background: newHeaderBoxColor.trim().startsWith("#") ? newHeaderBoxColor.trim() : `#${newHeaderBoxColor.trim()}`,
-                    }} />
-                  )}
-                </div>
-                {addHeaderImageError && (
-                  <p style={{ margin: 0, fontSize: "var(--adm-fs-sm)", color: "var(--color-danger)" }}>{addHeaderImageError}</p>
-                )}
-                <button
-                  onClick={handleAddHeaderImage}
-                  disabled={addingHeaderImage || !newHeaderLabel.trim() || !newHeaderFile}
-                  style={{ padding: "8px 16px", borderRadius: 6, border: "1px solid var(--primary)",
-                    background: addingHeaderImage ? "var(--surface-container-highest)" : "var(--primary)",
-                    color: addingHeaderImage ? "var(--on-surface-variant)" : "var(--color-on-fill)", fontWeight: 600, fontSize: "var(--adm-fs-base)",
-                    cursor: addingHeaderImage ? "not-allowed" : "pointer", width: "fit-content" }}
+              {addHeaderImageError && !showAddTemplate && <p className="adm-error" style={{ marginTop: 8 }}>{addHeaderImageError}</p>}
+
+              {showAddTemplate && (
+                <Modal
+                  title="새 템플릿 추가"
+                  width={560}
+                  onClose={() => { if (!addingHeaderImage) setShowAddTemplate(false); }}
+                  error={addHeaderImageError}
+                  footer={<>
+                    <Button onClick={() => setShowAddTemplate(false)} disabled={addingHeaderImage}>취소</Button>
+                    <Button variant="primary" onClick={handleAddHeaderImage} disabled={addingHeaderImage || !newHeaderLabel.trim() || !newHeaderFile}>
+                      {addingHeaderImage ? "업로드 중..." : "추가"}
+                    </Button>
+                  </>}
                 >
-                  {addingHeaderImage ? "업로드 중..." : "추가"}
-                </button>
-              </div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 16, padding: "16px 0 8px" }}>
+                    <Field label="템플릿 제목 *" hint="(이번 호 만들기의 템플릿 선택에 보이는 이름)">
+                      <input className="adm-input" type="text" placeholder="예: 8/4 이벤트" value={newHeaderLabel} onChange={(e) => setNewHeaderLabel(e.target.value)} autoFocus />
+                    </Field>
+
+                    <div>
+                      <span className="adm-field__label">템플릿 이미지 * <span className="adm-field__hint">(뉴스레터 맨 위 배경 전체 — 로고 포함)</span></span>
+                      <label className={`adm-drop${newHeaderFile ? " adm-drop--filled" : ""}`} style={{ minHeight: 120 }}>
+                        <input type="file" accept="image/png,image/jpeg,image/webp" style={{ display: "none" }} onChange={(e) => setNewHeaderFile(e.target.files?.[0] ?? null)} />
+                        {newHeaderFile ? <FilePreview file={newHeaderFile} /> : <span>클릭해서 이미지 선택<br />PNG/JPG, 600×440px 권장</span>}
+                      </label>
+                      {newHeaderFile && <button type="button" className="adm-link adm-link--danger" style={{ marginTop: 4 }} onClick={() => setNewHeaderFile(null)}>이미지 제거</button>}
+                    </div>
+
+                    <div>
+                      <span className="adm-field__label">인사말 장식 이미지 <span className="adm-field__hint">(선택 · 인사말 박스 위에 얹히는 장식)</span></span>
+                      <label className={`adm-drop${newHeaderFlapFile ? " adm-drop--filled" : ""}`} style={{ minHeight: 80 }}>
+                        <input type="file" accept="image/png,image/jpeg,image/webp" style={{ display: "none" }} onChange={(e) => setNewHeaderFlapFile(e.target.files?.[0] ?? null)} />
+                        {newHeaderFlapFile ? <FilePreview file={newHeaderFlapFile} height={60} /> : <span>클릭해서 이미지 선택 (선택사항)<br />투명 배경 PNG, 폭 560~600px 권장</span>}
+                      </label>
+                      {newHeaderFlapFile && <button type="button" className="adm-link adm-link--danger" style={{ marginTop: 4 }} onClick={() => setNewHeaderFlapFile(null)}>이미지 제거</button>}
+                    </div>
+
+                    <Field label="테두리 박스 색상" hint="(선택 · 비워두면 기본 색)">
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <input
+                          type="color" aria-label="테두리 박스 색상 고르기"
+                          value={/^#?[0-9a-fA-F]{6}$/.test(newHeaderBoxColor.trim()) ? (newHeaderBoxColor.trim().startsWith("#") ? newHeaderBoxColor.trim() : `#${newHeaderBoxColor.trim()}`) : "#ffffff"}
+                          onChange={(e) => setNewHeaderBoxColor(e.target.value.replace("#", "").toUpperCase())}
+                          className="adm-input" style={{ width: 40, padding: 2, cursor: "pointer", flexShrink: 0 }}
+                        />
+                        <input className="adm-input" type="text" placeholder="hex 코드 (예: B1D482)" value={newHeaderBoxColor} onChange={(e) => setNewHeaderBoxColor(e.target.value)} />
+                        {newHeaderBoxColor.trim() && <button type="button" className="adm-textlink" style={{ fontSize: "var(--adm-fs-sm)", flexShrink: 0 }} onClick={() => setNewHeaderBoxColor("")}>지우기</button>}
+                      </div>
+                    </Field>
+
+                    <SectionInfoModal label="권장 사이즈·항목 설명 보기" title="템플릿 안내">
+                      <p style={{ margin: "0 0 10px" }}>
+                        <b>템플릿(헤더)</b> — 뉴스레터 맨 위에 나오는 배경 이미지 전체. 로고·태그라인 등이 전부 이 이미지 한 장 안에 포함돼 있어서, 로고만 따로 바꾸는 기능은 없고 이미지 전체를 새로 만들어 교체해야 함.
+                      </p>
+                      <p style={{ margin: "0 0 10px", color: "var(--on-surface-variant)" }}>
+                        권장 사이즈: 600×440px (레티나 대비 1200×880px), PNG/JPG
+                      </p>
+                      <p style={{ margin: "0 0 4px" }}>
+                        <b>인사말 장식 이미지</b> — 인사말(에디토리얼) 박스 위쪽에 얹히는 장식 그림(예: 삼각형 모양). 선택사항이라 안 넣으면 장식 없이 기본 박스만 표시됨.
+                      </p>
+                      <p style={{ margin: "0 0 10px", color: "var(--on-surface-variant)" }}>
+                        권장 사이즈: 폭 560~600px, 투명 배경 PNG. 그림 좌우에 흰 여백을 많이 두고 내보내면 실제 박스 폭보다 좁아 보이므로, 여백을 최소화해서 그림이 폭 전체에 가깝게 차도록 내보낼 것.
+                      </p>
+                      <p style={{ margin: 0 }}>
+                        <b>테두리 박스 색상</b> — 인사말 박스 테두리 색. 선택사항이며 비워두면 기본 색이 쓰입니다.
+                      </p>
+                    </SectionInfoModal>
+                  </div>
+                </Modal>
+              )}
             </SettingsCard>
 
             <SettingsCard title="하단 상시 배너" summary={bannerEnabled ? "노출 중" : "꺼짐"} onToggle={(o) => { if (o && !bannerLoaded) fetchFooterBanner(); }}>
