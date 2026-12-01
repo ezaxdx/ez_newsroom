@@ -2121,7 +2121,7 @@ export default function NewsletterPage() {
                 <li>비밀번호 변경이나 권한 취소로 인증이 끊기면 발송이 실패해요. 이 화면에서 다시 인증하면 돼요.</li>
               </ul>
             </SettingsCard>
-            <p style={{ margin: "20px 0 8px", fontSize: 12, fontWeight: 600, color: "var(--on-surface-variant)" }}>고급 — 개발팀이 관리해요</p>
+            <p style={{ margin: "20px 0 8px", fontSize: 12, fontWeight: 600, color: "var(--on-surface-variant)" }}>고급</p>
             <SettingsCard title="AI 문구 기준" summary="인사말 · 이미지 자르기">
               <p style={{ margin: "0 0 8px", fontSize: 13, fontWeight: 700 }}>에디터 인사말 <span style={{ fontWeight: 400, color: "var(--on-surface-variant)" }}>(AI)</span></p>
                 <div>
