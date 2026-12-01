@@ -1575,26 +1575,26 @@ export default function NewsletterPage() {
               <div className="issue-side">
                 <div style={{ ...cardStyle, marginBottom: 0, padding: 14 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
-                    <p style={{ margin: 0, fontSize: 13, fontWeight: 700 }}>미리보기</p>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                      <p style={{ margin: "0 6px 0 0", fontSize: 13, fontWeight: 700 }}>미리보기</p>
+                      <button
+                        type="button" disabled={!previewHtml} onClick={() => setBigPreview(true)}
+                        style={{ height: 26, padding: "0 10px", borderRadius: 6, fontSize: 12, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)", cursor: previewHtml ? "pointer" : "not-allowed", opacity: previewHtml ? 1 : 0.5 }}
+                      >
+                        PC 크기로 보기
+                      </button>
+                      <button
+                        type="button" disabled={previewing} onClick={handlePreview}
+                        style={{ height: 26, padding: "0 10px", borderRadius: 6, fontSize: 12, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)", cursor: previewing ? "not-allowed" : "pointer", opacity: previewing ? 0.5 : 1 }}
+                      >
+                        새로고침
+                      </button>
+                    </div>
                     <span style={{ fontSize: 11, display: "inline-flex", alignItems: "center", gap: 4, color: previewError ? "var(--color-danger-fg)" : "var(--on-surface-variant)" }}>
                       {previewing ? (
                         <><Loader2 size={11} style={{ animation: "spin 1s linear infinite" }} />갱신 중…</>
                       ) : previewError ? "만들지 못했어요" : previewStale ? "변경됨 — 곧 갱신돼요" : "최신"}
                     </span>
-                  </div>
-                  <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
-                    <button
-                      type="button" disabled={!previewHtml} onClick={() => setBigPreview(true)}
-                      style={{ height: 26, padding: "0 10px", borderRadius: 6, fontSize: 12, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)", cursor: previewHtml ? "pointer" : "not-allowed" }}
-                    >
-                      PC 크기로 보기
-                    </button>
-                    <button
-                      type="button" disabled={previewing} onClick={handlePreview}
-                      style={{ height: 26, padding: "0 10px", borderRadius: 6, fontSize: 12, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)", cursor: previewing ? "not-allowed" : "pointer" }}
-                    >
-                      새로고침
-                    </button>
                   </div>
                   {previewError && (
                     <p role="status" style={{ margin: "0 0 8px", fontSize: 12, color: "var(--color-danger-fg)" }}>{previewError}</p>
