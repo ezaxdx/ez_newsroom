@@ -53,7 +53,7 @@ export default function NewsletterTestSend({ html, subject, disabled }: { html: 
         <Send size={13} /> 테스트 발송
       </button>
       {open && (
-        <div style={{ position: "absolute", bottom: "calc(100% + 8px)", right: 0, width: 360, maxWidth: "85vw", zIndex: 30, padding: 14, borderRadius: 10,
+        <div style={{ position: "absolute", bottom: "calc(100% + 8px)", right: 0, width: 440, maxWidth: "85vw", zIndex: 30, padding: 14, borderRadius: 10,
           background: "var(--surface-container-lowest)", border: "1px solid var(--surface-container-highest)",
           boxShadow: "0 8px 24px color-mix(in srgb, var(--on-surface) 12%, transparent)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
@@ -63,7 +63,7 @@ export default function NewsletterTestSend({ html, subject, disabled }: { html: 
               <X size={16} />
             </button>
           </div>
-          <p style={{ margin: "0 0 10px", fontSize: 12, color: "var(--on-surface-variant)" }}>지금 미리보기를 입력한 주소로만 보내요. 발송 이력에는 남지 않아요.</p>
+          <p style={{ margin: "0 0 10px", fontSize: 12, color: "var(--on-surface-variant)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>지금 미리보기를 입력한 주소로만 보내요. 발송 이력에는 남지 않아요.</p>
           <textarea value={to} onChange={(e) => setTo(e.target.value)} rows={2}
             placeholder={`받을 이메일 주소 (여러 명은 쉼표나 줄바꿈으로 구분, 최대 ${MAX}명)`}
             style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", borderRadius: 6, fontSize: 13, lineHeight: 1.5, resize: "vertical",
