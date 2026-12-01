@@ -190,10 +190,10 @@ export default function NewsletterSchedule({ html, vol, subject, editorial, feat
       </div>
       {error && <p role="alert" style={{ margin: "0 0 12px", fontSize: 12, color: "var(--color-danger-fg)" }}>{error}</p>}
 
-      <ul style={{ margin: "0 0 14px", paddingLeft: 18, fontSize: 12, lineHeight: 1.8, color: "var(--on-surface-variant)" }}>
-        <li>1분 간격으로 {BATCH}명씩 끊어서 발송해요.</li>
-        <li>창을 닫아도 진행돼요.</li>
-        <li>예약 후 편집은 반영되지 않으니, 바꾸려면 취소하고 다시 예약해 주세요.</li>
+      <ul style={{ margin: "0 0 14px", padding: 0, listStyle: "none", fontSize: 12, lineHeight: 1.8, color: "var(--on-surface-variant)" }}>
+        <li>* 1분 간격으로 {BATCH}명씩 끊어서 발송해요.</li>
+        <li>* 창을 닫아도 진행돼요.</li>
+        <li>* 예약 후 편집은 반영되지 않으니, 바꾸려면 취소하고 다시 예약해 주세요.</li>
       </ul>
 
       <div style={{ borderTop: "1px solid var(--surface-container-high)", paddingTop: 12 }}>
