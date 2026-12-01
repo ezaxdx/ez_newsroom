@@ -6,7 +6,7 @@ import NewsletterSchedule from "@/components/admin/NewsletterSchedule";
 import NewsletterTestSend from "@/components/admin/NewsletterTestSend";
 import HelpPanel, { HelpTrigger, Section, Item, Indent, Note } from "@/components/admin/HelpPanel";
 import SectionInfoModal from "@/components/admin/SectionInfoModal";
-import { Tabs, PageHeader, Button, Modal, EmptyState, Switch, Chip, Banner } from "@/components/admin/ui";
+import { Tabs, PageHeader, Button, Modal, EmptyState, Switch, Chip, Banner, Badge } from "@/components/admin/ui";
 import PickImagePanel from "@/components/admin/PickImagePanel";
 import CropCriteriaCard from "@/components/admin/CropCriteriaCard";
 import SettingsCard from "@/components/admin/SettingsCard";
@@ -2325,18 +2325,15 @@ export default function NewsletterPage() {
                     <span style={{ fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>~</span>
                     <input type="date" value={historyDateTo} onChange={(e) => { setHistoryDateTo(e.target.value); setHistoryPage(0); }} className="adm-input" />
                     {(historyDateFrom || historyDateTo) && (
-                      <button type="button" onClick={() => { setHistoryDateFrom(""); setHistoryDateTo(""); setHistoryPage(0); }}
-                        style={{ background: "none", border: "none", cursor: "pointer", fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", textDecoration: "underline" }}>
-                        초기화
-                      </button>
+                      <button type="button" className="adm-textlink" style={{ fontSize: "var(--adm-fs-sm)" }} onClick={() => { setHistoryDateFrom(""); setHistoryDateTo(""); setHistoryPage(0); }}>초기화</button>
                     )}
                   </span>
                 </div>
 
-                <div style={{ border: "1px solid var(--surface-container-highest)", borderRadius: 8, overflowX: "auto" }}>
+                <div className="adm-card" style={{ overflowX: "auto" }}>
                   <table className="adm-table" style={{ minWidth: 760 }}>
                     <thead>
-                      <tr style={{ background: "var(--surface-container-high)" }}>
+                      <tr>
                         <th>호</th>
                         <th>발송일</th>
                         <th>발송 방법</th>
@@ -2367,7 +2364,7 @@ export default function NewsletterPage() {
                           const attempted = issue.total_sent + issue.total_failed;
                           return (
                             <React.Fragment key={issue.id}>
-                              <tr style={{ borderTop: "1px solid var(--surface-container-highest)", background: isOpen ? "var(--surface-container-low)" : undefined }}>
+                              <tr style={isOpen ? { background: "var(--surface-container-low)" } : undefined}>
                                 <td style={{ fontWeight: 600 }}>Vol.{issue.vol_number}</td>
                                 <td>{new Date(issue.sent_at ?? issue.created_at).toLocaleDateString("ko-KR")}</td>
                                 <td style={{ color: method.muted ? "var(--on-surface-variant)" : "var(--on-surface)" }} title={method.tip}>{method.label}</td>
@@ -2392,19 +2389,13 @@ export default function NewsletterPage() {
                                   )}
                                 </td>
                                 <td>
-                                  <span style={{ display: "inline-block", padding: "2px 8px", borderRadius: 4, fontSize: "var(--adm-fs-xs)", fontWeight: 600, background: t.bg, color: t.fg }}>
+                                  <span className="adm-badge" style={{ background: t.bg, color: t.fg }}>
                                     {HISTORY_STATUS_LABELS[s] ?? s}
                                   </span>
                                   {s === "sending" && (
-                                    <button
-                                      onClick={() => handleRecoverStatus(issue)}
-                                      disabled={recoveringId === issue.id}
-                                      title="실제 발송 로그 기준으로 상태 복구"
-                                      style={{ marginLeft: 6, padding: "2px 7px", borderRadius: 4, fontSize: "var(--adm-fs-xs)", border: "1px solid var(--color-info-fg)", background: "transparent", color: "var(--color-info-fg)", fontWeight: 600,
-                                        cursor: recoveringId === issue.id ? "not-allowed" : "pointer", opacity: recoveringId === issue.id ? 0.6 : 1 }}
-                                    >
+                                    <Button size="sm" style={{ marginLeft: 6, height: 22 }} onClick={() => handleRecoverStatus(issue)} disabled={recoveringId === issue.id} title="실제 발송 로그 기준으로 상태 복구">
                                       {recoveringId === issue.id ? "..." : "복구"}
-                                    </button>
+                                    </Button>
                                   )}
                                 </td>
                                 <td style={{ textAlign: "right" }}>
@@ -2422,46 +2413,34 @@ export default function NewsletterPage() {
                               {isOpen && (
                                 <tr>
                                   <td colSpan={7} style={{ padding: "12px 14px", background: "var(--surface-container-low)", borderTop: "1px solid var(--surface-container-highest)" }}>
-                                    <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap", marginBottom: 10, fontSize: "var(--adm-fs-sm)" }}>
-                                      {([
-                                        ...(issue.total_failed > 0 ? [{ key: "failed" as const, label: `실패 ${issue.total_failed.toLocaleString()}명` }] : []),
-                                        { key: "all" as const, label: `전체 내역 ${attempted.toLocaleString()}` },
-                                        ...(canResend ? [{ key: "unsent" as const, label: "미수신자 다시 보내기" }] : []),
-                                      ]).map((tb) => (
-                                        <button key={tb.key} type="button" onClick={() => openDetail(issue, tb.key)}
-                                          style={{ background: "none", border: "none", padding: "0 0 2px", cursor: "pointer", fontSize: "var(--adm-fs-sm)",
-                                            fontWeight: detailTab === tb.key ? 600 : 400,
-                                            color: detailTab === tb.key ? "var(--on-surface)" : "var(--on-surface-variant)",
-                                            borderBottom: `1.5px solid ${detailTab === tb.key ? "var(--on-surface)" : "transparent"}` }}>
-                                          {tb.label}
-                                        </button>
-                                      ))}
+                                    <div style={{ display: "flex", gap: 14, alignItems: "flex-end", flexWrap: "wrap", marginBottom: 12 }}>
+                                      <Tabs
+                                        className="flex-1"
+                                        value={detailTab}
+                                        onChange={(k) => openDetail(issue, k)}
+                                        items={[
+                                          ...(issue.total_failed > 0 ? [{ key: "failed" as const, label: `실패 ${issue.total_failed.toLocaleString()}명` }] : []),
+                                          { key: "all" as const, label: `전체 내역 ${attempted.toLocaleString()}` },
+                                          ...(canResend ? [{ key: "unsent" as const, label: "미수신자 다시 보내기" }] : []),
+                                        ]}
+                                      />
                                       {methodOf(issue).tip && issue.newsletter_schedules && (
-                                        <span style={{ marginLeft: "auto", color: "var(--on-surface-variant)" }}>{methodOf(issue).tip}</span>
+                                        <span className="adm-sub" style={{ margin: "0 0 8px" }}>{methodOf(issue).tip}</span>
                                       )}
                                     </div>
 
                                     {resendResult[issue.id] && (
-                                      <p style={{ margin: "0 0 10px", padding: "6px 12px", borderRadius: 6, fontSize: "var(--adm-fs-sm)", fontWeight: 600,
-                                        background: !resendResult[issue.id].startsWith("재발송 실패") ? "var(--color-success-bg)" : "var(--color-danger-bg)",
-                                        color: !resendResult[issue.id].startsWith("재발송 실패") ? "var(--color-success-fg)" : "var(--color-danger-fg)" }}>
-                                        {resendResult[issue.id]}
-                                      </p>
+                                      <Banner tone={!resendResult[issue.id].startsWith("재발송 실패") ? "success" : "danger"} className="mb-2.5">{resendResult[issue.id]}</Banner>
                                     )}
 
                                     {detailTab === "unsent" ? (
-                                <div style={{
-                                  margin: "0 4px 8px",
-                                  border: "1px solid var(--surface-container-highest)",
-                                  borderRadius: 8, overflow: "hidden",
-                                  background: "var(--surface-container-low)",
-                                }}>
+                                <div className="adm-card" style={{ margin: "0 4px 8px", overflow: "hidden" }}>
                                   {/* 패널 헤더 */}
                                   <div style={{
                                     display: "flex", alignItems: "center", justifyContent: "space-between",
                                     padding: "10px 14px",
                                     background: "var(--surface-container)",
-                                    borderBottom: "1px solid var(--surface-container-highest)",
+                                    borderBottom: "1px solid var(--adm-line)",
                                   }}>
                                     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                                       <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer", fontSize: "var(--adm-fs-base)", fontWeight: 600 }}>
@@ -2477,23 +2456,11 @@ export default function NewsletterPage() {
                                         미수신자 {unsent.length}명 중 {checked.size}명 선택
                                       </span>
                                     </div>
-                                    <button
-                                      onClick={() => handleResend(issue)}
-                                      disabled={resendingId === issue.id || checked.size === 0}
-                                      style={{
-                                        display: "flex", alignItems: "center", gap: 5,
-                                        padding: "6px 14px", borderRadius: 6, border: "none",
-                                        background: checked.size === 0 ? "var(--surface-container-highest)" : "var(--primary)",
-                                        color: checked.size === 0 ? "var(--on-surface-variant)" : "var(--color-on-fill)",
-                                        fontWeight: 700, fontSize: "var(--adm-fs-base)",
-                                        cursor: (resendingId === issue.id || checked.size === 0) ? "not-allowed" : "pointer",
-                                        opacity: resendingId === issue.id ? 0.6 : 1,
-                                      }}
-                                    >
+                                    <Button variant="primary" onClick={() => handleResend(issue)} disabled={resendingId === issue.id || checked.size === 0}>
                                       {resendingId === issue.id
                                         ? <><Loader2 size={13} style={{ animation: "spin 1s linear infinite" }} /> 발송 중...</>
                                         : `↩ ${checked.size}명에게 재발송`}
-                                    </button>
+                                    </Button>
                                   </div>
 
                                   {/* 미수신자 목록 */}
@@ -2512,14 +2479,11 @@ export default function NewsletterPage() {
                                         const isTimeout = err?.includes("timeout") || err?.includes("Too many concurrent");
                                         const isAddrErr = !isTimeout && !!err;
                                         const errLabel = isTimeout ? "재시도가능" : isAddrErr ? "주소오류" : null;
-                                        const errStyle = isAddrErr
-                                          ? { background: "var(--color-danger-bg)", color: "var(--color-danger-fg)" }
-                                          : { background: "var(--color-warning-bg)", color: "var(--color-warning-fg)" };
                                         return (
                                           <div key={u.email} style={{
                                             display: "flex", alignItems: "center", gap: 8,
                                             padding: "8px 14px",
-                                            borderBottom: "1px solid var(--surface-container-highest)",
+                                            borderBottom: "1px solid var(--adm-line)",
                                             background: checked.has(u.email)
                                               ? "color-mix(in srgb, var(--primary) 6%, transparent)"
                                               : "transparent",
@@ -2535,23 +2499,12 @@ export default function NewsletterPage() {
                                               <span style={{ fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", flexShrink: 0 }}>{u.name}</span>
                                             )}
                                             {errLabel && (
-                                              <span style={{ fontSize: "var(--adm-fs-xs)", padding: "2px 6px", borderRadius: 4, fontWeight: 600, flexShrink: 0, ...errStyle }}>
-                                                {errLabel}
-                                              </span>
+                                              <Badge tone={isAddrErr ? "danger" : "warning"} className="shrink-0">{errLabel}</Badge>
                                             )}
                                             {isAddrErr && (
-                                              <button
-                                                onClick={() => handleDeactivate(issue.id, u.id, u.email)}
-                                                disabled={deactivating === u.id}
-                                                title="구독 비활성화"
-                                                style={{
-                                                  flexShrink: 0, padding: "2px 7px", borderRadius: 4, border: "1px solid var(--color-danger-bg)",
-                                                  background: "transparent", color: "var(--color-danger-fg)", fontSize: "var(--adm-fs-xs)", fontWeight: 600, cursor: "pointer",
-                                                  opacity: deactivating === u.id ? 0.5 : 1,
-                                                }}
-                                              >
+                                              <Button size="sm" variant="danger" style={{ flexShrink: 0, height: 22 }} onClick={() => handleDeactivate(issue.id, u.id, u.email)} disabled={deactivating === u.id} title="구독 비활성화">
                                                 {deactivating === u.id ? "..." : "비활성화"}
-                                              </button>
+                                              </Button>
                                             )}
                                           </div>
                                         );
@@ -2565,32 +2518,24 @@ export default function NewsletterPage() {
                                       <p style={{ margin: 0, fontSize: "var(--adm-fs-base)", color: "var(--on-surface-variant)" }}>로그가 없습니다.</p>
                                     ) : (
                       <div style={{ overflowX: "auto" }}>
-                        <table className="adm-table" style={{ minWidth: 480, fontSize: "var(--adm-fs-sm)" }}>
+                        <table className="adm-table" style={{ minWidth: 480 }}>
                           <thead>
-                            <tr style={{ background: "var(--surface-container-high)" }}>
-                              <th style={{ fontSize: "var(--adm-fs-sm)" }}>이메일</th>
-                              <th style={{ fontSize: "var(--adm-fs-sm)", textAlign: "center" }}>상태</th>
-                              {logMode === "all" && <th style={{ fontSize: "var(--adm-fs-sm)" }}>오류</th>}
-                              <th style={{ fontSize: "var(--adm-fs-sm)" }}>시간</th>
+                            <tr>
+                              <th>이메일</th>
+                              <th style={{ textAlign: "center" }}>상태</th>
+                              {logMode === "all" && <th>오류</th>}
+                              <th>시간</th>
                             </tr>
                           </thead>
                           <tbody>
                             {issueLogs.map(log => (
-                              <tr key={log.id} style={{ borderTop: "1px solid var(--surface-container-highest)" }}>
-                                <td style={{ fontSize: "var(--adm-fs-sm)" }}>{log.email}</td>
-                                <td style={{ fontSize: "var(--adm-fs-sm)", textAlign: "center" }}>
-                                  <span style={{
-                                    display: "inline-block", padding: "1px 7px", borderRadius: 4, fontSize: "var(--adm-fs-xs)", fontWeight: 600,
-                                    background: log.status === "success" ? "var(--color-success-bg)" : "var(--color-danger-bg)",
-                                    color: log.status === "success" ? "var(--color-success-fg)" : "var(--color-danger-fg)",
-                                  }}>
-                                    {log.status === "success" ? "성공" : "실패"}
-                                  </span>
+                              <tr key={log.id}>
+                                <td>{log.email}</td>
+                                <td style={{ textAlign: "center" }}>
+                                  <Badge tone={log.status === "success" ? "success" : "danger"}>{log.status === "success" ? "성공" : "실패"}</Badge>
                                 </td>
-                                {logMode === "all" && (
-                                  <td style={{ fontSize: "var(--adm-fs-sm)", color: "var(--color-danger)" }}>{log.error_message ?? "-"}</td>
-                                )}
-                                <td style={{ fontSize: "var(--adm-fs-sm)", whiteSpace: "nowrap" }}>
+                                {logMode === "all" && <td style={{ color: "var(--color-danger)" }}>{log.error_message ?? "-"}</td>}
+                                <td style={{ whiteSpace: "nowrap" }}>
                                   {log.sent_at ? new Date(log.sent_at).toLocaleString("ko-KR") : "-"}
                                 </td>
                               </tr>
@@ -2615,9 +2560,9 @@ export default function NewsletterPage() {
                     {filtered.length === 0 ? "0호" : `${(page * PAGE_SIZE + 1).toLocaleString()}–${Math.min((page + 1) * PAGE_SIZE, filtered.length).toLocaleString()} / ${filtered.length.toLocaleString()}호`}
                   </span>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                    <button type="button" disabled={page === 0} onClick={() => setHistoryPage(page - 1)} className="adm-btn adm-btn--sm" style={{ opacity: page === 0 ? 0.4 : 1, cursor: page === 0 ? "not-allowed" : "pointer" }}>이전</button>
+                    <Button size="sm" disabled={page === 0} onClick={() => setHistoryPage(page - 1)}>이전</Button>
                     <span>{page + 1} / {pages}</span>
-                    <button type="button" disabled={page >= pages - 1} onClick={() => setHistoryPage(page + 1)} className="adm-btn adm-btn--sm" style={{ opacity: page >= pages - 1 ? 0.4 : 1, cursor: page >= pages - 1 ? "not-allowed" : "pointer" }}>다음</button>
+                    <Button size="sm" disabled={page >= pages - 1} onClick={() => setHistoryPage(page + 1)}>다음</Button>
                   </span>
                 </div>
               </div>
@@ -2625,22 +2570,10 @@ export default function NewsletterPage() {
 
             {/* 지난호 보기 팝업 */}
             {viewIssue && (
-              <div
-                onClick={() => setViewIssue(null)}
-                style={{ position: "fixed", inset: 0, zIndex: 60, background: "color-mix(in srgb, var(--on-surface) 55%, transparent)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}
-              >
-                <div
-                  onClick={(e) => e.stopPropagation()}
-                  style={{ background: "var(--surface-container-lowest)", borderRadius: 10, padding: 12, width: "min(720px, 100%)", maxHeight: "100%", display: "flex", flexDirection: "column", gap: 8 }}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span style={{ fontSize: "var(--adm-fs-base)", fontWeight: 700 }}>Vol.{viewIssue.vol_number} · {new Date(viewIssue.sent_at ?? viewIssue.created_at).toLocaleDateString("ko-KR")}</span>
-                    <button type="button" onClick={() => setViewIssue(null)} className="adm-btn adm-btn--sm">닫기</button>
-                  </div>
-                  <iframe srcDoc={viewIssue.html_content ?? ""} title={`Vol.${viewIssue.vol_number} 지난호`}
-                    style={{ width: "100%", height: "82vh", border: "1px solid var(--surface-container-highest)", borderRadius: 6, background: "var(--surface-container-lowest)" }} />
-                </div>
-              </div>
+              <Modal title={`Vol.${viewIssue.vol_number} · ${new Date(viewIssue.sent_at ?? viewIssue.created_at).toLocaleDateString("ko-KR")}`} width={760} onClose={() => setViewIssue(null)}>
+                <iframe srcDoc={viewIssue.html_content ?? ""} title={`Vol.${viewIssue.vol_number} 지난호`}
+                  style={{ width: "100%", height: "72vh", margin: "12px 0", border: "1px solid var(--adm-line-strong)", borderRadius: 6, background: "var(--surface-container-lowest)" }} />
+              </Modal>
             )}
           </div>
           );

@@ -8,7 +8,7 @@ import {
   CARD_W, CARD_H, CARD_RATIO, judgeImage, effectiveCrop, yearWarning, axisOf,
   type ImageMeta, type ImageSource, type ImageJudgement,
 } from "@/lib/event-image-shared";
-import { Button } from "@/components/admin/ui";
+import { Button, Chip, Badge, Banner } from "@/components/admin/ui";
 
 type Pick = {
   id: string; event_name: string; start_date: string; end_date: string | null; venue: string | null; website: string | null;
@@ -102,12 +102,6 @@ function CropBox({ src, w, h, pos, onChange }: { src: string; w: number; h: numb
   );
 }
 
-const btn = (primary = false): React.CSSProperties => ({
-  height: 28, padding: "0 12px", borderRadius: 6, fontSize: "var(--adm-fs-sm)", fontWeight: primary ? 600 : 500, cursor: "pointer", whiteSpace: "nowrap",
-  border: primary ? "none" : "1px solid var(--surface-container-highest)",
-  background: primary ? "var(--primary)" : "var(--surface-container-lowest)",
-  color: primary ? "var(--color-on-fill)" : "var(--on-surface)",
-});
 
 export type PickStatus = { loading: boolean; needsCheck: number; yearWarnings: number };
 
@@ -225,12 +219,11 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
   // ── 렌더 ────────────────────────────────────────────────
   const badge = (p: Pick) => {
     const s = stateOf(p);
-    const base: React.CSSProperties = { fontSize: "var(--adm-fs-xs)", padding: "1px 8px", borderRadius: 999, whiteSpace: "nowrap" };
-    if (s === "none") return <span style={{ ...base, background: "var(--color-danger-bg)", color: "var(--color-danger-fg)" }}>이미지 없음</span>;
-    if (s === "pending") return <span style={{ ...base, background: "var(--surface-container-high)", color: "var(--on-surface-variant)" }}>확인 중…</span>;
-    if (s === "failed") return <span style={{ ...base, background: "var(--color-danger-bg)", color: "var(--color-danger-fg)" }}>불러오기 실패 — 확인</span>;
-    if (s === "ok") return <span style={{ ...base, background: "var(--color-success-bg)", color: "var(--color-success-fg)" }}>적합</span>;
-    return <span style={{ ...base, background: "var(--color-warning-bg)", color: "var(--color-warning-fg)" }}>{s === "low" ? "저해상도" : "포스터를 잘라 썼어요"} — 확인</span>;
+    if (s === "none") return <Badge tone="danger">이미지 없음</Badge>;
+    if (s === "pending") return <Badge>확인 중…</Badge>;
+    if (s === "failed") return <Badge tone="danger">불러오기 실패 — 확인</Badge>;
+    if (s === "ok") return <Badge tone="success">적합</Badge>;
+    return <Badge tone="warning">{s === "low" ? "저해상도" : "포스터를 잘라 썼어요"} — 확인</Badge>;
   };
 
   const renderCard = (p: Pick) => {
@@ -280,7 +273,7 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
     const autoPos = a.aiOffset;
     const dirtyAuto = autoPos != null && Math.round(draft.pos) !== Math.round(autoPos);
     return (
-      <div style={{ gridColumn: "1 / -1", border: "2px solid var(--primary)", borderRadius: 8, padding: 12, background: "var(--surface-container-lowest)" }}>
+      <div className="adm-card" style={{ gridColumn: "1 / -1", border: "2px solid var(--primary)", padding: 12 }}>
         <p style={{ margin: "0 0 8px", fontSize: "var(--adm-fs-base)", fontWeight: 700 }}>
           {p.event_name}
           <span style={{ marginLeft: 8, fontSize: "var(--adm-fs-xs)", fontWeight: 400, color: "var(--on-surface-variant)" }}>
@@ -293,7 +286,7 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
             <Loader2 size={13} style={{ animation: "spin 1s linear infinite" }} />이미지를 확인하는 중이에요…
           </p>
         )}
-        {draft.error && <p style={{ margin: "0 0 8px", fontSize: "var(--adm-fs-sm)", color: "var(--color-danger-fg)" }}>{draft.error}</p>}
+        {draft.error && <p className="adm-error">{draft.error}</p>}
 
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.2fr) minmax(0, 1fr)", gap: 14, alignItems: "start" }}>
           <div style={{ minWidth: 0 }}>
@@ -304,8 +297,7 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
                 </p>
                 <CropBox src={fullUrl(draft.url)} w={a.w} h={a.h} pos={draft.pos} onChange={(pos) => setDraft((d) => (d ? { ...d, pos, changed: true } : d))} />
                 {dirtyAuto && (
-                  <button type="button" onClick={() => setDraft((d) => (d ? { ...d, pos: autoPos ?? 50, changed: false, reason: null } : d))}
-                    style={{ marginTop: 6, background: "none", border: "none", padding: 0, fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", textDecoration: "underline", cursor: "pointer" }}>
+                  <button type="button" className="adm-textlink" style={{ marginTop: 6, fontSize: "var(--adm-fs-sm)" }} onClick={() => setDraft((d) => (d ? { ...d, pos: autoPos ?? 50, changed: false, reason: null } : d))}>
                     자동 위치로 되돌리기
                   </button>
                 )}
@@ -322,10 +314,8 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
           <div style={{ minWidth: 0 }}>
             <p style={{ margin: "0 0 6px", fontSize: "var(--adm-fs-sm)", fontWeight: 600 }}>다른 이미지로 바꾸기</p>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
-              <button type="button" style={btn()} onClick={() => findCandidates(p)} disabled={cands?.loading}>
-                {cands?.loading ? "찾는 중…" : "후보 찾기"}
-              </button>
-              <label style={{ ...btn(), display: "inline-flex", alignItems: "center" }}>
+              <Button size="sm" onClick={() => findCandidates(p)} disabled={cands?.loading}>{cands?.loading ? "찾는 중…" : "후보 찾기"}</Button>
+              <label className="adm-btn adm-btn--sm">
                 파일 올리기
                 <input type="file" accept="image/png,image/jpeg,image/webp" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadFile(p, f); e.target.value = ""; }} />
               </label>
@@ -334,7 +324,7 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
               <input type="text" value={urlInput} onChange={(e) => setUrlInput(e.target.value)} placeholder="이미지 주소(.jpg/.png)"
                 onKeyDown={(e) => { if (e.key === "Enter" && urlInput.trim()) void loadImage(p, urlInput.trim(), "manual"); }} className="adm-input" style={{ flex: 1, minWidth: 0 }}
               />
-              <button type="button" style={btn()} disabled={!urlInput.trim()} onClick={() => void loadImage(p, urlInput.trim(), "manual")}>불러오기</button>
+              <Button size="sm" disabled={!urlInput.trim()} onClick={() => void loadImage(p, urlInput.trim(), "manual")} style={{ height: "var(--adm-h-md)" }}>불러오기</Button>
             </div>
 
             {cands && (
@@ -367,21 +357,15 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
             </p>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
               {REASONS.map((r) => (
-                <button key={r} type="button" onClick={() => setDraft((d) => (d ? { ...d, reason: d.reason === r ? null : r } : d))}
-                  style={{ fontSize: "var(--adm-fs-sm)", padding: "2px 10px", borderRadius: 999, cursor: "pointer",
-                    border: draft.reason === r ? "1px solid var(--primary)" : "1px solid var(--surface-container-highest)",
-                    background: draft.reason === r ? "var(--primary)" : "var(--surface-container-lowest)",
-                    color: draft.reason === r ? "var(--color-on-fill)" : "var(--on-surface)" }}>
-                  {r}
-                </button>
+                <Chip key={r} className="adm-chip--sm" active={draft.reason === r} onClick={() => setDraft((d) => (d ? { ...d, reason: d.reason === r ? null : r } : d))}>{r}</Chip>
               ))}
             </div>
           </div>
         )}
 
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 6, marginTop: 12 }}>
-          <button type="button" style={btn()} onClick={() => { setOpenId(null); setDraft(null); setCands(null); }}>취소</button>
-          <button type="button" style={btn(true)} disabled={saving || draft.loading || !draft.url} onClick={() => void apply(p)}>{saving ? "저장 중…" : "적용"}</button>
+          <Button onClick={() => { setOpenId(null); setDraft(null); setCands(null); }}>취소</Button>
+          <Button variant="primary" disabled={saving || draft.loading || !draft.url} onClick={() => void apply(p)}>{saving ? "저장 중…" : "적용"}</Button>
         </div>
       </div>
     );
@@ -401,13 +385,13 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
         </span>
       </div>
       {!supported && (
-        <p style={{ margin: "0 0 10px", fontSize: "var(--adm-fs-sm)", padding: "8px 10px", borderRadius: 6, background: "var(--color-warning-bg)", color: "var(--color-warning-fg)", lineHeight: 1.6 }}>
-          DB 마이그레이션 전이라 자르는 위치와 이미지 검사 결과가 저장되지 않아요.
-          <code style={{ margin: "0 4px" }}>supabase/migrations/20261130090000_add_event_image_crop.sql</code>을 먼저 실행해 주세요.
-        </p>
+        <Banner tone="warning" className="mb-2.5">
+          <span>DB 마이그레이션 전이라 자르는 위치와 이미지 검사 결과가 저장되지 않아요.
+          <code className="adm-code" style={{ margin: "0 4px" }}>supabase/migrations/20261130090000_add_event_image_crop.sql</code>을 먼저 실행해 주세요.</span>
+        </Banner>
       )}
-      {error && <p style={{ margin: "0 0 10px", fontSize: "var(--adm-fs-sm)", color: "var(--color-danger-fg)" }}>{error}</p>}
-      {toast && <p role="status" style={{ margin: "0 0 10px", fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>{toast}</p>}
+      {error && <p className="adm-error">{error}</p>}
+      {toast && <p role="status" className="adm-hint">{toast}</p>}
 
       {loading ? (
         <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--adm-fs-base)", color: "var(--on-surface-variant)" }}>
