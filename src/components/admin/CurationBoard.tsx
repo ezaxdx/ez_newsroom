@@ -5,12 +5,13 @@ import type React from "react";
 import { useRouter } from "next/navigation";
 import {
   GripVertical, Eye, EyeOff, ArrowUp, ArrowDown, Trash2,
-  ExternalLink, Sparkles, Loader2, RefreshCw, TrendingUp, Pencil, ThumbsUp, ThumbsDown,
+  Sparkles, Loader2, RefreshCw, TrendingUp, Pencil, ChevronDown, MoreHorizontal,
 } from "lucide-react";
 import { NewsItem } from "@/lib/types";
 import ArticleImg from "@/components/newsroom/ArticleImg";
 import { calcLastScheduledRun } from "@/lib/schedule";
 import { HelpTriggerConnected } from "@/components/admin/HelpPanel";
+import SettingsCard from "@/components/admin/SettingsCard";
 import CategoryEditor, { CategoryChangeDialog, CATEGORY_OPTIONS } from "@/components/admin/CategoryEditor";
 import { useTabParam } from "@/lib/useTabParam";
 import { storeCurationDraft,readCurationDraft,clearCurationDraft,assertDraftRestorable,sendCurationSave,type CurationSavePayload,type SaveItem } from '@/lib/curation-save';
@@ -49,6 +50,7 @@ type Props = {
   navCategories?: string[];
   lastRunISO?: string;      // "메인 표시 중"과 "아카이브"를 가르는 기준 시각 (서버가 정해서 내려줌)
   archiveTotal?: number;    // 아카이브 전체 건수 — 목록은 "더 보기"로 나눠 읽으므로 건수는 따로 받음
+  lastRun?: { run_at: string; published: number; staged: number; failed: number } | null;   // 마지막 큐레이션 실행 요약 (헤더에 표시)
 };
 
 const ARCHIVE_PAGE = 30;
@@ -76,6 +78,7 @@ export default function CurationBoard({
   navCategories,
   lastRunISO,
   archiveTotal,
+  lastRun,
 }: Props) {
   const router = useRouter();
   const [items, setItems] = useState<NewsItem[]>(initialNews);
@@ -92,7 +95,12 @@ export default function CurationBoard({
   const [orderHistory, setOrderHistory] = useState<OrderHistory[]>([]);
   const [historyBusy, setHistoryBusy] = useState(false);
   const [historyError, setHistoryError] = useState("");
-  const historyRef = useRef<HTMLDetailsElement>(null);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [toolPanel, setToolPanel] = useState<"history" | "restore" | "archive" | null>(null);
+  const [query, setQuery] = useState("");
+  const [observedAt] = useState(() => Date.now());
+  const dragId = useRef<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
   const saveAttemptRef = useRef<{fingerprint:string;requestId:string}|null>(null);
   // 대기열 일괄 처리용 선택 상태
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -111,8 +119,6 @@ export default function CurationBoard({
     setSelectedIds(new Set());
   }, [initialNews]);
 
-  const dragIdx = useRef<number | null>(null);
-  const dragOverIdx = useRef<number | null>(null);
 
   // 탭별 기사 분류
   // 스케줄이 활성화된 경우: 마지막 예약 실행 이후 발행분 = LIVE
@@ -162,42 +168,40 @@ export default function CurationBoard({
   ];
 
   // ── 드래그 (메인 표시 중만) ──
-  const handleDragStart = (idx: number) => { if(!saving)dragIdx.current = idx; };
-  const handleDragEnter = (idx: number) => { dragOverIdx.current = idx; };
+  // 같은 카테고리 안에서만 순서를 바꾼다. 카테고리 묶음 순서는 고정이라 다른 묶음으로 끌어도 화면이 안 바뀌고 '변경됨'만 남기 때문.
+  const handleDragStart = (id: string) => { if (!saving) dragId.current = id; };
+  const handleDragEnter = (id: string) => {
+    const from = dragId.current;
+    if (!from || from === id) { setOverId(null); return; }
+    const a = itemsById.get(from), b = itemsById.get(id);
+    setOverId(a && b && a.category === b.category ? id : null);
+  };
   const handleDragEnd = () => {
-    if(saving)return;
-    const from = dragIdx.current;
-    const to = dragOverIdx.current;
-    if (from === null || to === null || from === to) return;
+    const fromId = dragId.current;
+    const toId = overId;
+    dragId.current = null;
+    setOverId(null);
+    if (saving || !fromId || !toId || fromId === toId) return;
 
-    // from/to는 "화면에 보이는 목록(filtered)" 기준 인덱스 — 카테고리 필터가 걸려 있으면
-    // 전체 라이브 목록과 인덱스가 어긋나므로 반드시 filtered를 대상으로 계산해야 함
+    // 화면에 보이는 목록(filtered) 기준으로 계산 — 카테고리 필터가 걸려 있으면 전체 라이브 목록과 위치가 어긋나기 때문
     const visible = filtered;
-    if (from >= visible.length || to >= visible.length) return;
+    const from = visible.findIndex((i) => i.id === fromId);
+    const to = visible.findIndex((i) => i.id === toId);
+    if (from < 0 || to < 0) return;
 
     const reordered = visible.map((i) => i.id);
     const [moved] = reordered.splice(from, 1);
     reordered.splice(to, 0, moved);
 
     setItems((prev) => {
-      // 화면에 보이는 기사들에게만 새 순번을 매김(0,1,2...) — 필터로 가려진 기사·아카이브·
-      // 대기열의 display_order는 절대 건드리지 않음. 원래 값을 그대로 주고받으면 같은 값을
-      // 가진 기사끼리는(큐레이션이 같은 점수로 매긴 경우 흔함) 맞바꿔도 순서가 안 바뀌므로,
-      // 매번 새 값을 매겨 확실히 갈라놓음
+      // 화면에 보이는 기사들에게만 새 순번(0,1,2...)을 매김 — 가려진 기사·아카이브·대기열의 display_order는 건드리지 않음.
+      // 같은 값을 가진 기사끼리는 맞바꿔도 순서가 안 바뀌므로 매번 새 값을 매겨 확실히 갈라놓음
       const orderMap = new Map(reordered.map((id, i) => [id, i]));
       return prev.map((item) => orderMap.has(item.id) ? { ...item, display_order: orderMap.get(item.id)! } : item);
     });
-    dragIdx.current = null;
-    dragOverIdx.current = null;
   };
 
   // ── actions ──
-  const LEVEL_STYLE: Record<string, { bg: string; color: string }> = {
-    Beginner:     { bg: "var(--surface-container-highest)", color: "var(--on-surface-variant)" },
-    Intermediate: { bg: "rgba(26,28,29,0.75)",             color: "var(--color-on-fill)" },
-    Advanced:     { bg: "var(--primary)",                  color: "var(--color-on-fill)" },
-  };
-
   const togglePublish = (id: string) => {
     if(saving)return;
     setItems((prev) =>
@@ -426,7 +430,7 @@ export default function CurationBoard({
       saveAttemptRef.current=null;
       try {clearCurationDraft(sessionStorage);}catch{/* Storage may be unavailable. */}
       setOrderNotice(result.order_history_recorded ? `저장했습니다. ${result.order_history_recorded}개 카테고리의 순서 변경을 기록했습니다.` : "저장했습니다.");
-      if (historyRef.current?.open) void loadOrderHistory();
+      if (toolPanel === "history") void loadOrderHistory();
       router.refresh(); // 홈 페이지 캐시 무효화 + 어드민 데이터 갱신
     } catch (e) {
       setOrderNotice(`저장하지 못했습니다. 화면의 편집 내용은 유지됩니다.${backedUp?' 새로고침 후에는 아래 ‘저장 오류 복구’에서 임시 편집안을 불러올 수 있습니다.':' 이 브라우저에서 임시 보관하지 못했으므로 화면을 유지한 채 다시 저장해주세요.'}`);
@@ -519,7 +523,8 @@ export default function CurationBoard({
     if (!cur || (!cur.loaded && !cur.loading && !cur.error)) void loadArchive(filterCat);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, filterCat, archiveLists]);
-  const filtered = activeList.filter((i) => filterCat === "ALL" || i.category === filterCat);
+  const q = query.trim().toLowerCase();
+  const filtered = activeList.filter((i) => (filterCat === "ALL" || i.category === filterCat) && (!q || i.title.toLowerCase().includes(q) || (i.summary_short ?? "").toLowerCase().includes(q)));
 
   // 아카이브 날짜별 그룹핑 (KST 기준, 최신순)
   const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
@@ -609,14 +614,85 @@ export default function CurationBoard({
       </dialog>
     ) : null;
 
+  // ── 화면 보조값 ──
+  const orderMoved = live.filter((i) => { const b = baselineRef.current.get(i.id); return !!b && b.display_order !== i.display_order; }).length;
+  const publishChanged = items.filter((i) => { const b = baselineRef.current.get(i.id); return !!b && b.is_published !== i.is_published; }).length;
+  const isChanged = (i: NewsItem) => {
+    const b = baselineRef.current.get(i.id);
+    return republishIds.includes(i.id) || (!!b && (b.display_order !== i.display_order || b.is_published !== i.is_published));
+  };
+  const changeParts = [
+    orderMoved > 0 ? `순서 ${orderMoved}건` : "",
+    publishChanged > 0 ? `발행 상태 ${publishChanged}건` : "",
+    deletedIds.length > 0 ? `삭제 ${deletedIds.length}건` : "",
+    republishIds.length > 0 ? `재발행 ${republishIds.length}건` : "",
+  ].filter(Boolean);
+  const newStaging = staging.filter((i) => i.created_at && observedAt - new Date(i.created_at).getTime() < 48 * 60 * 60 * 1000).length;
+  const catCount = (c: string) => (c === "ALL" ? activeList.length : activeList.filter((i) => i.category === c).length);
+  const reorderDisabled = query.trim().length > 0;   // 검색으로 일부만 보이는 동안에는 순서 조정을 막는다 (안 보이는 기사와 순번이 겹치지 않게)
+
+  // 저장하지 않은 변경을 마지막 저장 상태로 되돌림
+  const revertAll = () => {
+    if (saving) return;
+    if (!window.confirm("저장하지 않은 변경을 모두 되돌릴까요?\n순서, 발행 상태, 삭제·재발행 표시가 마지막 저장 상태로 돌아가요.")) return;
+    setItems([...baselineRef.current.values()]);
+    setDeletedIds([]); setRepublishIds([]); setSelectedIds(new Set());
+    setOrderReason(""); setOrderNote(""); setOrderNotice("");
+    saveAttemptRef.current = null;
+  };
+
+  const openTool = (panel: "history" | "restore" | "archive") => {
+    setToolsOpen(false);
+    setToolPanel((cur) => (cur === panel ? null : panel));
+    if (panel === "history" && toolPanel !== "history") void loadOrderHistory();
+  };
+
+  const card = (item: NewsItem, idx: number, over: { selected?: boolean; onToggleSelect?: (id: string) => void; tabOverride?: Tab } = {}) => (
+    <ArticleCard
+      key={item.id}
+      item={item}
+      idx={idx}
+      tab={over.tabOverride ?? tab}
+      qualityThresholds={qualityThresholds}
+      isTopNews={(over.tabOverride ?? tab) !== "archive" && topNewsIds.has(item.id)}
+      changed={isChanged(item)}
+      dropTarget={overId === item.id}
+      reorderDisabled={reorderDisabled || saving}
+      observedAt={observedAt}
+      onDragStart={handleDragStart}
+      onDragEnter={handleDragEnter}
+      onDragEnd={handleDragEnd}
+      onTogglePublish={togglePublish}
+      onMove={moveItem}
+      onRemove={remove}
+      onRepublish={republish}
+      onEdit={openEdit}
+      onMarkGood={markGood}
+      onReject={(it) => { setFitError(""); setRejectItem(it); }}
+      liked={likedIds.has(item.id)}
+      selected={over.selected}
+      onToggleSelect={over.onToggleSelect}
+    />
+  );
+
+  const kpiSub: Record<Tab, string> = {
+    live: scheduleEnabled && scheduleDays.length > 0 ? `${formatScheduleDays(scheduleDays)} 큐레이션(${formatKSTDateTime(lastRunMs)}) 이후 발행분` : `발행 후 ${displayWindowDays}일 이내 기사`,
+    staging: "직접 검토해서 발행할 기사",
+    archive: "지난 회차 · 재발행하면 메인으로",
+  };
+  const panelBox: React.CSSProperties = { background: "var(--surface-container-lowest)", border: "1px solid var(--surface-container-highest)", borderRadius: 10 };
+  const barBtn: React.CSSProperties = { height: 30, padding: "0 12px", borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" };
+
   return (
     <div>
-      {/* Header (좁은 화면에서는 세로로 쌓이고 버튼이 줄바꿈됨) */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+      {/* 헤더 — 제목, 마지막 실행 요약, 실행·도구 */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
         <div>
           <h2 className="text-xl font-bold tracking-tight m-0 flex items-center gap-2">큐레이션 보드 <HelpTriggerConnected /></h2>
           <p className="text-sm m-0 mt-0.5" style={{ color: "var(--on-surface-variant)" }}>
-            드래그로 순서를 조정하고 발행 상태를 관리합니다
+            {lastRun
+              ? `마지막 실행 ${formatKSTDateTime(Date.parse(lastRun.run_at))} · 발행 ${lastRun.published} · 대기 ${lastRun.staged} · 실패 ${lastRun.failed}`
+              : "드래그로 순서를 조정하고 발행 상태를 관리합니다"}
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -624,43 +700,72 @@ export default function CurationBoard({
             onClick={handleRunCuration}
             disabled={running || archiving}
             className="flex items-center gap-2 h-9 px-4 rounded-md text-sm font-semibold disabled:opacity-50 transition-opacity hover:opacity-80 whitespace-nowrap"
-            style={{ background: "var(--surface-container-highest)", color: "var(--on-surface)", border: "none", cursor: "pointer" }}
+            style={{ background: "var(--surface-container-lowest)", color: "var(--on-surface)", border: "1px solid var(--surface-container-highest)", cursor: "pointer" }}
           >
             {running ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
             {running ? "수집 중..." : "AI 큐레이션 실행"}
           </button>
-          <button
-            onClick={handleSave}
-            disabled={saving || archiving}
-            className="h-9 px-5 rounded-md text-sm font-semibold disabled:opacity-50 transition-opacity hover:opacity-80 whitespace-nowrap"
-            style={{ background: "var(--primary)", color: "var(--color-on-fill)", border: "none", cursor: "pointer" }}
-          >
-            {saving ? "저장 중..." : hasPendingChanges ? "변경사항 저장 •" : "변경사항 저장"}
-          </button>
+          <div className="relative">
+            <button onClick={() => setToolsOpen((o) => !o)} aria-expanded={toolsOpen}
+              className="flex items-center gap-1.5 h-9 px-3 rounded-md text-sm font-semibold whitespace-nowrap"
+              style={{ background: "var(--surface-container-lowest)", color: "var(--on-surface)", border: "1px solid var(--surface-container-highest)", cursor: "pointer" }}>
+              도구 <ChevronDown size={13} />
+            </button>
+            {toolsOpen && (
+              <>
+                <div className="fixed inset-0 z-10" onClick={() => setToolsOpen(false)} />
+                <div className="absolute right-0 z-20 mt-1 py-1 rounded-lg" style={{ ...panelBox, minWidth: 190, boxShadow: "0 8px 24px color-mix(in srgb, var(--on-surface) 12%, transparent)" }}>
+                  {([["history", "순서 변경 기록"], ["restore", "저장 오류 복구"], ...(temporaryArchiveEnabled ? [["archive", "이전 회차 아카이빙 (임시)"]] : [])] as [string, string][]).map(([key, text]) => (
+                    <button key={key} onClick={() => openTool(key as "history" | "restore" | "archive")}
+                      style={{ display: "block", width: "100%", textAlign: "left", padding: "8px 14px", fontSize: 13, background: "none", border: "none", cursor: "pointer", color: "var(--on-surface)" }}>
+                      {text}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
-      {orderChanged && <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-        <label htmlFor="order-reason">순서 변경 이유 (선택·이번 저장에 적용)</label>
-        <select id="order-reason" disabled={saving} value={orderReason} onChange={e=>setOrderReason(e.target.value)} className="rounded border px-2 py-1"
-          style={{background:"var(--surface-container-lowest)",color:"var(--on-surface)"}}>
-          <option value="">이유 없이 기록</option>{Object.entries(ORDER_REASONS).map(([k,v])=><option key={k} value={k}>{v}</option>)}
-        </select>
-        <input aria-label="순서 변경 이유 메모 (선택)" disabled={saving} value={orderNote} onChange={e=>setOrderNote(e.target.value)} maxLength={500}
-          placeholder="예: 연말에 직원들이 시장 전망을 읽으면 좋겠어서" className="rounded border px-2 py-1 grow min-w-0"
-          style={{background:"var(--surface-container-lowest)",color:"var(--on-surface)"}} />
-        <span className="text-xs" style={{color:"var(--on-surface-variant)"}}>개인 취향은 다음 자동 추천에 참고하지 않습니다.</span>
-      </div>}
-      {orderNotice && <p role="status" className="text-sm mb-3" style={{color:"var(--on-surface-variant)"}}>{orderNotice}</p>}
+      {orderNotice && <p role="status" className="text-sm mb-3" style={{ color: "var(--on-surface-variant)" }}>{orderNotice}</p>}
+      {runResult && (
+        <div className="mb-3 px-4 py-2.5 rounded-lg text-sm" style={{ ...panelBox, color: "var(--on-surface)" }}>{runResult}</div>
+      )}
 
-      {temporaryArchiveEnabled && (
-        <div className="mb-5 p-3 rounded-lg text-sm" style={{ background: "var(--surface-container-lowest)", border: "1px solid var(--surface-container-high)" }}>
+      {/* 도구 패널 */}
+      {toolPanel === "history" && (
+        <div className="mb-4 p-4 text-sm" style={panelBox}>
+          <div className="flex items-center justify-between mb-2"><b>순서 변경 기록 · 최근 10건</b><button onClick={() => setToolPanel(null)} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--on-surface-variant)", fontSize: 12 }}>닫기</button></div>
+          <div className="space-y-3">
+            {historyBusy && <p className="m-0">불러오는 중...</p>}{historyError && <p role="alert" className="m-0">{historyError}</p>}
+            {!historyBusy && !historyError && orderHistory.length === 0 && <p className="m-0">저장된 순서 변경 기록이 없습니다.</p>}
+            {orderHistory.map((h) => (
+              <div key={h.id} style={{ borderTop: "1px solid var(--surface-container-highest)", paddingTop: 10 }}>
+                <p className="m-0">{formatKSTDateTime(Date.parse(h.created_at))} · {h.category} · {ORDER_REASONS[h.reason ?? ""] ?? "이유 미입력"}</p>
+                <p className="m-0">자동 추천: {h.automatic_order.slice(0, 2).map((x) => x.title).join(" → ") || "추천 기록 없음"}</p>
+                <p className="m-0">수정 전: {h.before_order.slice(0, 2).map((x) => x.title).join(" → ") || "없음"}</p>
+                <p className="m-0">수정 후: {h.after_order.slice(0, 2).map((x) => x.title).join(" → ") || "없음"}</p>
+                {h.note && <p className="m-0">{h.note}</p>}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {toolPanel === "restore" && (
+        <div className="mb-4 p-4 text-sm" style={panelBox}>
+          <div className="flex items-center justify-between mb-2"><b>저장 오류 복구</b><button onClick={() => setToolPanel(null)} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--on-surface-variant)", fontSize: 12 }}>닫기</button></div>
+          <p className="m-0">저장 시 이 탭에 임시 보관한 편집안을 불러옵니다. 같은 회차에서만 복구할 수 있습니다.</p>
+          <button type="button" disabled={saving} onClick={restoreDraft} style={{ ...barBtn, marginTop: 10, opacity: saving ? 0.5 : 1 }}>임시 편집안 불러오기</button>
+        </div>
+      )}
+      {toolPanel === "archive" && temporaryArchiveEnabled && (
+        <div className="mb-4 p-4 text-sm" style={panelBox}>
+          <div className="flex items-center justify-between mb-2"><b>이전 회차 아카이빙 (임시)</b><button onClick={() => setToolPanel(null)} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--on-surface-variant)", fontSize: 12 }}>닫기</button></div>
           <p className="m-0 mb-2 text-xs" style={{ color: "var(--on-surface-variant)" }}>자동 발행 실패 시 수동 발행을 준비하는 임시 기능입니다. 최근 예약 시각 이전 기사만 아카이브로 넘깁니다.</p>
           <div className="flex gap-3 items-center flex-wrap">
-            <button onClick={() => void handleArchiveEdition()} disabled={archiving || saving || running}
-              className="px-3 py-2 rounded-md text-sm font-semibold disabled:opacity-50"
-              style={{ background: "var(--surface-container-highest)", border: "none", cursor: "pointer" }}>
-              {archiving ? "처리 중…" : "이전 회차 아카이빙 · 임시"}
+            <button onClick={() => void handleArchiveEdition()} disabled={archiving || saving || running} style={{ ...barBtn, opacity: archiving || saving || running ? 0.5 : 1 }}>
+              {archiving ? "처리 중…" : "이전 회차 아카이빙"}
             </button>
             <button onClick={() => void handleArchiveEdition(true)} disabled={archiving || saving || running}
               className="text-xs underline disabled:opacity-50" style={{ background: "none", border: "none", color: "var(--on-surface-variant)", cursor: "pointer" }}>임시 기능 종료</button>
@@ -668,144 +773,67 @@ export default function CurationBoard({
         </div>
       )}
 
-      {/* ── Top News 현황 패널 ── */}
-      <div className="mb-6 p-4 rounded-xl" style={{ background: "var(--surface-container-lowest)", border: "1px solid var(--surface-container-high)" }}>
-        <div className="flex items-center gap-2 mb-3">
-          <TrendingUp size={14} style={{ color: "var(--primary)" }} />
-          <span className="text-xs font-bold tracking-wide uppercase" style={{ color: "var(--primary)" }}>
-            현재 Top News (히어로 슬라이드)
-          </span>
-        </div>
+      {/* 탭을 겸하는 요약 카드 */}
+      <div className="grid gap-3 mb-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
+        {tabMeta.map(({ key, label, count }) => {
+          const on = tab === key;
+          return (
+            <button key={key} type="button" aria-pressed={on}
+              onClick={() => { setTab(key); setSelectedIds(new Set()); }}
+              className="rounded-lg px-4 py-3 text-left"
+              style={{ background: "var(--surface-container-lowest)", border: `1px solid ${on ? "var(--on-surface)" : "var(--surface-container-highest)"}`, cursor: "pointer", color: "var(--on-surface)" }}>
+              <p className="text-[0.72rem] m-0 font-semibold" style={{ color: "var(--on-surface-variant)" }}>{label}</p>
+              <p className="text-xl font-bold m-0 mt-0.5">
+                {count}건
+                {key === "staging" && newStaging > 0 && <span className="text-xs font-semibold ml-2" style={{ color: "var(--color-warning-fg)" }}>신규 {newStaging}</span>}
+              </p>
+              <p className="text-[0.7rem] m-0 mt-0.5" style={{ color: "var(--on-surface-variant)" }}>{kpiSub[key]}</p>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Top News — 접어 두면 한 줄 */}
+      <SettingsCard title="현재 Top News (히어로 슬라이드)" alert={categories.length > 0 && topNewsMap.size < categories.length}
+        summary={categories.length === 0 ? "카테고리 없음" : topNewsMap.size === categories.length ? `${categories.join(" · ")} 모두 노출 중` : `${categories.length}개 중 ${topNewsMap.size}개 카테고리만 노출 중`}>
         <div className="flex flex-col gap-1.5">
           {categories.map((cat) => {
             const top = topNewsMap.get(cat);
             return (
               <div key={cat} className="flex items-center gap-2 text-xs">
-                <span
-                  className="w-16 px-2 py-0.5 rounded-full text-center font-bold tracking-wide uppercase flex-shrink-0"
-                  style={{ background: "var(--surface-container-highest)", color: "var(--on-surface-variant)", fontSize: "0.6rem" }}
-                >
-                  {cat}
-                </span>
-                {top ? (
-                  <span className="truncate font-medium" style={{ color: "var(--on-surface)" }}>
-                    {top.title}
-                  </span>
-                ) : (
-                  <span style={{ color: "var(--on-surface-variant)" }}>— 표시 중인 기사 없음</span>
-                )}
+                <span className="w-20 px-2 py-0.5 rounded-full text-center font-semibold flex-shrink-0" style={{ background: "var(--surface-container-high)", color: "var(--on-surface-variant)" }}>{cat}</span>
+                {top
+                  ? <span className="truncate font-medium" style={{ color: "var(--on-surface)" }}>{top.title}</span>
+                  : <span style={{ color: "var(--on-surface-variant)" }}>— 표시 중인 기사 없음</span>}
               </div>
             );
           })}
         </div>
+      </SettingsCard>
+
+      {/* 카테고리 칩 + 검색 */}
+      <div className="flex items-center gap-1.5 flex-wrap mb-3">
+        {["ALL", ...CATEGORIES].map((cat) => {
+          const on = filterCat === cat;
+          return (
+            <button key={cat} onClick={() => setFilterCat(cat)}
+              style={{ padding: "3px 11px", borderRadius: 20, fontSize: 12, cursor: "pointer",
+                border: `1px solid ${on ? "var(--on-surface)" : "var(--surface-container-highest)"}`,
+                background: on ? "var(--on-surface)" : "var(--surface-container-lowest)",
+                color: on ? "var(--surface-container-lowest)" : "var(--on-surface)" }}>
+              {cat === "ALL" ? "전체" : cat} {catCount(cat)}
+            </button>
+          );
+        })}
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="제목 검색" aria-label="제목 검색"
+          className="ml-auto h-8 px-3 rounded-md text-sm outline-none w-48"
+          style={{ background: "var(--surface-container-low)", border: "1px solid var(--surface-container-highest)", color: "var(--on-surface)" }} />
       </div>
-
-      <details ref={historyRef} className="mb-5 text-sm" onToggle={e=>{if(e.currentTarget.open)void loadOrderHistory();}}>
-        <summary className="cursor-pointer">순서 변경 기록 · 최근 10건</summary>
-        <div className="mt-3 space-y-3">
-          {historyBusy && <p>불러오는 중...</p>}{historyError && <p role="alert">{historyError}</p>}
-          {!historyBusy && !historyError && orderHistory.length===0 && <p>저장된 순서 변경 기록이 없습니다.</p>}
-          {orderHistory.map(h=><div key={h.id} className="border-t pt-3">
-            <p>{formatKSTDateTime(Date.parse(h.created_at))} · {h.category} · {ORDER_REASONS[h.reason??""]??"이유 미입력"}</p>
-            <p>자동 추천: {h.automatic_order.slice(0,2).map(x=>x.title).join(" → ")||"추천 기록 없음"}</p>
-            <p>수정 전: {h.before_order.slice(0,2).map(x=>x.title).join(" → ")||"없음"}</p>
-            <p>수정 후: {h.after_order.slice(0,2).map(x=>x.title).join(" → ")||"없음"}</p>
-            {h.note && <p>{h.note}</p>}
-          </div>)}
-        </div>
-      </details>
-      <details className="mb-5 text-sm">
-        <summary className="cursor-pointer">저장 오류 복구</summary>
-        <p className="mt-2">저장 시 이 탭에 임시 보관한 편집안을 불러옵니다. 같은 회차에서만 복구할 수 있습니다.</p>
-        <button type="button" disabled={saving} onClick={restoreDraft} className="mt-2 rounded border px-3 py-2 disabled:opacity-50">임시 편집안 불러오기</button>
-      </details>
-
-      {/* 큐레이션 실행 결과 */}
-      {runResult && (
-        <div className="mb-4 px-4 py-3 rounded-lg text-sm"
-          style={{ background: "var(--surface-container-lowest)", color: "var(--on-surface)" }}>
-          {runResult}
-        </div>
-      )}
-
-      {/* Tabs */}
-      <div className="flex gap-1 mb-4 p-1 rounded-lg w-fit" style={{ background: "var(--surface-container-highest)" }}>
-        {tabMeta.map(({ key, label, count }) => (
-          <button
-            key={key}
-            onClick={() => { setTab(key); setSelectedIds(new Set()); }}
-            className="px-4 py-1.5 rounded-md text-sm font-medium transition-colors"
-            style={{
-              background: tab === key ? "var(--surface-container-lowest)" : "transparent",
-              color: tab === key ? "var(--on-surface)" : "var(--on-surface-variant)",
-              boxShadow: tab === key ? "0 1px 4px rgba(26,28,29,0.06)" : "none",
-              border: "none",
-              cursor: "pointer",
-            }}
-          >
-            {label}
-            <span
-              className="ml-1.5 px-1.5 py-0.5 rounded-full text-[0.6rem] font-bold"
-              style={{
-                background: tab === key
-                  ? key === "live" ? "var(--primary)" : "var(--surface-container-highest)"
-                  : "transparent",
-                color: tab === key && key === "live" ? "var(--color-on-fill)" : "var(--on-surface-variant)",
-              }}
-            >
-              {count}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      {/* 메인 표시 중 안내 */}
-      {tab === "live" && (
-        <div className="mb-4 px-3 py-2 rounded-md text-xs flex items-center gap-2"
-          style={{ background: "color-mix(in srgb, var(--color-info) 7%, transparent)", color: "var(--primary)" }}>
-          <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: "var(--primary)" }} />
-          {scheduleEnabled && scheduleDays.length > 0
-            ? `가장 최근 ${formatScheduleDays(scheduleDays)} 큐레이션(${formatKSTDateTime(lastRunMs)}) 이후 기사가 표시됩니다 · 현재 ${live.length}건 노출 중`
-            : `발행 후 ${displayWindowDays}일 이내 기사가 메인 페이지에 표시됩니다 · 현재 ${live.length}건 노출 중`
-          }
-        </div>
-      )}
-
-      {/* 아카이브 안내 */}
-      {tab === "archive" && (
-        <div className="mb-4 px-3 py-2 rounded-md text-xs flex items-center gap-2"
-          style={{ background: "var(--surface-container-highest)", color: "var(--on-surface-variant)" }}>
-          <RefreshCw size={11} />
-          <span>
-            {formatKSTDateTime(lastRunMs)} 이전 발행 기사입니다 (이전 큐레이션 배치).
-            재발행하면 오늘 날짜로 메인에 다시 올라갑니다.
-          </span>
-        </div>
-      )}
-
-      {/* Category filter */}
-      <div className="flex gap-2 mb-5 flex-wrap">
-        {["ALL", ...CATEGORIES].map((cat) => (
-          <button
-            key={cat}
-            onClick={() => setFilterCat(cat)}
-            className="px-3 py-1 rounded-full text-[0.7rem] font-semibold tracking-wide uppercase transition-colors"
-            style={{
-              background: filterCat === cat ? "var(--primary)" : "var(--surface-container-highest)",
-              color: filterCat === cat ? "var(--color-on-fill)" : "var(--on-surface-variant)",
-              border: "none",
-              cursor: "pointer",
-            }}
-          >
-            {cat}
-          </button>
-        ))}
-      </div>
+      {reorderDisabled && tab === "live" && <p className="text-xs m-0 mb-3" style={{ color: "var(--on-surface-variant)" }}>검색 중에는 순서를 바꿀 수 없어요. 검색어를 지우면 다시 바꿀 수 있어요.</p>}
 
       {/* ── 대기열 일괄 처리 바 ── */}
       {tab === "staging" && filtered.length > 0 && (
-        <div className="mb-3 flex items-center gap-3 flex-wrap px-3 py-2 rounded-lg"
-          style={{ background: "var(--surface-container-lowest)" }}>
+        <div className="mb-3 flex items-center gap-3 flex-wrap px-3 py-2 rounded-lg" style={panelBox}>
           <label className="flex items-center gap-2 text-xs font-medium cursor-pointer" style={{ color: "var(--on-surface-variant)" }}>
             <input
               type="checkbox"
@@ -816,28 +844,19 @@ export default function CurationBoard({
             전체 선택
           </label>
           <span className="text-xs" style={{ color: "var(--on-surface-variant)" }}>
-            {selectedIds.size > 0 ? `${selectedIds.size}건 선택됨` : "품질점수 높은 순 정렬"}
+            {selectedIds.size > 0 ? `${selectedIds.size}건 선택됨` : "품질점수 높은 순"}
           </span>
           <div className="flex-1" />
-          <button
-            onClick={bulkPublish}
-            disabled={selectedIds.size === 0}
-            className="flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold disabled:opacity-40 transition-opacity hover:opacity-80"
-            style={{ background: "var(--primary)", color: "var(--color-on-fill)", border: "none", cursor: selectedIds.size ? "pointer" : "default" }}
-          >
+          <button onClick={bulkPublish} disabled={selectedIds.size === 0}
+            className="flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold disabled:opacity-40"
+            style={{ background: "var(--primary)", color: "var(--color-on-fill)", border: "none", cursor: selectedIds.size ? "pointer" : "default" }}>
             <Eye size={13} /> 선택 발행
           </button>
-          <button
-            onClick={bulkDelete}
-            disabled={selectedIds.size === 0}
-            className="flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold disabled:opacity-40 transition-opacity hover:opacity-80"
-            style={{ background: "var(--surface-container-highest)", color: "var(--color-danger)", border: "none", cursor: selectedIds.size ? "pointer" : "default" }}
-          >
+          <button onClick={bulkDelete} disabled={selectedIds.size === 0}
+            className="flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold disabled:opacity-40"
+            style={{ background: "var(--surface-container-lowest)", color: "var(--color-danger-fg)", border: "1px solid var(--surface-container-highest)", cursor: selectedIds.size ? "pointer" : "default" }}>
             <Trash2 size={13} /> 선택 삭제
           </button>
-          <span className="text-[0.68rem]" style={{ color: "var(--on-surface-variant)", opacity: 0.7 }}>
-            변경 후 <strong>변경사항 저장</strong> 클릭
-          </span>
         </div>
       )}
 
@@ -854,64 +873,16 @@ export default function CurationBoard({
                     <div key={item.id}>
                       {showHeader && (
                         <div className="flex items-center gap-3 mt-3 mb-1 first:mt-0">
-                          <span
-                            className="text-[0.65rem] font-bold tracking-[0.1em] uppercase"
-                            style={{ color: "var(--on-surface-variant)" }}
-                          >
-                            {item.category}
-                          </span>
+                          <span className="text-xs font-semibold" style={{ color: "var(--on-surface-variant)" }}>{item.category}</span>
                           <div className="flex-1 h-px" style={{ background: "var(--surface-container-highest)" }} />
                         </div>
                       )}
-                      <ArticleCard
-                        item={item}
-                        idx={idx}
-                        tab={tab}
-                        qualityThresholds={qualityThresholds}
-                        isTopNews={topNewsIds.has(item.id)}
-                        onDragStart={handleDragStart}
-                        onDragEnter={handleDragEnter}
-                        onDragEnd={handleDragEnd}
-                        onTogglePublish={togglePublish}
-                        onMove={moveItem}
-                        onRemove={remove}
-                        onRepublish={republish}
-                        onEdit={openEdit}
-                  onMarkGood={markGood}
-                  onReject={(it) => { setFitError(""); setRejectItem(it); }}
-                  liked={likedIds.has(item.id)}
-                  onPatch={patchItem}
-                        LEVEL_STYLE={LEVEL_STYLE}
-                      />
+                      {card(item, idx)}
                     </div>
                   );
                 });
               })()
-            : filtered.map((item, idx) => (
-                <ArticleCard
-                  key={item.id}
-                  item={item}
-                  idx={idx}
-                  tab={tab}
-                  qualityThresholds={qualityThresholds}
-                  isTopNews={topNewsIds.has(item.id)}
-                  onDragStart={handleDragStart}
-                  onDragEnter={handleDragEnter}
-                  onDragEnd={handleDragEnd}
-                  onTogglePublish={togglePublish}
-                  onMove={moveItem}
-                  onRemove={remove}
-                  onRepublish={republish}
-                  onEdit={openEdit}
-                  onMarkGood={markGood}
-                  onReject={(it) => { setFitError(""); setRejectItem(it); }}
-                  liked={likedIds.has(item.id)}
-                  onPatch={patchItem}
-                  LEVEL_STYLE={LEVEL_STYLE}
-                  selected={tab === "staging" ? selectedIds.has(item.id) : undefined}
-                  onToggleSelect={tab === "staging" ? toggleSelect : undefined}
-                />
-              ))
+            : filtered.map((item, idx) => card(item, idx, tab === "staging" ? { selected: selectedIds.has(item.id), onToggleSelect: toggleSelect } : {}))
           }
           {filtered.length === 0 && <EmptyState tab={tab} />}
         </div>
@@ -927,36 +898,11 @@ export default function CurationBoard({
           {archiveGroups.map(({ dateLabel, items: groupItems }) => (
             <div key={dateLabel}>
               <div className="flex items-center gap-3 mb-2">
-                <p className="text-[0.72rem] font-semibold tracking-wide m-0"
-                  style={{ color: "var(--on-surface-variant)" }}>
-                  {dateLabel}
-                </p>
+                <p className="text-xs font-semibold m-0" style={{ color: "var(--on-surface-variant)" }}>{dateLabel}</p>
                 <div className="flex-1 h-px" style={{ background: "var(--surface-container-highest)" }} />
               </div>
               <div className="flex flex-col gap-2">
-                {groupItems.map((item) => (
-                  <ArticleCard
-                    key={item.id}
-                    item={item}
-                    idx={0}
-                    tab="archive"
-                    qualityThresholds={qualityThresholds}
-                    isTopNews={false}
-                    onDragStart={() => {}}
-                    onDragEnter={() => {}}
-                    onDragEnd={() => {}}
-                      onTogglePublish={togglePublish}
-                    onMove={moveItem}
-                    onRemove={remove}
-                    onRepublish={republish}
-                    onEdit={openEdit}
-                  onMarkGood={markGood}
-                  onReject={(it) => { setFitError(""); setRejectItem(it); }}
-                  liked={likedIds.has(item.id)}
-                  onPatch={patchItem}
-                    LEVEL_STYLE={LEVEL_STYLE}
-                  />
-                ))}
+                {groupItems.map((item) => card(item, 0, { tabOverride: "archive" }))}
               </div>
             </div>
           ))}
@@ -973,12 +919,40 @@ export default function CurationBoard({
               {archiveState.ids.length < archiveState.total && (
                 <button onClick={() => void loadArchive(filterCat)} disabled={archiveState.loading}
                   className="h-8 px-4 rounded-md text-xs font-semibold disabled:opacity-50 flex items-center gap-2"
-                  style={{ background: "var(--surface-container-highest)", color: "var(--on-surface)", border: "none", cursor: "pointer" }}>
+                  style={{ background: "var(--surface-container-lowest)", color: "var(--on-surface)", border: "1px solid var(--surface-container-highest)", cursor: "pointer" }}>
                   {archiveState.loading && <Loader2 size={12} className="animate-spin" />}더 보기 ({ARCHIVE_PAGE}건)
                 </button>
               )}
             </div>
           )}
+        </div>
+      )}
+
+      {/* ── 아래 고정 저장 바 — 변경이 있을 때만 나타남 ── */}
+      {hasPendingChanges && (
+        <div className="flex items-center gap-3 flex-wrap mt-4"
+          style={{ position: "sticky", bottom: 0, zIndex: 20, ...panelBox, borderColor: "var(--surface-container-highest)", padding: "9px 14px", boxShadow: "0 -4px 16px color-mix(in srgb, var(--on-surface) 6%, transparent)" }}>
+          <span className="text-sm font-semibold">저장 안 한 변경이 있어요</span>
+          <span className="text-xs" style={{ color: "var(--on-surface-variant)" }}>{changeParts.join(" · ")}</span>
+          {orderChanged && (
+            <>
+              <select aria-label="순서 변경 이유 (선택)" disabled={saving} value={orderReason} onChange={(e) => setOrderReason(e.target.value)}
+                className="h-8 rounded-md px-2 text-xs" style={{ background: "var(--surface-container-lowest)", color: "var(--on-surface)", border: "1px solid var(--surface-container-highest)" }}>
+                <option value="">순서 변경 이유 (선택)</option>
+                {Object.entries(ORDER_REASONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+              <input aria-label="순서 변경 이유 메모 (선택)" disabled={saving} value={orderNote} onChange={(e) => setOrderNote(e.target.value)} maxLength={500}
+                placeholder="메모 (선택) 예: 연말이라 시장 전망을 읽으면 좋겠어서" title="개인 취향은 다음 자동 추천에 참고하지 않습니다."
+                className="h-8 rounded-md px-2 text-xs grow min-w-[160px]" style={{ background: "var(--surface-container-lowest)", color: "var(--on-surface)", border: "1px solid var(--surface-container-highest)", maxWidth: 360 }} />
+            </>
+          )}
+          <span className="ml-auto flex items-center gap-2">
+            <button type="button" onClick={revertAll} disabled={saving} style={{ ...barBtn, opacity: saving ? 0.5 : 1 }}>되돌리기</button>
+            <button type="button" onClick={handleSave} disabled={saving || archiving}
+              style={{ height: 30, padding: "0 16px", borderRadius: 6, fontSize: 12, fontWeight: 600, border: "none", background: "var(--primary)", color: "var(--color-on-fill)", cursor: saving || archiving ? "not-allowed" : "pointer", opacity: saving || archiving ? 0.5 : 1 }}>
+              {saving ? "저장 중..." : "변경사항 저장"}
+            </button>
+          </span>
         </div>
       )}
 
@@ -1130,10 +1104,10 @@ function EditArticlePanel({ item, focus, categoryOptions, saving, error, notice,
 
 /* ── 카드 컴포넌트 ── */
 function ArticleCard({
-  item, idx, tab, qualityThresholds, isTopNews,
+  item, tab, qualityThresholds, isTopNews, changed, dropTarget, reorderDisabled, observedAt,
   onDragStart, onDragEnter, onDragEnd,
   onTogglePublish, onMove, onRemove, onRepublish, onEdit, onMarkGood, onReject, liked,
-  LEVEL_STYLE, selected, onToggleSelect,
+  selected, onToggleSelect,
 }: {
   onMarkGood: (item: NewsItem) => void;
   onReject: (item: NewsItem) => void;
@@ -1143,62 +1117,53 @@ function ArticleCard({
   tab: Tab;
   qualityThresholds: { auto_publish: number; staging: number };
   isTopNews: boolean;
-  onDragStart: (i: number) => void;
-  onDragEnter: (i: number) => void;
+  changed: boolean;
+  dropTarget: boolean;
+  reorderDisabled: boolean;
+  observedAt: number;
+  onDragStart: (id: string) => void;
+  onDragEnter: (id: string) => void;
   onDragEnd: () => void;
   onTogglePublish: (id: string) => void;
   onMove: (id: string, dir: -1 | 1) => void;
   onRemove: (id: string) => void;
   onRepublish: (id: string) => void;
   onEdit: (item: NewsItem, focus?: "category" | "level") => void;
-  onPatch: (id: string, patch: Partial<NewsItem>) => void;
-  LEVEL_STYLE: Record<string, { bg: string; color: string }>;
   selected?: boolean;
   onToggleSelect?: (id: string) => void;
 }) {
-  const [observedAt] = useState(() => Date.now());
-  const isDraggable = tab === "live";
+  const [menuOpen, setMenuOpen] = useState(false);
+  const isDraggable = tab === "live" && !reorderDisabled;
+  const menuItem: React.CSSProperties = { display: "block", width: "100%", textAlign: "left", padding: "7px 14px", fontSize: 13, background: "none", border: "none", cursor: "pointer", color: "var(--on-surface)", whiteSpace: "nowrap", textDecoration: "none" };
+  const actionBtn: React.CSSProperties = { display: "inline-flex", alignItems: "center", gap: 5, height: 28, padding: "0 10px", borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" };
 
   return (
     <div
       draggable={isDraggable}
-      onDragStart={isDraggable ? () => onDragStart(idx) : undefined}
-      onDragEnter={isDraggable ? () => onDragEnter(idx) : undefined}
+      onDragStart={isDraggable ? (e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", item.id); onDragStart(item.id); } : undefined}
+      onDragEnter={isDraggable ? () => onDragEnter(item.id) : undefined}
       onDragEnd={isDraggable ? onDragEnd : undefined}
-      onDragOver={isDraggable ? (e) => e.preventDefault() : undefined}
-      className="flex flex-wrap items-start gap-3 p-4 rounded-lg transition-shadow"
+      onDragOver={isDraggable ? (e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; } : undefined}
+      className="flex flex-wrap items-center gap-3 px-4 py-3 rounded-lg"
       style={{
-        background: isTopNews ? "color-mix(in srgb, var(--color-info) 4%, transparent)" : "var(--surface-container-lowest)",
-        boxShadow: isTopNews ? "0 0 0 1.5px var(--primary)" : "0 1px 3px rgba(26,28,29,0.04)",
+        background: dropTarget ? "var(--surface-container-low)" : changed ? "var(--color-warning-bg)" : "var(--surface-container-lowest)",
+        border: `${dropTarget ? 2 : 1}px solid ${dropTarget || isTopNews ? "var(--primary)" : "var(--surface-container-highest)"}`,
         cursor: isDraggable ? "grab" : "default",
+        opacity: 1,
       }}
     >
-      {/* 대기열 선택 체크박스 (staging 탭에서만) */}
+      {/* 대기열 선택 체크박스 (staging 탭에서만) / 드래그 손잡이 */}
       {onToggleSelect ? (
-        <input
-          type="checkbox"
-          checked={!!selected}
-          onChange={() => onToggleSelect(item.id)}
-          className="mt-1 flex-shrink-0"
-          style={{ cursor: "pointer", width: 16, height: 16 }}
-        />
+        <input type="checkbox" checked={!!selected} onChange={() => onToggleSelect(item.id)} aria-label="기사 선택" className="flex-shrink-0" style={{ cursor: "pointer", width: 16, height: 16 }} />
       ) : (
-        /* drag handle */
-        <GripVertical
-          size={16}
-          className="mt-1 flex-shrink-0"
-          style={{ color: isDraggable ? "var(--on-surface-variant)" : "transparent" }}
-        />
+        <GripVertical size={16} className="flex-shrink-0" style={{ color: isDraggable ? "var(--on-surface-variant)" : "transparent" }} />
       )}
 
       {/* content */}
       <div className="flex-1 min-w-[200px]">
         <div className="flex items-center gap-1.5 mb-1 flex-wrap">
           {isTopNews && (
-            <span
-              className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.62rem] font-bold tracking-wide uppercase"
-              style={{ background: "var(--primary)", color: "var(--color-on-fill)" }}
-            >
+            <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.65rem] font-bold" style={{ background: "var(--primary)", color: "var(--color-on-fill)" }}>
               <TrendingUp size={9} /> TOP
             </span>
           )}
@@ -1206,28 +1171,15 @@ function ArticleCard({
           <button
             title="클릭하면 기사 편집 창이 열립니다 (레벨은 값만 바뀌고 글은 다시 쓰이지 않습니다. 저장하면 AI 레벨 판정의 참고 사례로 쌓입니다.)"
             onClick={() => onEdit(item, "level")}
-            className="px-2 py-0.5 rounded-full text-[0.62rem] font-bold tracking-wide uppercase transition-all"
-            style={{
-              background: LEVEL_STYLE[item.level ?? "Intermediate"]?.bg ?? "var(--surface-container-highest)",
-              color: LEVEL_STYLE[item.level ?? "Intermediate"]?.color ?? "var(--on-surface-variant)",
-              border: "none",
-              cursor: "pointer",
-            }}
+            className="px-2 py-0.5 rounded-full text-[0.65rem] font-semibold"
+            style={{ background: "var(--surface-container-high)", color: "var(--on-surface-variant)", border: "none", cursor: "pointer" }}
           >
             {item.level ?? "Intermediate"}
           </button>
           {item.quality_score != null && (
             <span
-              className="px-2 py-0.5 rounded-full text-[0.62rem] font-bold tracking-wide"
-              style={{
-                background: item.quality_score >= qualityThresholds.auto_publish
-                  ? "var(--primary)"
-                  : item.quality_score >= qualityThresholds.staging
-                  ? "rgba(26,28,29,0.15)"
-                  : "var(--surface-container-highest)",
-                color: item.quality_score >= qualityThresholds.auto_publish ? "var(--color-on-fill)" : "var(--on-surface-variant)",
-                cursor: item.quality_criteria ? "help" : "default",
-              }}
+              className="text-[0.7rem] font-semibold"
+              style={{ color: item.quality_score >= qualityThresholds.auto_publish ? "var(--on-surface)" : "var(--on-surface-variant)", cursor: "help" }}
               title={item.quality_criteria
                 ? `관련성 ${item.quality_criteria.relevance} · 구체성 ${item.quality_criteria.specificity} · 실용성 ${item.quality_criteria.practicality} · 원문품질 ${item.quality_criteria.source_quality}${item.quality_criteria.fit != null ? ` · 회사적합성 ${item.quality_criteria.fit}` : ""}\n자동발행 기준: ${qualityThresholds.auto_publish}점 / 대기열 기준: ${qualityThresholds.staging}점`
                 : `자동발행 기준: ${qualityThresholds.auto_publish}점 / 대기열 기준: ${qualityThresholds.staging}점`}
@@ -1236,118 +1188,82 @@ function ArticleCard({
             </span>
           )}
           {tab === "staging" && item.quality_criteria?.fit != null && (
-            <span className="px-2 py-0.5 rounded-full text-[0.62rem] font-bold tracking-wide"
+            <span className="text-[0.7rem] font-semibold"
               title={item.fit_reason ? `AI 판정 근거: ${item.fit_reason}\n(7점 이상 자동 발행 / 5~6점 대기열 / 4점 이하 폐기)` : "회사(MICE·관광) 적합성 — 낮을수록 우리 관심사와 거리가 멂"}
-              style={{
-                background: item.quality_criteria.fit >= 7 ? "rgba(22,163,74,0.15)" : "rgba(220,38,38,0.12)",
-                color: item.quality_criteria.fit >= 7 ? "var(--color-success)" : "var(--color-danger)",
-              }}>
+              style={{ color: item.quality_criteria.fit >= 7 ? "var(--color-success-fg)" : "var(--color-danger-fg)", cursor: "help" }}>
               적합 {item.quality_criteria.fit}
             </span>
           )}
-          {tab === "staging" && item.created_at &&
-            observedAt - new Date(item.created_at).getTime() < 48 * 60 * 60 * 1000 && (
-            <span className="px-2 py-0.5 rounded-full text-[0.62rem] font-bold tracking-wide uppercase"
-              style={{ background: "var(--color-success)", color: "var(--color-on-fill)" }}>
-              NEW
-            </span>
+          {tab === "staging" && item.created_at && observedAt - new Date(item.created_at).getTime() < 48 * 60 * 60 * 1000 && (
+            <span className="px-2 py-0.5 rounded-full text-[0.65rem] font-bold" style={{ background: "var(--color-success-bg)", color: "var(--color-success-fg)" }}>NEW</span>
           )}
-          {tab !== "archive" && (
-            <span className="text-[0.65rem]" style={{ color: "var(--on-surface-variant)" }}>
-              #{item.display_order}
-            </span>
-          )}
+          {changed && <span className="text-[0.65rem] font-semibold" style={{ color: "var(--color-warning-fg)" }}>변경됨</span>}
+          {tab === "live" && <span className="text-[0.65rem]" style={{ color: "var(--on-surface-variant)" }}>#{item.display_order}</span>}
           {tab === "archive" && (
-            <span className="text-[0.65rem]" style={{ color: "var(--on-surface-variant)" }}>
-              {formatKSTDateTime(new Date(item.published_at).getTime())}
-            </span>
+            <span className="text-[0.65rem]" style={{ color: "var(--on-surface-variant)" }}>{formatKSTDateTime(new Date(item.published_at).getTime())}</span>
           )}
         </div>
-        <p className="font-semibold text-sm leading-snug m-0 truncate" style={{ color: "var(--on-surface)" }}>
-          {item.title}
-        </p>
-        <p className="text-xs mt-1 m-0 line-clamp-1" style={{ color: "var(--on-surface-variant)" }}>
-          {item.summary_short}
-        </p>
+        <p className="font-semibold text-sm leading-snug m-0 truncate" style={{ color: "var(--on-surface)" }}>{item.title}</p>
+        <p className="text-xs mt-1 m-0 line-clamp-1" style={{ color: "var(--on-surface-variant)" }}>{item.summary_short}</p>
       </div>
 
       {/* actions */}
-      <div className="flex items-center gap-1 flex-shrink-0 ml-auto">
-        {tab === "live" && (
+      <div className="flex items-center gap-1.5 flex-shrink-0 ml-auto" onDragStart={(e) => e.stopPropagation()}>
+        {isDraggable && (
           <>
-            <button title="위로" onClick={() => onMove(item.id, -1)}
-              className="p-1.5 rounded hover:bg-[--surface-container-high] transition-colors"
-              style={{ background: "transparent", border: "none", cursor: "pointer" }}>
+            <button title="위로" aria-label="위로" onClick={() => onMove(item.id, -1)} className="p-1.5 rounded" style={{ background: "transparent", border: "none", cursor: "pointer" }}>
               <ArrowUp size={14} style={{ color: "var(--on-surface-variant)" }} />
             </button>
-            <button title="아래로" onClick={() => onMove(item.id, 1)}
-              className="p-1.5 rounded hover:bg-[--surface-container-high] transition-colors"
-              style={{ background: "transparent", border: "none", cursor: "pointer" }}>
+            <button title="아래로" aria-label="아래로" onClick={() => onMove(item.id, 1)} className="p-1.5 rounded" style={{ background: "transparent", border: "none", cursor: "pointer" }}>
               <ArrowDown size={14} style={{ color: "var(--on-surface-variant)" }} />
             </button>
           </>
         )}
 
         {tab === "archive" && (
-          <button
-            title="재발행 (오늘 날짜로 메인에 다시 올리기)"
-            onClick={() => onRepublish(item.id)}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-md text-[0.7rem] font-semibold transition-colors"
-            style={{ background: "var(--surface-container-highest)", color: "var(--on-surface-variant)", border: "none", cursor: "pointer" }}
-          >
-            <RefreshCw size={11} /> 재발행
+          <button title="재발행 (오늘 날짜로 메인에 다시 올리기)" onClick={() => onRepublish(item.id)} style={actionBtn}>
+            <RefreshCw size={12} /> 재발행
           </button>
         )}
-
-        <a href={item.original_url} target="_blank" rel="noopener noreferrer"
-          className="p-1.5 rounded hover:bg-[--surface-container-high] transition-colors"
-          style={{ display: "flex" }}>
-          <ExternalLink size={14} style={{ color: "var(--on-surface-variant)" }} />
-        </a>
 
         {tab !== "archive" && (
           <button
-            title={item.is_published ? "발행 취소" : "발행"}
+            title={item.is_published ? "발행 중 — 누르면 발행을 취소해요" : "누르면 발행해요"}
             onClick={() => onTogglePublish(item.id)}
-            className="p-1.5 rounded transition-colors"
-            style={{
-              background: item.is_published ? "rgba(0,0,0,0.06)" : "transparent",
-              border: "none",
-              cursor: "pointer",
-            }}
+            style={{ ...actionBtn, background: item.is_published ? "var(--surface-container-high)" : "var(--surface-container-lowest)" }}
           >
-            {item.is_published
-              ? <Eye size={14} style={{ color: "var(--on-surface)" }} />
-              : <EyeOff size={14} style={{ color: "var(--on-surface-variant)" }} />}
+            {item.is_published ? <Eye size={13} /> : <EyeOff size={13} style={{ color: "var(--on-surface-variant)" }} />}
+            {item.is_published ? "발행 중" : "발행하기"}
           </button>
         )}
 
-        <button title="편집 (제목·요약·시사점·이미지·카테고리·레벨)" onClick={() => onEdit(item)}
-          className="p-1.5 rounded hover:bg-[--surface-container-high] transition-colors"
-          style={{ background: "transparent", border: "none", cursor: "pointer" }}>
-          <Pencil size={14} style={{ color: "var(--on-surface-variant)" }} />
+        <button title="편집 (제목·요약·시사점·이미지·카테고리·레벨)" onClick={() => onEdit(item)} style={actionBtn}>
+          <Pencil size={12} /> 편집
         </button>
 
-        {item.category !== "EZPMP" && (
-          <>
-            <button title={liked ? "좋은 기사로 학습됨" : "좋은 기사 — 이런 기사를 더 뽑도록 학습"} onClick={() => onMarkGood(item)}
-              className="p-1.5 rounded hover:bg-[--surface-container-high] transition-colors"
-              style={{ background: liked ? "rgba(22,163,74,0.12)" : "transparent", border: "none", cursor: liked ? "default" : "pointer" }}>
-              <ThumbsUp size={14} style={{ color: liked ? "var(--color-success)" : "var(--on-surface-variant)" }} />
-            </button>
-            <button title="부적합 — 사유와 함께 학습하고 삭제 (다시 수집 안 됨)" onClick={() => onReject(item)}
-              className="p-1.5 rounded hover:bg-[--surface-container-high] transition-colors"
-              style={{ background: "transparent", border: "none", cursor: "pointer" }}>
-              <ThumbsDown size={14} style={{ color: "var(--on-surface-variant)" }} />
-            </button>
-          </>
-        )}
-
-        <button title="삭제 (중복·오류용 — 학습되지 않음)" onClick={() => onRemove(item.id)}
-          className="p-1.5 rounded hover:bg-red-50 transition-colors"
-          style={{ background: "transparent", border: "none", cursor: "pointer" }}>
-          <Trash2 size={14} style={{ color: "var(--color-danger)" }} />
-        </button>
+        <div className="relative">
+          <button onClick={() => setMenuOpen((o) => !o)} aria-label="더보기" aria-expanded={menuOpen} className="p-1.5 rounded" style={{ background: "transparent", border: "none", cursor: "pointer" }}>
+            <MoreHorizontal size={16} style={{ color: "var(--on-surface-variant)" }} />
+          </button>
+          {menuOpen && (
+            <>
+              <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
+              <div className="absolute right-0 top-full z-20 mt-1 py-1 rounded-lg"
+                style={{ background: "var(--surface-container-lowest)", border: "1px solid var(--surface-container-highest)", boxShadow: "0 8px 24px color-mix(in srgb, var(--on-surface) 12%, transparent)" }}>
+                <a href={item.original_url} target="_blank" rel="noopener noreferrer" style={menuItem} onClick={() => setMenuOpen(false)}>원문 열기</a>
+                {item.category !== "EZPMP" && (
+                  <>
+                    <button style={{ ...menuItem, opacity: liked ? 0.5 : 1, cursor: liked ? "default" : "pointer" }} title="이런 기사를 더 뽑도록 학습해요"
+                      onClick={() => { setMenuOpen(false); onMarkGood(item); }}>{liked ? "좋은 기사로 학습됨" : "좋은 기사로 학습"}</button>
+                    <button style={menuItem} title="사유와 함께 학습하고 삭제해요 (다시 수집 안 됨)" onClick={() => { setMenuOpen(false); onReject(item); }}>부적합으로 학습·삭제</button>
+                  </>
+                )}
+                <button style={{ ...menuItem, color: "var(--color-danger-fg)", borderTop: "1px solid var(--surface-container-high)" }} title="중복·오류용 — 학습되지 않아요"
+                  onClick={() => { setMenuOpen(false); onRemove(item.id); }}>삭제</button>
+              </div>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

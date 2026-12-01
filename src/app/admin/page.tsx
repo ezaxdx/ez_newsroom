@@ -3,6 +3,7 @@ import { NewsItem } from "@/lib/types";
 import { NEWS_CARD_COLUMNS, toCardItem } from "@/lib/admin-news";
 import { calcLastScheduledRun } from "@/lib/schedule";
 import CurationBoard from "@/components/admin/CurationBoard";
+import SettingsCard from "@/components/admin/SettingsCard";
 import { HelpProvider, HelpPanelConnected, Section, Item, Def } from "@/components/admin/HelpPanel";
 
 export const dynamic = "force-dynamic";
@@ -119,44 +120,26 @@ export default async function AdminPage() {
 
   return (
     <HelpProvider>
-    <div className="p-4 sm:p-8 max-w-4xl">
-      {/* Stats */}
-      <div className="grid grid-cols-3 gap-4 mb-8">
-        {[
-          { label: "전체 기사", value: counts.total },
-          { label: "발행됨", value: counts.published },
-          { label: "대기 중", value: counts.staging },
-        ].map(({ label, value }) => (
-          <div
-            key={label}
-            className="p-5 rounded-lg"
-            style={{ background: "var(--surface-container-lowest)" }}
-          >
-            <p className="text-[0.72rem] font-semibold tracking-[0.05em] uppercase m-0 mb-1"
-              style={{ color: "var(--on-surface-variant)" }}>
-              {label}
-            </p>
-            <p className="text-3xl font-bold tracking-tight m-0">{value}</p>
-          </div>
-        ))}
-      </div>
-
-      <CurationBoard temporaryArchiveEnabled={settings.temporaryArchiveEnabled} initialNews={news} qualityThresholds={qualityThresholds} displayWindowDays={displayWindowDays} scheduleDays={scheduleDays} scheduleHour={scheduleHour} scheduleEnabled={scheduleEnabled} navCategories={navCategories} lastRunISO={lastRunISO} archiveTotal={counts.archive} />
+    <div className="p-4 sm:p-8" style={{ maxWidth: 1280 }}>
+      <CurationBoard
+        temporaryArchiveEnabled={settings.temporaryArchiveEnabled} initialNews={news} qualityThresholds={qualityThresholds}
+        displayWindowDays={displayWindowDays} scheduleDays={scheduleDays} scheduleHour={scheduleHour} scheduleEnabled={scheduleEnabled}
+        navCategories={navCategories} lastRunISO={lastRunISO} archiveTotal={counts.archive}
+        lastRun={(() => { const l = curationLogs.find((x) => x.run_mode !== "dry"); return l ? { run_at: l.run_at, published: l.published ?? 0, staged: l.staged ?? 0, failed: l.failed ?? 0 } : null; })()}
+      />
 
       {/* 큐레이션 실행 로그 */}
-      <div className="mt-8 mb-8">
-        <p className="text-[0.72rem] font-semibold tracking-[0.05em] uppercase mb-3" style={{ color: "var(--on-surface-variant)" }}>
-          큐레이션 실행 로그
-        </p>
+      <div className="mt-6 mb-8">
+        <SettingsCard title="큐레이션 실행 로그" summary={curationLogs.length === 0 ? "기록 없음" : `최근 ${curationLogs.length}건`}>
         {curationLogs.length === 0 ? (
           <p className="text-sm" style={{ color: "var(--on-surface-variant)" }}>아직 실행 기록이 없습니다.</p>
         ) : (
-          <div className="rounded-lg overflow-x-auto" style={{ border: "1px solid var(--outline-variant)" }}>
+          <div className="rounded-lg overflow-x-auto" style={{ border: "1px solid var(--surface-container-highest)" }}>
             <table className="w-full text-sm" style={{ minWidth: 620 }}>
               <thead>
                 <tr style={{ background: "var(--surface-container-lowest)" }}>
                   {["실행 시각", "구분", "가져옴", "발행", "대기", "스킵", "실패", "소요"].map((h) => (
-                    <th key={h} className="px-3 py-2 text-left text-[0.68rem] font-semibold tracking-[0.05em] uppercase" style={{ color: "var(--on-surface-variant)" }}>{h}</th>
+                    <th key={h} className="px-3 py-2 text-left text-[0.7rem] font-semibold" style={{ color: "var(--on-surface-variant)" }}>{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -168,7 +151,7 @@ export default async function AdminPage() {
                   const secs = Math.floor(((log.duration_ms ?? 0) % 60000) / 1000);
                   const dur = mins > 0 ? `${mins}분 ${secs}초` : `${secs}초`;
                   return (
-                    <tr key={log.id} style={{ borderTop: i > 0 ? "1px solid var(--outline-variant)" : undefined }}>
+                    <tr key={log.id} style={{ borderTop: i > 0 ? "1px solid var(--surface-container-highest)" : undefined }}>
                       <td className="px-3 py-2 font-mono" style={{ color: "var(--on-surface-variant)" }}>{dateStr}</td>
                       <td className="px-3 py-2 whitespace-nowrap text-xs">
                         {(() => {
@@ -225,6 +208,7 @@ export default async function AdminPage() {
             </table>
           </div>
         )}
+        </SettingsCard>
       </div>
 
       <HelpPanelConnected title="큐레이션 보드 가이드">
@@ -233,7 +217,9 @@ export default async function AdminPage() {
         </p>
 
         <Section n={1} title="주요 기능">
-          <Item text="전체·발행됨·대기 중 기사 수 통계를 확인합니다." />
+          <Item text="메인 표시 중·대기열·아카이브 건수를 위쪽 요약 카드로 확인합니다. 카드를 누르면 아래 목록이 그 탭으로 바뀝니다." />
+          <Item text="변경(순서·발행 상태·삭제)이 생기면 아래에 저장 바가 나타납니다. [되돌리기]로 마지막 저장 상태로 돌아갈 수 있습니다." />
+          <Item text="순서는 같은 카테고리 안에서 드래그하거나 ▲▼로 바꿉니다. 검색 중에는 순서를 바꿀 수 없습니다." />
           <Item text="기사별 품질 점수(1~10), 카테고리, 레벨을 확인합니다. 카테고리·레벨 배지를 누르면 기사 편집 창이 열려 한 곳에서 고칠 수 있습니다(레벨은 값만 바뀌고 글은 다시 쓰이지 않습니다)." />
           <Item text="대기 중 기사를 수동으로 발행하거나 삭제합니다." />
           <Def term="큐레이션 즉시 실행">스케줄 외에 수동으로 실행할 수 있습니다.</Def>
