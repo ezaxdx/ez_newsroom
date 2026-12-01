@@ -2,10 +2,10 @@
 
 import { useState, useMemo, useRef, useEffect, useCallback, Fragment } from "react";
 import { useRouter } from "next/navigation";
-import { ExternalLink, Check, X, AlertTriangle, Star, MoreHorizontal } from "lucide-react";
+import { ExternalLink, Check, X, AlertTriangle, Star } from "lucide-react";
 import { NewsItem } from "@/lib/types";
 import HelpPanel, { HelpTrigger, Section, Step, Item, Indent, Note, Def } from "@/components/admin/HelpPanel";
-import { Tabs, Badge } from "@/components/admin/ui";
+import { Tabs, Badge, Button, Chip, Segmented, RowMenu, EmptyState } from "@/components/admin/ui";
 import { useTabParam } from "@/lib/useTabParam";
 import EventChangesPanel from "@/components/admin/EventChangesPanel";
 import EventCollectBar from "@/components/admin/EventCollectBar";
@@ -258,7 +258,6 @@ function AuditedItemRow({ item }: { item: NewsItem }) {
   const [aiFixing, setAiFixing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [showAllIssues, setShowAllIssues] = useState(false);
 
   const startEdit = () => {
@@ -349,12 +348,6 @@ function AuditedItemRow({ item }: { item: NewsItem }) {
     router.refresh();
   };
 
-  const textareaStyle: React.CSSProperties = {
-    width: "100%", padding: "6px 8px", borderRadius: 6, fontSize: "0.75rem",
-    border: "1px solid var(--surface-container-high)", background: "var(--surface-container-lowest)",
-    color: "var(--on-surface)", resize: "vertical", fontFamily: "inherit",
-  };
-
   return (
     <div style={{
       padding: "14px 16px", borderRadius: 10,
@@ -371,13 +364,7 @@ function AuditedItemRow({ item }: { item: NewsItem }) {
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
           {item.faithfulness_score != null && (
-            <span style={{
-              fontSize: "0.72rem", fontWeight: 700, padding: "2px 9px", borderRadius: 10,
-              background: item.faithfulness_score <= 4 ? "color-mix(in srgb, var(--color-danger) 9%, transparent)" : "color-mix(in srgb, var(--color-warning) 9%, transparent)",
-              color: item.faithfulness_score <= 4 ? "var(--color-danger)" : "var(--color-warning)",
-            }}>
-              충실도 {item.faithfulness_score}/10
-            </span>
+            <Badge tone={item.faithfulness_score <= 4 ? "danger" : "warning"}>충실도 {item.faithfulness_score}/10</Badge>
           )}
           <a href={item.original_url} target="_blank" rel="noopener noreferrer" title="원문 보기"
             style={{ display: "flex", color: "var(--on-surface-variant)" }}>
@@ -402,57 +389,38 @@ function AuditedItemRow({ item }: { item: NewsItem }) {
       )}
 
       {!editing ? (
-        <div style={{ display: "flex", gap: 6, alignItems: "center", position: "relative" }}>
+        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
           {item.faithfulness_score == null ? (
-            <button onClick={retry} disabled={retrying} title="직접 접속해 정상 확인했다면 같은 URL로 다시 검증" style={{ padding: "3px 10px", borderRadius: 6, fontSize: "0.72rem", fontWeight: 600, cursor: "pointer", border: "none", background: "var(--primary)", color: "var(--color-on-fill)", opacity: retrying ? 0.6 : 1 }}>
+            <Button variant="primary" size="sm" onClick={retry} disabled={retrying} title="직접 접속해 정상 확인했다면 같은 URL로 다시 검증">
               {retrying ? "재검증 중..." : "재검증"}
-            </button>
+            </Button>
           ) : (
-            <button onClick={aiFix} disabled={aiFixing} style={{ padding: "3px 10px", borderRadius: 6, fontSize: "0.72rem", fontWeight: 600, cursor: "pointer", border: "none", background: "var(--primary)", color: "var(--color-on-fill)", opacity: aiFixing ? 0.6 : 1 }}>
+            <Button variant="primary" size="sm" onClick={aiFix} disabled={aiFixing}>
               {aiFixing ? "생성 중..." : "수정 제안"}
-            </button>
+            </Button>
           )}
-          <button onClick={() => setMenuOpen((o) => !o)} aria-label="더보기" aria-expanded={menuOpen} style={{ background: "transparent", border: "none", cursor: "pointer", padding: 4, display: "flex" }}>
-            <MoreHorizontal size={16} style={{ color: "var(--on-surface-variant)" }} />
-          </button>
-          {menuOpen && (
-            <>
-              <div style={{ position: "fixed", inset: 0, zIndex: 10 }} onClick={() => setMenuOpen(false)} />
-              <div style={{ position: "absolute", left: 0, top: "100%", zIndex: 20, marginTop: 4, padding: "4px 0", borderRadius: 8, background: "var(--surface-container-lowest)", border: "1px solid var(--surface-container-highest)", boxShadow: "0 8px 24px color-mix(in srgb, var(--on-surface) 12%, transparent)" }}>
-                <button style={{ display: "block", width: "100%", textAlign: "left", padding: "7px 14px", fontSize: 13, background: "none", border: "none", cursor: "pointer", color: "var(--on-surface)", whiteSpace: "nowrap" }} onClick={() => { setMenuOpen(false); startEdit(); }}>직접 수정</button>
-                {item.faithfulness_score == null && <button style={{ display: "block", width: "100%", textAlign: "left", padding: "7px 14px", fontSize: 13, background: "none", border: "none", cursor: "pointer", color: "var(--on-surface)", whiteSpace: "nowrap" }} onClick={() => { setMenuOpen(false); void aiFix(); }}>AI로 수정 제안</button>}
-                <button style={{ display: "block", width: "100%", textAlign: "left", padding: "7px 14px", fontSize: 13, background: "none", border: "none", cursor: "pointer", color: "var(--on-surface)", whiteSpace: "nowrap" }} title="확인했으나 수정하지 않고 목록에서 제외" onClick={() => { setMenuOpen(false); void dismiss(); }}>완료처리</button>
-                <button style={{ display: "block", width: "100%", textAlign: "left", padding: "7px 14px", fontSize: 13, background: "none", border: "none", cursor: "pointer", color: "var(--color-danger-fg)", whiteSpace: "nowrap", borderTop: "1px solid var(--surface-container-high)" }} onClick={() => { setMenuOpen(false); void unpublish(); }}>발행취소</button>
-              </div>
-            </>
-          )}
+          <RowMenu
+            items={[
+              { label: "직접 수정", onClick: startEdit },
+              ...(item.faithfulness_score == null ? [{ label: "AI로 수정 제안", onClick: () => void aiFix() }] : []),
+              { label: "완료처리", onClick: () => void dismiss() },
+              { label: "발행취소", danger: true, onClick: () => void unpublish() },
+            ]}
+          />
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <input value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-            style={{ ...textareaStyle, fontWeight: 600 }} placeholder="제목" />
-          <textarea value={form.summary_short} onChange={(e) => setForm((f) => ({ ...f, summary_short: e.target.value }))}
-            rows={2} style={textareaStyle} placeholder="요약" />
-          <textarea value={form.content_long} onChange={(e) => setForm((f) => ({ ...f, content_long: e.target.value }))}
-            rows={4} style={textareaStyle} placeholder="본문" />
-          <textarea value={form.implications} onChange={(e) => setForm((f) => ({ ...f, implications: e.target.value }))}
-            rows={2} style={textareaStyle} placeholder="시사점" />
+          <input className="adm-input" value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+            style={{ fontWeight: 600 }} placeholder="제목" />
+          <textarea className="adm-input" value={form.summary_short} onChange={(e) => setForm((f) => ({ ...f, summary_short: e.target.value }))}
+            rows={2} placeholder="요약" />
+          <textarea className="adm-input" value={form.content_long} onChange={(e) => setForm((f) => ({ ...f, content_long: e.target.value }))}
+            rows={4} placeholder="본문" />
+          <textarea className="adm-input" value={form.implications} onChange={(e) => setForm((f) => ({ ...f, implications: e.target.value }))}
+            rows={2} placeholder="시사점" />
           <div style={{ display: "flex", gap: 6 }}>
-            <button onClick={save} disabled={saving} className="transition-transform active:scale-95" style={{
-              padding: "4px 12px", borderRadius: 6, fontSize: "0.7rem", fontWeight: 700,
-              border: "none", cursor: saving ? "wait" : "pointer",
-              background: "var(--primary)", color: "var(--color-on-fill)", opacity: saving ? 0.6 : 1,
-            }}>
-              {saving ? "저장 중..." : "저장"}
-            </button>
-            <button onClick={() => setEditing(false)} disabled={saving} className="transition-transform active:scale-95" style={{
-              display: "flex", alignItems: "center", gap: 3,
-              padding: "4px 10px", borderRadius: 6, fontSize: "0.7rem", fontWeight: 600,
-              border: "1px solid var(--surface-container-high)", cursor: "pointer",
-              background: "transparent", color: "var(--on-surface-variant)",
-            }}>
-              <X size={11} /> 취소
-            </button>
+            <Button variant="primary" size="sm" onClick={save} disabled={saving}>{saving ? "저장 중..." : "저장"}</Button>
+            <Button size="sm" onClick={() => setEditing(false)} disabled={saving}><X size={11} /> 취소</Button>
           </div>
         </div>
       )}
@@ -746,10 +714,7 @@ function NewsTab({ news, view }: { news: NewsItem[]; view: "overview" | "issues"
               { key: "missing" as const, label: "빠진 필드", count: news.filter((n) => !n.category || !n.summary_short).length },
               { key: "mismatch" as const, label: "발행 기준 위반", count: stats.mismatch + stats.fitMismatch },
             ]).map(({ key, label, count }) => (
-              <button key={key} type="button" onClick={() => { setIssueFilter(key); setIssueShown(30); }}
-                style={{ padding: "3px 11px", borderRadius: 20, fontSize: 12, cursor: "pointer", border: `1px solid ${issueFilter === key ? "var(--on-surface)" : "var(--surface-container-highest)"}`, background: issueFilter === key ? "var(--on-surface)" : "var(--surface-container-lowest)", color: issueFilter === key ? "var(--surface-container-lowest)" : "var(--on-surface)" }}>
-                {label} {count}
-              </button>
+              <Chip key={key} active={issueFilter === key} count={count} onClick={() => { setIssueFilter(key); setIssueShown(30); }}>{label}</Chip>
             ))}
           </div>
           {issueItems.length > 0 ? (
@@ -767,14 +732,7 @@ function NewsTab({ news, view }: { news: NewsItem[]; view: "overview" | "issues"
                     {n.title}
                   </p>
                   <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                    {n.issues.map((issue) => (
-                      <span key={issue} style={{
-                        padding: "1px 7px", borderRadius: 20, fontSize: "0.62rem",
-                        fontWeight: 600, background: "color-mix(in srgb, var(--color-danger) 9%, transparent)", color: "var(--color-danger)",
-                      }}>
-                        {issue}
-                      </span>
-                    ))}
+                    {n.issues.map((issue) => <Badge key={issue} tone="danger">{issue}</Badge>)}
                     {n.domains.map((d: string) => {
                       const dom = DOMAINS.find((x) => x.label === d);
                       return (
@@ -791,13 +749,7 @@ function NewsTab({ news, view }: { news: NewsItem[]; view: "overview" | "issues"
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end",
                   gap: 4, flexShrink: 0 }}>
-                  <span style={{
-                    padding: "2px 8px", borderRadius: 20, fontSize: "0.65rem", fontWeight: 700,
-                    background: n.is_published ? "color-mix(in srgb, var(--color-info) 9%, transparent)" : "color-mix(in srgb, var(--color-neutral) 9%, transparent)",
-                    color: n.is_published ? "var(--color-info)" : "var(--color-neutral)",
-                  }}>
-                    {n.is_published ? "발행됨" : "대기"}
-                  </span>
+                  <Badge tone={n.is_published ? "info" : "neutral"}>{n.is_published ? "발행됨" : "대기"}</Badge>
                   {n.quality_score != null && (
                     <span style={{ fontSize: "0.65rem", color: "var(--on-surface-variant)" }}>
                       품질 {n.quality_score}점
@@ -808,14 +760,12 @@ function NewsTab({ news, view }: { news: NewsItem[]; view: "overview" | "issues"
             ))}
             {issueItems.length > issueShown && (
               <div style={{ textAlign: "center", marginTop: 8 }}>
-                <button type="button" onClick={() => setIssueShown((n) => n + 30)} style={{ height: 32, padding: "0 16px", borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: "pointer", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }}>
-                  더 보기 ({issueItems.length - issueShown}건 남음)
-                </button>
+                <Button onClick={() => setIssueShown((n) => n + 30)}>더 보기 ({issueItems.length - issueShown}건 남음)</Button>
               </div>
             )}
           </div>
           ) : (
-            <p style={{ margin: 0, fontSize: "0.82rem", color: "var(--on-surface-variant)" }}>점검할 기사가 없어요.</p>
+            <EmptyState title="점검할 기사가 없어요" body="발행 규칙과 필수 필드에 문제가 있는 기사가 없습니다." />
           )}
         </div>
       )}
@@ -828,12 +778,8 @@ function NewsTab({ news, view }: { news: NewsItem[]; view: "overview" | "issues"
             <p style={{ margin: "2px 0 0", fontSize: "0.78rem", color: "var(--on-surface-variant)" }}>발행 기사가 원문 내용에 충실한지(할루시네이션·과장 여부) AI로 재검증해요. 큐레이션이 끝나면 자동으로 새 기사만 검증해요.</p>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <button onClick={() => setShowCriteria((v) => !v)} style={{ height: 32, padding: "0 12px", borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: "pointer", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }}>
-              판단 기준 {showCriteria ? "▲" : "▼"}
-            </button>
-            <button onClick={runAudit} disabled={auditRunning} style={{ height: 32, padding: "0 16px", borderRadius: 6, fontSize: 12, fontWeight: 600, border: "none", cursor: auditRunning ? "wait" : "pointer", background: "var(--primary)", color: "var(--color-on-fill)", opacity: auditRunning ? 0.6 : 1 }}>
-              {auditRunning ? "실행 중..." : "감사 실행"}
-            </button>
+            <Button onClick={() => setShowCriteria((v) => !v)}>판단 기준 {showCriteria ? "▲" : "▼"}</Button>
+            <Button variant="primary" onClick={runAudit} disabled={auditRunning}>{auditRunning ? "실행 중..." : "감사 실행"}</Button>
           </div>
         </div>
 
@@ -864,10 +810,7 @@ function NewsTab({ news, view }: { news: NewsItem[]; view: "overview" | "issues"
             { key: "review" as const, label: "확인 권장" },
             { key: "unverifiable" as const, label: "검증 불가" },
           ]).map(({ key, label }) => (
-            <button key={key} type="button" onClick={() => { setAuditKind(key); setAuditShown(20); }}
-              style={{ padding: "3px 11px", borderRadius: 20, fontSize: 12, cursor: "pointer", border: `1px solid ${auditKind === key ? "var(--on-surface)" : "var(--surface-container-highest)"}`, background: auditKind === key ? "var(--on-surface)" : "var(--surface-container-lowest)", color: auditKind === key ? "var(--surface-container-lowest)" : "var(--on-surface)" }}>
-              {label} {contentAudit.byKind[key].length}
-            </button>
+            <Chip key={key} active={auditKind === key} count={contentAudit.byKind[key].length} onClick={() => { setAuditKind(key); setAuditShown(20); }}>{label}</Chip>
           ))}
         </div>
         <p style={{ margin: "0 0 12px", fontSize: "0.75rem", color: "var(--on-surface-variant)" }}>{AUDIT_KIND_HINT[auditKind]}</p>
@@ -879,16 +822,14 @@ function NewsTab({ news, view }: { news: NewsItem[]; view: "overview" | "issues"
             ))}
             {contentAudit.byKind[auditKind].length > auditShown && (
               <div style={{ textAlign: "center", marginTop: 8 }}>
-                <button type="button" onClick={() => setAuditShown((n) => n + 20)} style={{ height: 32, padding: "0 16px", borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: "pointer", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }}>
-                  더 보기 ({contentAudit.byKind[auditKind].length - auditShown}건 남음)
-                </button>
+                <Button onClick={() => setAuditShown((n) => n + 20)}>더 보기 ({contentAudit.byKind[auditKind].length - auditShown}건 남음)</Button>
               </div>
             )}
           </div>
         ) : contentAudit.auditedCount > 0 ? (
-          <p style={{ fontSize: "0.82rem", color: "var(--on-surface-variant)", margin: 0 }}>이 분류에 해당하는 기사가 없어요.</p>
+          <EmptyState title="이 분류에 해당하는 기사가 없어요" />
         ) : (
-          <p style={{ fontSize: "0.82rem", color: "var(--on-surface-variant)", margin: 0 }}>아직 감사를 실행하지 않았어요. 위의 &ldquo;감사 실행&rdquo; 버튼으로 시작해요.</p>
+          <EmptyState title="아직 감사를 실행하지 않았어요" body="위의 감사 실행 버튼으로 시작해요." />
         )}
       </div>
       )}
@@ -1496,35 +1437,21 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
 
       {/* 조회 조건 — 1행: 기간·검색·행사 추가 / 2행: 상태·보조 필터·건수·페이지 */}
       <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 10 }} aria-label="행사 조회 기간">
-        <div style={{ display: "inline-flex", borderRadius: 8, overflow: "hidden", border: "1px solid var(--surface-container-highest)" }}>
-          {([["upcoming","진행 중·예정"],["month","이번 달"],["next","다음 달"],["custom","직접 지정"],["all","전체 기간"]] as const).map(([key, label], i) => (
-            <button key={key} type="button" aria-pressed={period === key} onClick={() => setPeriod(key)}
-              style={{ padding: "6px 12px", fontSize: "0.78rem", fontWeight: period === key ? 700 : 500, cursor: "pointer", border: "none", borderLeft: i > 0 ? "1px solid var(--surface-container-highest)" : "none",
-                background: period === key ? "var(--on-surface)" : "var(--surface-container-lowest)", color: period === key ? "var(--surface-container-lowest)" : "var(--on-surface)" }}>
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          value={period}
+          onChange={setPeriod}
+          options={[["upcoming", "진행 중·예정"], ["month", "이번 달"], ["next", "다음 달"], ["custom", "직접 지정"], ["all", "전체 기간"]] as const}
+        />
         {period === "custom" && (
-          <div style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "0.8rem" }}>
-            <input aria-label="조회 시작일" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} style={{ padding: "5px 8px", borderRadius: 8, fontSize: "0.78rem", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }} />
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "var(--adm-fs-base)" }}>
+            <input className="adm-input adm-input--auto" aria-label="조회 시작일" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
             <span>~</span>
-            <input aria-label="조회 종료일" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} style={{ padding: "5px 8px", borderRadius: 8, fontSize: "0.78rem", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }} />
+            <input className="adm-input adm-input--auto" aria-label="조회 종료일" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
           </div>
         )}
         <div style={{ marginLeft: "auto", display: "flex", gap: 8, alignItems: "center" }}>
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="행사명 검색"
-            style={{ padding: "6px 12px", borderRadius: 8, fontSize: "0.82rem", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)", outline: "none", width: 220 }}
-          />
-          <button
-            onClick={() => setShowAddModal(true)}
-            style={{ padding: "6px 14px", borderRadius: 8, fontSize: "0.8rem", fontWeight: 700, border: "none", background: "var(--primary)", color: "var(--color-on-fill)", cursor: "pointer", whiteSpace: "nowrap" }}
-          >
-            + 행사 추가
-          </button>
+          <input className="adm-input" style={{ width: 220 }} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="행사명 검색" />
+          <Button variant="primary" onClick={() => setShowAddModal(true)}>+ 행사 추가</Button>
         </div>
       </div>
       {invalidRange && <p role="alert" className="text-sm text-red-600">종료일을 시작일 이후로 선택해주세요.</p>}
@@ -1537,62 +1464,33 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
           { key: "hidden", label: "비공개" },
           { key: "picks", label: "EZPMP픽" },
         ] as const).map(({ key, label }) => (
-          <button key={key} onClick={() => setStatusFilter(key)} style={{
-            padding: "4px 12px", borderRadius: 20, fontSize: "0.78rem",
-            fontWeight: 600, cursor: "pointer", border: "1px solid",
-            borderColor: statusFilter === key
-              ? (key === "picks" ? "var(--color-warning)" : "var(--on-surface)")
-              : "var(--surface-container-highest)",
-            background: statusFilter === key
-              ? (key === "picks" ? "color-mix(in srgb, var(--color-warning) 9%, transparent)" : "var(--on-surface)")
-              : "var(--surface-container-lowest)",
-            color: statusFilter === key
-              ? (key === "picks" ? "var(--color-warning)" : "var(--surface)")
-              : "var(--on-surface)",
-          }}>
+          <Chip key={key} active={statusFilter === key} onClick={() => setStatusFilter(key)}
+            style={key === "picks" && statusFilter === key ? { borderColor: "var(--color-warning)", background: "color-mix(in srgb, var(--color-warning) 9%, transparent)", color: "var(--color-warning)" } : undefined}>
             {label}
-          </button>
+          </Chip>
         ))}
         {/* 비공개 사유 — 직접 비공개(수동·기존) / 자동 규칙 / 소스에서 사라짐 */}
         {statusFilter === "hidden" && (
-          <select
-            value={hiddenFilter}
-            onChange={(e) => setHiddenFilter(e.target.value as "all" | "manual" | "rule" | "missing")}
-            style={{ padding: "5px 10px", borderRadius: 8, fontSize: "0.78rem", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)", cursor: "pointer" }}
-          >
+          <select className="adm-input adm-input--auto" aria-label="비공개 사유" value={hiddenFilter}
+            onChange={(e) => setHiddenFilter(e.target.value as "all" | "manual" | "rule" | "missing")}>
             <option value="all">사유 전체</option>
             <option value="manual">수동·기존</option>
             <option value="rule">자동 규칙</option>
             <option value="missing">소스에서 사라짐</option>
           </select>
         )}
-        <span aria-hidden="true" style={{ width: 1, height: 18, background: "var(--surface-container-highest)" }} />
-        <select
-          value={venueFilter}
-          onChange={(e) => setVenueFilter(e.target.value)}
-          aria-label="센터 필터"
-          style={{ padding: "5px 10px", borderRadius: 8, fontSize: "0.78rem", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)", cursor: "pointer" }}
-        >
+        <span aria-hidden="true" style={{ width: 1, height: 18, background: "var(--adm-line-strong)" }} />
+        <select className="adm-input adm-input--auto" aria-label="센터 필터" value={venueFilter} onChange={(e) => setVenueFilter(e.target.value)}>
           {venues.map((v) => <option key={v} value={v}>{v === "전체" ? "센터 전체" : v}</option>)}
         </select>
-        <button
-          onClick={() => setFoldConcurrent((v) => !v)}
-          title="같은 주최가 같은 날짜·장소에서 연 동시개최 행사를 대표 행사 밑에 접어 둡니다"
-          style={{
-            padding: "4px 12px", borderRadius: 20, fontSize: "0.78rem", fontWeight: 600, cursor: "pointer",
-            border: "1px solid var(--surface-container-highest)",
-            background: foldConcurrent ? "var(--surface-container-high)" : "var(--surface-container-lowest)",
-            color: "var(--on-surface)",
-          }}
-        >
+        <Chip active={foldConcurrent} onClick={() => setFoldConcurrent((v) => !v)}
+          title="같은 주최가 같은 날짜·장소에서 연 동시개최 행사를 대표 행사 밑에 접어 둡니다">
           동시개최 접기 {foldConcurrent ? "✓" : ""}
-        </button>
-        <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8, fontSize: "0.8rem", color: "var(--on-surface-variant)" }}>
+        </Chip>
+        <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8, fontSize: "var(--adm-fs-base)", color: "var(--on-surface-variant)" }}>
           <span><b style={{ color: "var(--on-surface)" }}>{filtered.length}</b>건 · {page} / {pageCount}페이지</span>
-          <button type="button" aria-label="이전 페이지" disabled={page <= 1} onClick={() => { setPagination({ key: filterKey, page: page - 1 }); listRef.current?.scrollTo({ top: 0 }); }}
-            style={{ width: 28, height: 28, borderRadius: 6, cursor: page <= 1 ? "not-allowed" : "pointer", opacity: page <= 1 ? 0.4 : 1, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }}>←</button>
-          <button type="button" aria-label="다음 페이지" disabled={page >= pageCount} onClick={() => { setPagination({ key: filterKey, page: page + 1 }); listRef.current?.scrollTo({ top: 0 }); }}
-            style={{ width: 28, height: 28, borderRadius: 6, cursor: page >= pageCount ? "not-allowed" : "pointer", opacity: page >= pageCount ? 0.4 : 1, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }}>→</button>
+          <Button icon aria-label="이전 페이지" disabled={page <= 1} onClick={() => { setPagination({ key: filterKey, page: page - 1 }); listRef.current?.scrollTo({ top: 0 }); }}>←</Button>
+          <Button icon aria-label="다음 페이지" disabled={page >= pageCount} onClick={() => { setPagination({ key: filterKey, page: page + 1 }); listRef.current?.scrollTo({ top: 0 }); }}>→</Button>
         </div>
       </div>
 
@@ -1888,7 +1786,7 @@ export default function QualityDashboard({ news, events }: Props) {
         <Section n={5} title="🛠 수동 관리">
           <Def term="행사 정보 가져오기">
             버튼 하나로 AKEI·KEOA·쇼알라 세 곳에서 최신 행사를 수집합니다. 백그라운드 실행이라 결과는 잠시 뒤 수집 변경 내역과 행사 목록에 반영되며, 분기마다(1·4·7·10월 1일) 자동으로도 수집됩니다.
-            이미 등록된 비공개 규칙에 걸리는 행사는 등록되지 않고 "자동 제외 내역"에 남습니다.
+            이미 등록된 비공개 규칙에 걸리는 행사는 등록되지 않고 &ldquo;자동 제외 내역&rdquo;에 남습니다.
           </Def>
 
           <div style={{ marginTop: 10 }}>
