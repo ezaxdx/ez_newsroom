@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import { Trash2, Plus, Loader2, Sparkles, CheckCircle, XCircle, ExternalLink, Download } from "lucide-react";
+import { Trash2, Plus, Loader2, Sparkles, CheckCircle, XCircle, ExternalLink, Download, AlignLeft, AlignCenter, AlignRight, Bold, Italic } from "lucide-react";
 import NewsletterSchedule from "@/components/admin/NewsletterSchedule";
 import NewsletterTestSend from "@/components/admin/NewsletterTestSend";
 import HelpPanel, { HelpTrigger, Section, Item, Indent, Note } from "@/components/admin/HelpPanel";
@@ -85,6 +85,7 @@ export default function NewsletterPage() {
   const editorialOwnValueRef = useRef(""); // 에디터 자신의 입력으로 마지막에 반영된 값 — 이 값과 다를 때만 innerHTML 강제 동기화
   const editorialLastRangeRef = useRef<Range | null>(null); // 툴바(select 등) 클릭으로 포커스가 빠지기 전 선택 영역 캐시
   const [editorialFocused, setEditorialFocused] = useState(false);
+  const [fontSizeInput, setFontSizeInput] = useState("");   // 인사말 글씨 크기(px) 직접 입력
   const [skipEzpmp, setSkipEzpmp] = useState(false);
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const [previewMeta, setPreviewMeta] = useState<{ vol_number: number; send_date: string; featured_ids: string[] } | null>(null);
@@ -1381,16 +1382,16 @@ export default function NewsletterPage() {
                 <p style={{ margin: "0 0 8px", fontSize: "var(--adm-fs-sm)", color: "var(--color-danger)" }}>{editorialError}</p>
               )}
               {/* 서식 툴바 — 정렬/글씨크기/글씨체는 선택한 영역(또는 커서가 있는 줄)에 적용됨 */}
-              <div className="adm-toolbar" style={{ marginBottom: 0, borderRadius: "var(--adm-r-control) var(--adm-r-control) 0 0", border: "1px solid var(--adm-line-strong)", borderBottom: "none", background: "var(--surface-container-low)" }}>
+              <div className="adm-toolbar" style={{ flexWrap: "nowrap", gap: 6, overflowX: "auto", marginBottom: 0, borderRadius: "var(--adm-r-control) var(--adm-r-control) 0 0", border: "1px solid var(--adm-line-strong)", borderBottom: "none", background: "var(--surface-container-low)" }}>
                 {([
-                  { key: "left", label: "◀︎ 왼쪽" },
-                  { key: "center", label: "▬ 가운데" },
-                  { key: "right", label: "오른쪽 ▶︎" },
-                ] as const).map(({ key, label }) => (
-                  <Button key={key} size="sm" onMouseDown={(e) => e.preventDefault()} onClick={() => applyEditorialAlign(key)}>{label}</Button>
+                  { key: "left", label: "왼쪽 정렬", Icon: AlignLeft },
+                  { key: "center", label: "가운데 정렬", Icon: AlignCenter },
+                  { key: "right", label: "오른쪽 정렬", Icon: AlignRight },
+                ] as const).map(({ key, label, Icon }) => (
+                  <Button key={key} size="sm" icon title={label} aria-label={label} onMouseDown={(e) => e.preventDefault()} onClick={() => applyEditorialAlign(key)}><Icon size={14} /></Button>
                 ))}
-                <Button size="sm" onMouseDown={(e) => e.preventDefault()} onClick={() => applyEditorialInlineStyle({ fontWeight: "700" })} style={{ fontWeight: 700 }}>B 굵게</Button>
-                <Button size="sm" onMouseDown={(e) => e.preventDefault()} onClick={() => applyEditorialInlineStyle({ fontStyle: "italic" })} style={{ fontStyle: "italic" }}>I 기울임</Button>
+                <Button size="sm" icon title="굵게" aria-label="굵게" onMouseDown={(e) => e.preventDefault()} onClick={() => applyEditorialInlineStyle({ fontWeight: "700" })}><Bold size={14} /></Button>
+                <Button size="sm" icon title="기울임" aria-label="기울임" onMouseDown={(e) => e.preventDefault()} onClick={() => applyEditorialInlineStyle({ fontStyle: "italic" })}><Italic size={14} /></Button>
                 <Button size="sm" onMouseDown={(e) => e.preventDefault()} onClick={toggleEditorialHighlight}
                   title="한 번 누르면 칠하고, 이미 칠한 곳을 선택해 다시 누르면 지워집니다"
                   style={{ background: EDITORIAL_HIGHLIGHT_DEFAULT, borderColor: EDITORIAL_HIGHLIGHT_DEFAULT, color: "var(--on-surface)" }}>형광펜</Button>
@@ -1402,17 +1403,39 @@ export default function NewsletterPage() {
                   onChange={(e) => applyEditorialInlineStyle({ backgroundColor: e.target.value })}
                   title="하이라이트 색상 직접 선택" aria-label="하이라이트 색상 직접 선택" className="adm-input" style={{ width: 28, padding: 2, cursor: "pointer" }}
                 />
-                <select defaultValue="" aria-label="글씨 크기"
-                  onMouseDown={captureEditorialSelection}
-                  onChange={(e) => { if (e.target.value) applyEditorialInlineStyle({ fontSize: `${e.target.value}px` }); e.target.value = ""; }} className="adm-input adm-input--auto" style={{ cursor: "pointer", height: "var(--adm-h-sm)" }}
-                >
-                  <option value="" disabled>글씨 크기</option>
-                  <option value="12">작게 (12px)</option>
-                  <option value="14">기본 (14px)</option>
-                  <option value="18">크게 (18px)</option>
-                  <option value="22">아주 크게 (22px)</option>
-                </select>
-                <select defaultValue="" aria-label="글씨체"
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
+                  <input
+                    type="number" inputMode="numeric" min={8} max={60} step={1} list="editorial-size-presets"
+                    aria-label="글씨 크기(px) — 기본은 14" title="기본 글씨 크기는 14px이에요. 글자를 선택하고 숫자를 쓴 뒤 엔터를 누르면 그 크기로 바뀌어요" placeholder="14"
+                    value={fontSizeInput}
+                    onMouseDown={captureEditorialSelection}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setFontSizeInput(v);
+                      // 목록에서 고르거나 화살표로 바꾼 경우(입력 이벤트가 아님)에는 바로 적용 — 직접 타자로 쓸 때는 엔터에서 적용
+                      const typed = (e.nativeEvent as InputEvent).inputType != null;
+                      const n = Number(v);
+                      if (!typed && Number.isFinite(n) && n >= 8 && n <= 60) applyEditorialInlineStyle({ fontSize: `${Math.round(n)}px` });
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key !== "Enter") return;
+                      e.preventDefault();
+                      const n = Number(fontSizeInput);
+                      if (Number.isFinite(n) && n >= 8 && n <= 60) applyEditorialInlineStyle({ fontSize: `${Math.round(n)}px` });
+                    }}
+                    className="adm-input" style={{ width: 64, height: "var(--adm-h-sm)", padding: "0 6px" }}
+                  />
+                  <span className="adm-sub" style={{ margin: 0 }}>px</span>
+                  <datalist id="editorial-size-presets">
+                    <option value="12" />
+                    <option value="14" />
+                    <option value="16" />
+                    <option value="18" />
+                    <option value="22" />
+                    <option value="28" />
+                  </datalist>
+                </span>
+                                <select defaultValue="" aria-label="글씨체"
                   onMouseDown={captureEditorialSelection}
                   onChange={(e) => { if (e.target.value) applyEditorialInlineStyle({ fontFamily: e.target.value }); e.target.value = ""; }} className="adm-input adm-input--auto" style={{ cursor: "pointer", height: "var(--adm-h-sm)" }}
                 >
