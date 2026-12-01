@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { X, BookOpen } from "lucide-react";
 
-// 페이지(서버 컴포넌트 포함)가 제목 옆 트리거와 본문 드로어를 서로 다른 위치에 렌더링해도
+// 페이지(서버 컴포넌트 포함)가 제목 옆 트리거와 본문 팝업을 서로 다른 위치에 렌더링해도
 // 같은 열림/닫힘 상태를 공유할 수 있게 하는 헬퍼 — Provider로 감싸고 아래 두 컴포넌트를 원하는 위치에 배치
 const HelpCtx = createContext<{ open: boolean; setOpen: (v: boolean) => void } | null>(null);
 
@@ -30,6 +30,7 @@ export function HelpTrigger({ onClick }: { onClick: () => void }) {
     <button
       onClick={onClick}
       title="도움말 보기"
+      aria-label="도움말 보기"
       style={{
         display: "inline-flex",
         alignItems: "center",
@@ -59,118 +60,87 @@ interface HelpPanelProps {
   onOpenChange: (open: boolean) => void;
 }
 
+/** 도움말 팝업 — 화면 가운데에 뜨는 창. 제목(18) → 섹션(15 굵게) → 용어(14 굵게) → 설명(13 보통) 순으로 위계를 둠 */
 export default function HelpPanel({ title, children, open, onOpenChange }: HelpPanelProps) {
-  // ESC 키로 닫기
+  // ESC 키로 닫기 + 열려 있는 동안 뒤 화면 스크롤 잠금
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onOpenChange(false);
-    };
+    if (!open) return;
+    const handler = (e: KeyboardEvent) => { if (e.key === "Escape") onOpenChange(false); };
     window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [onOpenChange]);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", handler); document.body.style.overflow = prev; };
+  }, [open, onOpenChange]);
+
+  if (!open) return null;
 
   return (
-    <>
-      {/* ── 딤 배경 ── */}
-      {open && (
-        <div
-          onClick={() => onOpenChange(false)}
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(0,0,0,0.18)",
-            zIndex: 600,
-            backdropFilter: "blur(1px)",
-          }}
-        />
-      )}
-
-      {/* ── 슬라이드 드로어 ── */}
-      <aside
+    <div
+      onClick={() => onOpenChange(false)}
+      style={{ position: "fixed", inset: 0, zIndex: 700, display: "flex", alignItems: "center", justifyContent: "center", padding: 16,
+        background: "color-mix(in srgb, var(--on-surface) 45%, transparent)" }}
+    >
+      <style>{`
+        .help-body > section:first-of-type { border-top: none; padding-top: 6px; }
+      `}</style>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onClick={(e) => e.stopPropagation()}
         style={{
-          position: "fixed",
-          top: 0,
-          right: 0,
-          bottom: 0,
-          width: 360,
-          background: "var(--surface-container-lowest)",
-          borderLeft: "1px solid var(--surface-container-high)",
-          boxShadow: "-8px 0 32px rgba(0,0,0,0.12)",
-          zIndex: 700,
-          transform: open ? "translateX(0)" : "translateX(100%)",
-          transition: "transform 0.27s cubic-bezier(0.4,0,0.2,1)",
-          display: "flex",
-          flexDirection: "column",
-          overflow: "hidden",
+          width: "min(760px, 100%)", maxHeight: "88vh", display: "flex", flexDirection: "column", overflow: "hidden",
+          background: "var(--surface-container-lowest)", borderRadius: 14,
+          border: "1px solid var(--surface-container-highest)",
+          boxShadow: "0 24px 64px color-mix(in srgb, var(--on-surface) 24%, transparent)",
         }}
       >
         {/* 헤더 */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            padding: "18px 20px",
-            borderBottom: "1px solid var(--surface-container-high)",
-            flexShrink: 0,
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <BookOpen size={16} style={{ color: "var(--on-surface-variant)" }} />
-            <span style={{ fontSize: 17, fontWeight: 700, color: "var(--on-surface)" }}>
-              {title}
-            </span>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "20px 28px 16px", borderBottom: "1px solid var(--surface-container-high)", flexShrink: 0 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+            <BookOpen size={18} style={{ color: "var(--on-surface-variant)", flexShrink: 0 }} />
+            <span style={{ fontSize: 18, fontWeight: 700, color: "var(--on-surface)", letterSpacing: "-0.01em" }}>{title}</span>
           </div>
           <button
             onClick={() => onOpenChange(false)}
-            style={{
-              width: 28,
-              height: 28,
-              border: "none",
-              background: "var(--surface-container-high)",
-              borderRadius: 6,
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              color: "var(--on-surface-variant)",
-            }}
+            aria-label="도움말 닫기"
+            style={{ width: 30, height: 30, border: "none", background: "var(--surface-container-high)", borderRadius: 6, cursor: "pointer",
+              display: "flex", alignItems: "center", justifyContent: "center", color: "var(--on-surface-variant)", flexShrink: 0 }}
           >
-            <X size={14} />
+            <X size={15} />
           </button>
         </div>
 
         {/* 본문 */}
         <div
-          style={{
-            padding: "20px",
-            overflowY: "auto",
-            flex: 1,
-            fontSize: 13,
-            color: "var(--on-surface-variant)",
-            lineHeight: 1.75,
-          }}
+          className="help-body"
+          style={{ padding: "16px 28px 28px", overflowY: "auto", flex: 1, fontSize: 14, color: "var(--on-surface-variant)", lineHeight: 1.75 }}
         >
           {children}
         </div>
-      </aside>
-    </>
+      </div>
+    </div>
   );
 }
 
 // ── 매뉴얼 본문용 공통 서브컴포넌트 ──────────────────────────────
-// 밀도 높은 "굵은 라벨 — 긴 설명문" 문단 대신, 큰 섹션 제목 아래 항목별로
-// 굵은 소제목(한 줄) + 가는 본문(그 아래)을 분리해 가독성을 맞추는 용도.
+// 큰 섹션 제목 → 굵은 소제목(한 줄) → 가는 본문(그 아래) 순으로 위계를 나눠 읽기 쉽게 한다.
 
-/** 카드 하나 = 매뉴얼의 한 단계/섹션. 제목은 굵게 크게, 내용은 세로로 쌓임. n을 주면 "n. 제목"으로 번호가 붙음 */
+/** 매뉴얼의 한 단계/섹션. 번호 배지 + 굵은 제목, 아래 내용은 제목보다 안쪽으로 들여 씀. 섹션 사이는 가는 선으로 구분 */
 export function Section({ title, n, children }: { title: string; n?: number; children: React.ReactNode }) {
   return (
-    <div style={{ background: "var(--surface-container)", borderRadius: 10, padding: "18px 20px", marginBottom: 14 }}>
-      <p style={{ margin: "0 0 12px", fontSize: 15, fontWeight: 700, color: "var(--on-surface)" }}>
-        {n != null ? `${n}. ${title}` : title}
-      </p>
-      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>{children}</div>
-    </div>
+    <section style={{ padding: "20px 0", borderTop: "1px solid var(--surface-container-high)" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
+        {n != null && (
+          <span style={{ minWidth: 24, height: 24, borderRadius: "50%", background: "var(--on-surface)", color: "var(--surface-container-lowest)",
+            fontSize: 12, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+            {n}
+          </span>
+        )}
+        <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "var(--on-surface)", letterSpacing: "-0.01em" }}>{title}</h3>
+      </div>
+      <div style={{ paddingLeft: n != null ? 34 : 0, display: "flex", flexDirection: "column", gap: 8 }}>{children}</div>
+    </section>
   );
 }
 
@@ -178,11 +148,11 @@ export function Section({ title, n, children }: { title: string; n?: number; chi
 export function Step({ n, text }: { n: number; text: string }) {
   return (
     <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-      <span style={{ minWidth: 22, height: 22, borderRadius: "50%", background: "var(--primary)", color: "var(--color-on-fill)",
+      <span style={{ minWidth: 22, height: 22, borderRadius: "50%", background: "var(--surface-container-high)", color: "var(--on-surface)",
         fontSize: 12, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
         {n}
       </span>
-      <span style={{ fontSize: 13, color: "var(--on-surface)", paddingTop: 2 }}>{text}</span>
+      <span style={{ fontSize: 13.5, color: "var(--on-surface)", paddingTop: 1 }}>{text}</span>
     </div>
   );
 }
@@ -191,8 +161,8 @@ export function Step({ n, text }: { n: number; text: string }) {
 export function Item({ text }: { text: string }) {
   return (
     <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
-      <span style={{ color: "var(--primary)", fontWeight: 700, flexShrink: 0, fontSize: 13 }}>·</span>
-      <span style={{ fontSize: 13, color: "var(--on-surface)" }}>{text}</span>
+      <span aria-hidden style={{ color: "var(--on-surface-variant)", flexShrink: 0, fontSize: 13.5, lineHeight: 1.75 }}>•</span>
+      <span style={{ fontSize: 13.5, fontWeight: 400, color: "var(--on-surface)" }}>{text}</span>
     </div>
   );
 }
@@ -200,30 +170,29 @@ export function Item({ text }: { text: string }) {
 /** Item 아래 한 단계 들여쓴 보충 설명 */
 export function Indent({ children }: { children: React.ReactNode }) {
   return (
-    <div style={{ marginLeft: 16, fontSize: 13, color: "var(--on-surface-variant)" }}>{children}</div>
+    <div style={{ marginLeft: 18, fontSize: 13, color: "var(--on-surface-variant)" }}>{children}</div>
   );
 }
 
 /** 팁/주의 콜아웃 */
 export function Note({ children }: { children: React.ReactNode }) {
   return (
-    <div style={{ marginTop: 4, padding: "8px 12px", borderRadius: 6,
-      background: "color-mix(in srgb, var(--primary) 8%, transparent)",
-      fontSize: 12, color: "var(--on-surface-variant)", borderLeft: "3px solid var(--primary)" }}>
-      💡 {children}
+    <div style={{ marginTop: 4, padding: "10px 14px", borderRadius: 8,
+      background: "var(--surface-container-low)", border: "1px solid var(--surface-container-high)",
+      fontSize: 13, color: "var(--on-surface-variant)" }}>
+      <strong style={{ color: "var(--on-surface)", marginRight: 6 }}>참고</strong>{children}
     </div>
   );
 }
 
 /**
- * 용어 정의형 항목 — "굵은 라벨 — 긴 설명문" 한 문단으로 뭉치는 대신
- * 라벨은 굵게 한 줄, 설명은 그 아래 가는 글씨로 분리. 이전엔 <li><strong>라벨</strong> — 문장</li> 로 쓰던 곳 대체용.
+ * 용어 정의형 항목 — 용어는 굵게 한 줄, 설명은 그 아래 가는 글씨로 분리.
  */
 export function Def({ term, children }: { term: string; children: React.ReactNode }) {
   return (
-    <div style={{ marginBottom: 10 }}>
-      <p style={{ margin: "0 0 3px", fontSize: 13, fontWeight: 700, color: "var(--on-surface)" }}>{term}</p>
-      <p style={{ margin: 0, fontSize: 13, fontWeight: 400, color: "var(--on-surface-variant)", lineHeight: 1.65 }}>
+    <div style={{ marginBottom: 4 }}>
+      <p style={{ margin: "0 0 2px", fontSize: 14, fontWeight: 700, color: "var(--on-surface)" }}>{term}</p>
+      <p style={{ margin: 0, fontSize: 13, fontWeight: 400, color: "var(--on-surface-variant)", lineHeight: 1.7 }}>
         {children}
       </p>
     </div>
