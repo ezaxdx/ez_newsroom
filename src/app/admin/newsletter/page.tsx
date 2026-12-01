@@ -306,6 +306,26 @@ export default function NewsletterPage() {
     return json.url as string;
   }
 
+  const [deletingHeaderLabel, setDeletingHeaderLabel] = useState<string | null>(null);
+  // 등록된 템플릿 삭제 — 이미 발송한 메일은 이미지 주소를 그대로 갖고 있어 영향 없음. 이번 호에서 고른 템플릿이면 "기본"으로 되돌림
+  async function handleDeleteHeaderImage(label: string) {
+    if (!window.confirm(`"${label}" 템플릿을 삭제할까요?\n이미 발송한 메일에는 영향이 없고, 이번 호에서 쓰고 있었다면 "기본"으로 바뀝니다.`)) return;
+    setDeletingHeaderLabel(label);
+    setAddHeaderImageError(null);
+    try {
+      const res = await fetch(`/api/admin/newsletter/header-images?label=${encodeURIComponent(label)}`, { method: "DELETE" });
+      const json = await res.json();
+      if (!res.ok || !json.data) { setAddHeaderImageError(json.error ?? "삭제 실패"); return; }
+      setHeaderImages(json.data);
+      if (headerImageLabel === label) setHeaderImageLabel("기본");
+      invalidatePreview();
+    } catch (e) {
+      setAddHeaderImageError(e instanceof Error ? e.message : "삭제 실패");
+    } finally {
+      setDeletingHeaderLabel(null);
+    }
+  }
+
   async function handleAddHeaderImage() {
     if (!newHeaderLabel.trim() || !newHeaderFile) return;
     setAddingHeaderImage(true);
@@ -1649,6 +1669,49 @@ export default function NewsletterPage() {
           <div style={{ maxWidth: 760 }}>
             <p style={{ margin: "0 0 8px", fontSize: "var(--adm-fs-sm)", fontWeight: 600, color: "var(--on-surface-variant)" }}>메일 디자인</p>
             <SettingsCard title="템플릿" summary={`${headerImages.length}개 등록`}>
+              <p className="adm-field__label" style={{ marginBottom: 8 }}>등록된 템플릿</p>
+              <div className="adm-rows" style={{ marginBottom: 20 }}>
+                {headerImages.map((h) => {
+                  const inUse = h.label === headerImageLabel;
+                  const isDefault = h.label === "기본";
+                  return (
+                    <div key={h.label} className="adm-row">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={h.url} alt="" style={{ width: 96, aspectRatio: "600 / 440", objectFit: "cover", borderRadius: 6, border: "1px solid var(--adm-line)", background: "var(--surface-container)", flexShrink: 0 }} />
+                      <div className="adm-row__main">
+                        <div className="adm-row__name">
+                          <span>{h.label}</span>
+                          {isDefault && <Badge>기본 제공</Badge>}
+                          {inUse && <Badge tone="success">이번 호에 사용 중</Badge>}
+                        </div>
+                        <div className="adm-row__meta" style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                          {h.flap_url ? (
+                            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={h.flap_url} alt="" style={{ height: 18, maxWidth: 72, objectFit: "contain" }} />인사말 장식
+                            </span>
+                          ) : <span>인사말 장식 없음</span>}
+                          {h.box_color && (
+                            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                              <span aria-hidden style={{ width: 14, height: 14, borderRadius: 4, border: "1px solid var(--adm-line-strong)", background: h.box_color.startsWith("#") ? h.box_color : `#${h.box_color}` }} />
+                              박스 색 {h.box_color}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="adm-row__actions">
+                        <Button size="sm" disabled={inUse} onClick={() => { setHeaderImageLabel(h.label); invalidatePreview(); }}>{inUse ? "사용 중" : "이번 호에 사용"}</Button>
+                        {!isDefault && (
+                          <Button size="sm" variant="danger" disabled={deletingHeaderLabel === h.label} onClick={() => void handleDeleteHeaderImage(h.label)}>
+                            {deletingHeaderLabel === h.label ? "삭제 중..." : "삭제"}
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
               <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 10 }}>
                 <p style={{ margin: 0, fontSize: "var(--adm-fs-base)", fontWeight: 600 }}>새 템플릿 추가</p>
                 <SectionInfoModal title="템플릿 안내">
