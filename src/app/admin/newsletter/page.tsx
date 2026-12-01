@@ -1725,6 +1725,8 @@ export default function NewsletterPage() {
                       editorial={editorialText}
                       featured={previewMeta?.featured_ids}
                       disabled={sending || !!sendProgress || blockedByPreview}
+                      recipientCount={activeCount ?? undefined}
+                      onOpenHistory={() => setTab("history")}
                     />
                     <button
                       onClick={handleSend}
