@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Loader2, Plus } from "lucide-react";
+import { Loader2, Plus, MoreHorizontal, X } from "lucide-react";
 import SectionInfoModal from "@/components/admin/SectionInfoModal";
 import { POPUP_PAGES } from "@/lib/popup";
 import { EFFECT_LABELS, EFFECT_KEYFRAMES, EffectOverlay } from "@/components/newsroom/PopupBanner";
@@ -70,7 +70,6 @@ const PRESET_PCT: Record<string, { x: number; y: number }> = {
   "bottom-left": { x: 8, y: 88 }, "bottom-center": { x: 50, y: 88 }, "bottom-right": { x: 92, y: 88 },
 };
 
-const todayKST = () => new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 // 게시기간(start_date/end_date)은 timestamptz — 목록 표시는 KST 날짜+시간으로
 function fmtDateTime(iso: string): string {
   if (!iso) return "";
@@ -85,16 +84,6 @@ function toDatetimeLocalKST(iso: string): string {
 // datetime-local 값("YYYY-MM-DDTHH:mm", KST 벽시계 기준) → timestamptz로 저장할 ISO(+09:00 오프셋 명시)
 function fromDatetimeLocalKST(local: string): string {
   return local ? `${local}:00+09:00` : local;
-}
-// timestamptz → 날짜 필터 비교용 KST 날짜만(YYYY-MM-DD)
-function kstDateOnly(iso: string): string {
-  return new Date(new Date(iso).getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
-}
-// 오늘로부터 정확히 한 달 뒤(YYYY-MM-DD, KST) — 날짜 필터 기본 종료일
-function oneMonthFromTodayKST() {
-  const d = new Date(Date.now() + 9 * 60 * 60 * 1000);
-  d.setUTCMonth(d.getUTCMonth() + 1);
-  return d.toISOString().slice(0, 10);
 }
 
 const ROW_KO: Record<string, string> = { top: "위", middle: "가운데", bottom: "아래" };
@@ -144,11 +133,11 @@ export default function PopupManager() {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
-  // 게시기간 날짜 필터 — 기본값: 오늘 ~ 한 달 뒤
-  const [filterFrom, setFilterFrom] = useState(todayKST());
-  const [filterTo, setFilterTo] = useState(oneMonthFromTodayKST());
-  // 예정·진행중 탭(날짜 필터 사용) vs 지난 팝업 탭(게시기간이 이미 끝난 것만, 최근 종료순)
-  const [viewMode, setViewMode] = useTabParam<"upcoming" | "past">("view", "upcoming");
+  // 상태 칩 — 노출 중 / 예정 / 지난 팝업 / 전체 (예전 주소의 view=upcoming 은 전체로 취급)
+  const [rawView, setViewMode] = useTabParam<string>("view", "all");
+  const viewMode = (["live", "scheduled", "past", "all"] as const).find((v) => v === rawView) ?? "all";
+  const [overridesOpen, setOverridesOpen] = useState(false);   // 날짜별 문구 변경 섹션
+  const [menuId, setMenuId] = useState<string | null>(null);   // 행 ⋯ 메뉴
   // 미리보기 화면에서 팝업을 직접 드래그로 옮기거나 모서리로 크기 조절할 때의 드래그 상태
   const [dragState, setDragState] = useState<{
     mode: "move" | "resize";
@@ -218,34 +207,43 @@ export default function PopupManager() {
 
   useEffect(() => { fetchPopups(); }, [fetchPopups]);
 
-  // 게시기간 안 + 사용중 = 지금 사이트에 실제로 떠 있는 팝업 (시각까지 비교)
-  function isLive(p: Popup) {
+
+  // 상태: 노출 중 / 예정(시작 전) / 종료 / 꺼짐(게시기간 안이지만 사용 OFF)
+  type PopupStatus = "live" | "scheduled" | "ended" | "off";
+  function statusOf(p: Popup): PopupStatus {
     const now = Date.now();
-    return p.is_active && new Date(p.start_date).getTime() <= now && new Date(p.end_date).getTime() >= now;
+    if (new Date(p.end_date).getTime() < now) return "ended";
+    if (new Date(p.start_date).getTime() > now) return "scheduled";
+    return p.is_active ? "live" : "off";
   }
-
-  // 지난 팝업 탭: 게시기간이 이미 끝난 것만, 최근에 끝난 순
-  const pastPopups = popups
-    .filter((p) => kstDateOnly(p.end_date) < todayKST())
-    .sort((a, b) => (a.end_date < b.end_date ? 1 : -1));
-
-  // 예정·진행중 탭: 게시기간이 필터 범위와 겹치는 팝업만 — 기간이 하루라도 걸치면 포함 (필터는 날짜 단위)
-  // 등록 순서대로 위에서 아래로 쌓이도록 오래된 것부터(=NO 1) 표시 — popups 자체는 최신순(created_at desc)이라 뒤집음
-  const upcomingPopups = popups
+  const STATUS_RANK: Record<PopupStatus, number> = { live: 0, scheduled: 1, off: 2, ended: 3 };
+  const counts = {
+    live: popups.filter((p) => statusOf(p) === "live").length,
+    scheduled: popups.filter((p) => statusOf(p) === "scheduled").length,
+    past: popups.filter((p) => statusOf(p) === "ended").length,
+    all: popups.length,
+  };
+  const filteredPopups = popups
     .filter((p) => {
-      if (filterFrom && kstDateOnly(p.end_date) < filterFrom) return false;
-      if (filterTo && kstDateOnly(p.start_date) > filterTo) return false;
+      const st = statusOf(p);
+      if (viewMode === "live") return st === "live";
+      if (viewMode === "scheduled") return st === "scheduled";
+      if (viewMode === "past") return st === "ended";
       return true;
     })
     .slice()
-    .reverse();
-
-  const filteredPopups = viewMode === "past" ? pastPopups : upcomingPopups;
+    .sort((a, b) => {
+      const sa = statusOf(a), sb = statusOf(b);
+      if (sa !== sb) return STATUS_RANK[sa] - STATUS_RANK[sb];
+      // 종료된 것은 최근에 끝난 순, 나머지는 곧 시작·곧 끝나는 순
+      return sa === "ended" ? (a.end_date < b.end_date ? 1 : -1) : (a.start_date < b.start_date ? -1 : 1);
+    });
 
   function openNew() {
     setEditingId(null);
     setForm(EMPTY_FORM);
     setError(null);
+    setOverridesOpen(false);
     setShowModal(true);
   }
 
@@ -274,6 +272,7 @@ export default function PopupManager() {
       effect: p.effect ?? "none",
     });
     setError(null);
+    setOverridesOpen((p.content_overrides?.length ?? 0) > 0);
     setShowModal(true);
   }
 
@@ -367,24 +366,51 @@ export default function PopupManager() {
     color: "var(--on-surface-variant)", marginBottom: 4,
   };
 
+  const sectionTitle = (n: number, title: string, hint?: string) => (
+    <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 10 }}>
+      <span style={{ fontSize: 13, fontWeight: 700, color: "var(--on-surface)" }}>{n}. {title}</span>
+      {hint && <span style={{ fontSize: 11, color: "var(--on-surface-variant)" }}>{hint}</span>}
+    </div>
+  );
+  const sectionBox: React.CSSProperties = { padding: "16px 0", borderTop: "1px solid var(--surface-container-high)" };
+  const statusBadge = (st: PopupStatus) => {
+    const tone = st === "live" ? "var(--color-success)" : st === "scheduled" ? "var(--color-warning)" : "var(--color-neutral)";
+    const label = st === "live" ? "노출 중" : st === "scheduled" ? "예정" : st === "ended" ? "종료" : "꺼짐";
+    return (
+      <span style={{ padding: "1px 8px", borderRadius: 10, fontSize: 11, fontWeight: 700, whiteSpace: "nowrap", background: `color-mix(in srgb, ${tone} 12%, transparent)`, color: tone }}>{label}</span>
+    );
+  };
+  const COLS = "minmax(220px, 2.4fr) minmax(130px, 1.2fr) minmax(150px, 1.3fr) 56px 112px";
+
   return (
     <>
-    <div className="p-5 rounded-lg mb-8 flex flex-col gap-4" style={{ background: "var(--surface-container-lowest)" }}>
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-[0.72rem] font-semibold tracking-[0.05em] uppercase m-0 mb-0.5 flex items-center gap-1.5"
-            style={{ color: "var(--on-surface-variant)" }}>
-            등록된 팝업
-          </p>
-          <p className="text-xs m-0" style={{ color: "var(--on-surface-variant)" }}>
-            게시기간 안에 있고 사용이 켜진 팝업만 실제로 노출됩니다
-          </p>
-        </div>
+    <div className="flex flex-col gap-4 mb-8">
+      {/* 상태 칩 + 새 팝업 */}
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        {([
+          { key: "live" as const, label: "노출 중" },
+          { key: "scheduled" as const, label: "예정" },
+          { key: "past" as const, label: "지난 팝업" },
+          { key: "all" as const, label: "전체" },
+        ]).map(({ key, label }) => {
+          const on = viewMode === key;
+          return (
+            <button key={key} onClick={() => setViewMode(key)}
+              style={{
+                padding: "4px 12px", borderRadius: 20, fontSize: 13, fontWeight: 600, cursor: "pointer",
+                border: `1px solid ${on ? "var(--on-surface)" : "var(--surface-container-highest)"}`,
+                background: on ? "var(--on-surface)" : "var(--surface-container-lowest)",
+                color: on ? "var(--surface-container-lowest)" : "var(--on-surface)",
+              }}>
+              {label} {counts[key]}
+            </button>
+          );
+        })}
         <button
           onClick={openNew}
           style={{
-            display: "flex", alignItems: "center", gap: 4,
-            padding: "6px 14px", borderRadius: 6, border: "none",
+            marginLeft: "auto", display: "flex", alignItems: "center", gap: 4,
+            padding: "6px 14px", borderRadius: 8, border: "none",
             background: "var(--primary)", color: "var(--color-on-fill)",
             fontWeight: 600, fontSize: 13, cursor: "pointer",
           }}
@@ -393,130 +419,85 @@ export default function PopupManager() {
         </button>
       </div>
 
-      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        <div style={{ display: "flex", gap: 2, padding: 2, borderRadius: 7, background: "var(--surface-container-low)" }}>
-          {([
-            { key: "upcoming" as const, label: "예정·진행중" },
-            { key: "past" as const, label: "지난 팝업" },
-          ]).map(({ key, label }) => (
-            <button key={key} onClick={() => setViewMode(key)}
-              style={{
-                padding: "5px 12px", borderRadius: 5, border: "none", cursor: "pointer",
-                fontSize: 12, fontWeight: 700,
-                background: viewMode === key ? "var(--surface-container-lowest)" : "transparent",
-                color: viewMode === key ? "var(--on-surface)" : "var(--on-surface-variant)",
-                boxShadow: viewMode === key ? "0 1px 3px rgba(0,0,0,0.12)" : "none",
-              }}>
-              {label}
-            </button>
-          ))}
-        </div>
-        {viewMode === "upcoming" ? (
-          <>
-            <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>게시기간 필터</span>
-            <input type="date" value={filterFrom} onChange={(e) => setFilterFrom(e.target.value)}
-              style={{ ...inputStyle, width: "auto", height: 30 }} />
-            <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>~</span>
-            <input type="date" value={filterTo} onChange={(e) => setFilterTo(e.target.value)}
-              style={{ ...inputStyle, width: "auto", height: 30 }} />
-            <button
-              onClick={() => { setFilterFrom(todayKST()); setFilterTo(oneMonthFromTodayKST()); }}
-              style={{ background: "none", border: "none", cursor: "pointer", fontSize: 12, color: "var(--primary)", textDecoration: "underline" }}
-            >
-              기본값(오늘~한 달)
-            </button>
-          </>
-        ) : (
-          <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>게시기간이 이미 끝난 팝업을 최근 종료순으로 보여줍니다</span>
-        )}
-        <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>{filteredPopups.length}건</span>
-      </div>
-
       {loading ? (
         <div className="flex items-center gap-2 text-sm" style={{ color: "var(--on-surface-variant)" }}>
           <Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} /> 불러오는 중...
         </div>
       ) : filteredPopups.length === 0 ? (
-        <p className="text-sm text-center py-6 m-0" style={{ color: "var(--on-surface-variant)" }}>
-          {popups.length === 0 ? "등록된 팝업이 없습니다." : viewMode === "past" ? "지난 팝업이 없습니다." : "이 기간에 게시되는 팝업이 없습니다."}
-        </p>
+        <div style={{ padding: "40px 0", textAlign: "center", borderRadius: 10, border: "1px solid var(--surface-container-high)", background: "var(--surface-container-lowest)" }}>
+          <p style={{ margin: 0, fontSize: 14, fontWeight: 600, color: "var(--on-surface)" }}>
+            {popups.length === 0 ? "첫 팝업을 등록해 보세요" : viewMode === "live" ? "지금 노출 중인 팝업이 없습니다" : viewMode === "scheduled" ? "예정된 팝업이 없습니다" : "지난 팝업이 없습니다"}
+          </p>
+          <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--on-surface-variant)" }}>
+            {popups.length === 0 ? "이벤트·공지 배너를 만들어 원하는 페이지에 띄울 수 있습니다." : "다른 상태를 선택하면 등록된 팝업을 볼 수 있습니다."}
+          </p>
+        </div>
       ) : (
-        <div style={{ borderRadius: 8, border: "1px solid var(--surface-container-high)", overflowX: "auto" }}>
-          <table style={{ width: "100%", minWidth: 560, borderCollapse: "collapse", fontSize: 13 }}>
-            <thead>
-              <tr style={{ background: "var(--surface-container-high)" }}>
-                {["No", "제목", "방식", "게시기간", "등록일", "사용", ""].map((h, i) => (
-                  <th key={h || i} style={{
-                    padding: "8px 12px", textAlign: i === 0 || i >= 4 ? "center" : "left",
-                    fontSize: "0.68rem", fontWeight: 700, letterSpacing: "0.04em",
-                    textTransform: "uppercase", color: "var(--on-surface-variant)",
-                  }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {filteredPopups.map((p, idx) => {
-                const live = isLive(p);
-                return (
-                  <tr key={p.id} style={{
-                    borderTop: "1px solid var(--surface-container-high)",
-                    background: live ? "color-mix(in srgb, var(--primary) 5%, transparent)" : undefined,
-                  }}>
-                    <td style={{ padding: "9px 12px", textAlign: "center", color: "var(--on-surface-variant)", fontSize: "0.72rem" }}>
-                      {idx + 1}
-                    </td>
-                    <td style={{ padding: "9px 12px" }}>
-                      {p.title}
-                      {live && (
-                        <span style={{
-                          marginLeft: 6, padding: "1px 6px", borderRadius: 4, fontSize: 10,
-                          fontWeight: 700, background: "var(--primary)", color: "var(--color-on-fill)",
-                        }}>노출중</span>
-                      )}
-                    </td>
-                    <td style={{ padding: "9px 12px", color: "var(--on-surface-variant)", fontSize: "0.72rem" }}>
-                      {p.display_type === "floating" ? `고정 · ${positionLabel(p.position)}` : "팝업"}
-                      <span style={{ display: "block", opacity: 0.75 }}>
-                        {p.random_page && (p.pages?.length ?? 0) > 1 ? "랜덤 " : ""}
-                        {(p.pages?.length ? p.pages : ["home"]).map(pageLabel).join("·")}
-                      </span>
-                    </td>
-                    <td style={{ padding: "9px 12px", color: "var(--on-surface-variant)" }}>
-                      {fmtDateTime(p.start_date)} ~ {fmtDateTime(p.end_date)}
-                    </td>
-                    <td style={{ padding: "9px 12px", textAlign: "center", color: "var(--on-surface-variant)", fontSize: "0.72rem" }}>
-                      {new Date(p.created_at).toLocaleDateString("ko-KR")}
-                    </td>
-                    <td style={{ padding: "9px 12px", textAlign: "center" }}>
-                      <button
-                        onClick={() => toggleActive(p)}
-                        style={{
-                          padding: "2px 10px", borderRadius: 20, fontSize: 11, fontWeight: 700,
-                          border: "1px solid",
-                          borderColor: p.is_active ? "var(--primary)" : "var(--surface-container-highest)",
-                          background: p.is_active ? "var(--primary)" : "transparent",
-                          color: p.is_active ? "var(--color-on-fill)" : "var(--on-surface-variant)",
-                          cursor: "pointer",
-                        }}
-                      >
-                        {p.is_active ? "ON" : "OFF"}
-                      </button>
-                    </td>
-                    <td style={{ padding: "9px 12px", textAlign: "center", whiteSpace: "nowrap" }}>
-                      <button onClick={() => openEdit(p)}
-                        style={{ background: "none", border: "none", cursor: "pointer", fontSize: 12, color: "var(--primary)", textDecoration: "underline", padding: "0 4px" }}>
-                        수정
-                      </button>
-                      <button onClick={() => handleDelete(p)}
-                        style={{ background: "none", border: "none", cursor: "pointer", fontSize: 12, color: "var(--color-danger)", textDecoration: "underline", padding: "0 4px" }}>
-                        삭제
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div style={{ borderRadius: 10, border: "1px solid var(--surface-container-high)", background: "var(--surface-container-lowest)" }}>
+          <div style={{ display: "grid", gridTemplateColumns: COLS, gap: 12, padding: "8px 16px", background: "var(--surface-container)", borderRadius: "10px 10px 0 0", fontSize: 12, fontWeight: 600, color: "var(--on-surface-variant)" }}>
+            <span>팝업</span><span>표시</span><span>게시기간</span><span style={{ textAlign: "center" }}>사용</span><span />
+          </div>
+          {filteredPopups.map((p) => {
+            const st = statusOf(p);
+            const dim = st === "ended" || st === "off";
+            return (
+              <div key={p.id} style={{ display: "grid", gridTemplateColumns: COLS, gap: 12, alignItems: "center", padding: "12px 16px", borderTop: "1px solid var(--surface-container-high)", opacity: dim ? 0.75 : 1 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
+                  <div style={{ width: 44, height: 44, borderRadius: 8, flexShrink: 0, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--surface-container)", border: "1px solid var(--surface-container-high)", fontSize: 11, color: "var(--on-surface-variant)" }}>
+                    {p.image_url
+                      // eslint-disable-next-line @next/next/no-img-element
+                      ? <img src={p.image_url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      : "글"}
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                      <span style={{ fontSize: 14, fontWeight: 600, color: "var(--on-surface)" }}>{p.title}</span>
+                      {statusBadge(st)}
+                    </div>
+                    <div style={{ fontSize: 12, color: "var(--on-surface-variant)", marginTop: 2 }}>{p.link_url ? "링크 있음" : "링크 없음"}</div>
+                  </div>
+                </div>
+                <div style={{ fontSize: 13, color: "var(--on-surface)" }}>
+                  {p.display_type === "floating" ? `고정 · ${positionLabel(p.position)}` : "팝업"}
+                  <div style={{ fontSize: 12, color: "var(--on-surface-variant)", marginTop: 2 }}>
+                    {p.random_page && (p.pages?.length ?? 0) > 1 ? "랜덤 " : ""}
+                    {(p.pages?.length ? p.pages : ["home"]).map(pageLabel).join("·")}
+                  </div>
+                </div>
+                <div style={{ fontSize: 13, color: "var(--on-surface)" }}>
+                  {fmtDateTime(p.start_date)}
+                  <div style={{ fontSize: 12, color: "var(--on-surface-variant)", marginTop: 2 }}>~ {fmtDateTime(p.end_date)}</div>
+                </div>
+                <div style={{ textAlign: "center" }}>
+                  <button role="switch" aria-checked={p.is_active} aria-label={`${p.title} 사용 여부`} onClick={() => toggleActive(p)}
+                    style={{ width: 34, height: 20, borderRadius: 10, border: "none", cursor: "pointer", position: "relative", background: p.is_active ? "var(--primary)" : "var(--surface-container-highest)", transition: "background 0.15s" }}>
+                    <span style={{ position: "absolute", top: 2, left: p.is_active ? 16 : 2, width: 16, height: 16, borderRadius: "50%", background: "var(--surface-container-lowest)", transition: "left 0.15s" }} />
+                  </button>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 4, position: "relative" }}>
+                  <button onClick={() => openEdit(p)}
+                    style={{ padding: "4px 12px", borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: "pointer", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }}>
+                    수정
+                  </button>
+                  <button onClick={() => setMenuId((id) => (id === p.id ? null : p.id))} aria-label="더보기" aria-expanded={menuId === p.id}
+                    style={{ background: "transparent", border: "none", cursor: "pointer", padding: 4, display: "flex" }}>
+                    <MoreHorizontal size={16} style={{ color: "var(--on-surface-variant)" }} />
+                  </button>
+                  {menuId === p.id && (
+                    <>
+                      <div style={{ position: "fixed", inset: 0, zIndex: 10 }} onClick={() => setMenuId(null)} />
+                      <div style={{ position: "absolute", right: 0, top: "100%", zIndex: 20, marginTop: 4, padding: "4px 0", borderRadius: 8, background: "var(--surface-container-lowest)", border: "1px solid var(--surface-container-highest)", boxShadow: "0 8px 24px color-mix(in srgb, var(--on-surface) 12%, transparent)" }}>
+                        <button onClick={() => { setMenuId(null); void handleDelete(p); }}
+                          style={{ display: "block", width: "100%", textAlign: "left", padding: "7px 18px", fontSize: 13, background: "none", border: "none", cursor: "pointer", color: "var(--color-danger-fg)", whiteSpace: "nowrap" }}>
+                          삭제
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -527,222 +508,243 @@ export default function PopupManager() {
           display: "flex", alignItems: "center", justifyContent: "center",
         }}>
           <div style={{
-            background: "var(--surface-container-lowest)", borderRadius: 12, padding: 24,
-            width: 440, maxHeight: "85vh", overflowY: "auto", boxShadow: "0 8px 32px rgba(0,0,0,0.18)",
+            background: "var(--surface-container-lowest)", borderRadius: 12,
+            width: 640, maxWidth: "calc(100vw - 32px)", maxHeight: "90vh", display: "flex", flexDirection: "column",
+            boxShadow: "0 8px 32px rgba(0,0,0,0.18)",
           }}>
-            <p style={{ margin: "0 0 16px", fontWeight: 700, fontSize: 15 }}>
-              {editingId ? "팝업 수정" : "새 팝업"}
-            </p>
-
-            <div style={{ marginBottom: 10 }}>
-              <label style={labelStyle}>제목 * <span style={{ fontWeight: 400 }}>(관리용 · 방문자에겐 안 보임)</span></label>
-              <input value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} style={inputStyle} />
-            </div>
-
-            <div style={{ marginBottom: 10 }}>
-              <label style={labelStyle}>표시 방식 *</label>
-              <div style={{ display: "flex", gap: 6 }}>
-                {([
-                  { key: "floating", label: "고정", desc: "구석에 상시 노출 · × 버튼은 지금 화면에서만 치움(새로고침하면 다시 노출)" },
-                  { key: "modal", label: "팝업", desc: "닫기 가능" },
-                ] as const).map(({ key, label, desc }) => {
-                  const on = form.display_type === key;
-                  return (
-                    <button key={key} onClick={() => setForm((f) => ({
-                        ...f, display_type: key,
-                        // 다른 방식으로 바꾸면 이전 방식 기준 크기가 안 맞을 수 있어 그 방식의 기본값으로 리셋
-                        size_px: SIZE_RANGE[key].default,
-                        // 팝업은 기본이 정가운데, 고정은 기본이 오른쪽 아래 — 방식 바꿀 때 위치도 그에 맞게 (직접 지정한 경우는 유지)
-                        position: f.position === "bottom-right" || f.position === "middle-center"
-                          ? (key === "modal" ? "middle-center" : "bottom-right")
-                          : f.position,
-                      }))}
-                      style={{
-                        flex: 1, padding: "8px 10px", borderRadius: 6, cursor: "pointer", textAlign: "left",
-                        border: `1px solid ${on ? "var(--primary)" : "var(--surface-container-highest)"}`,
-                        background: on ? "color-mix(in srgb, var(--primary) 8%, transparent)" : "var(--surface-container-low)",
-                      }}>
-                      <span style={{ display: "block", fontSize: 13, fontWeight: 700, color: "var(--on-surface)" }}>{label}</span>
-                      <span style={{ display: "block", fontSize: 10, color: "var(--on-surface-variant)" }}>{desc}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div style={{ marginBottom: 10 }}>
-              <label style={labelStyle}>이미지</label>
-              <label style={{
-                display: "block", padding: 14, borderRadius: 8, cursor: "pointer", textAlign: "center",
-                border: `1px dashed ${form.image_url ? "var(--primary)" : "var(--surface-container-highest)"}`,
-                background: "var(--surface-container-low)",
-              }}>
-                <input type="file" accept="image/png,image/jpeg,image/webp" style={{ display: "none" }} onChange={handleFileChange} />
-                {uploading ? (
-                  <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>업로드 중...</span>
-                ) : form.image_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={form.image_url} alt="미리보기" style={{ maxHeight: 150, maxWidth: "100%", margin: "0 auto", display: "block" }} />
-                ) : (
-                  <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>
-                    클릭해서 이미지 선택 · 권장 {form.display_type === "floating" ? "300×300px (배경 투명 PNG)" : "400×500px"}
-                  </span>
-                )}
-              </label>
-              {form.image_url && (
-                <button onClick={() => setForm((f) => ({ ...f, image_url: "" }))}
-                  style={{ marginTop: 4, background: "none", border: "none", cursor: "pointer", fontSize: 11, color: "var(--color-danger)", textDecoration: "underline", padding: 0 }}>
-                  이미지 제거
-                </button>
-              )}
-            </div>
-
-            <div style={{ marginBottom: 10 }}>
-              <label style={labelStyle}>노출 페이지 *</label>
-              <select
-                value={form.pages[0] ?? "home"}
-                onChange={(e) => setForm((f) => ({ ...f, pages: [e.target.value] }))}
-                style={{ ...inputStyle, cursor: "pointer" }}
-              >
-                {POPUP_PAGES.map(({ key, label }) => (
-                  <option key={key} value={key}>{label}</option>
-                ))}
-              </select>
-            </div>
-
-            <div style={{ marginBottom: 10, display: "flex", alignItems: "center", gap: 10 }}>
-              <button onClick={() => setPreviewOpen(true)} disabled={!form.image_url && !form.content.trim()}
-                style={{
-                  padding: "8px 16px", borderRadius: 6, border: "none",
-                  background: "var(--primary)", color: "var(--color-on-fill)", cursor: "pointer", fontSize: 13, fontWeight: 700,
-                  opacity: !form.image_url && !form.content.trim() ? 0.4 : 1,
-                }}>
-                미리보기에서 위치·크기 조정
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 24px", borderBottom: "1px solid var(--surface-container-high)" }}>
+              <p style={{ margin: 0, fontWeight: 700, fontSize: 16 }}>{editingId ? "팝업 수정" : "새 팝업"}</p>
+              <button onClick={() => setShowModal(false)} aria-label="닫기" style={{ background: "none", border: "none", cursor: "pointer", display: "flex", padding: 4, color: "var(--on-surface-variant)" }}>
+                <X size={18} />
               </button>
-              <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, cursor: "pointer", color: "var(--on-surface-variant)" }}>
-                <input type="checkbox" checked={form.position === "random"}
-                  onChange={(e) => setForm((f) => ({ ...f, position: e.target.checked ? "random" : "bottom-right" }))}
-                  style={{ width: 14, height: 14, cursor: "pointer" }} />
-                랜덤 위치 (접속할 때마다 다른 자리)
-              </label>
             </div>
 
-            <div style={{ marginBottom: 10 }}>
-              <label style={labelStyle}>이미지 효과</label>
-              <select value={form.effect}
-                onChange={(e) => setForm((f) => ({ ...f, effect: e.target.value }))}
-                style={{ ...inputStyle, cursor: "pointer" }}
-              >
-                {Object.entries(EFFECT_LABELS).map(([key, label]) => (
-                  <option key={key} value={key}>{label}</option>
-                ))}
-              </select>
-            </div>
-
-            <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
-              <div style={{ flex: 1 }}>
-                <label style={labelStyle}>시작 일시 *</label>
-                <input type="datetime-local" value={form.start_date}
-                  onChange={(e) => setForm((f) => ({ ...f, start_date: e.target.value }))} style={inputStyle} />
-              </div>
-              <div style={{ flex: 1 }}>
-                <label style={labelStyle}>종료 일시 *</label>
-                <input type="datetime-local" value={form.end_date}
-                  onChange={(e) => setForm((f) => ({ ...f, end_date: e.target.value }))} style={inputStyle} />
-              </div>
-            </div>
-
-            <div style={{ marginBottom: 10 }}>
-              <label style={labelStyle}>
-                링크 URL <span style={{ fontWeight: 400 }}>(클릭 시 이동 · 구글폼 등)</span>
-              </label>
-              <input value={form.link_url} placeholder="https://..."
-                onChange={(e) => setForm((f) => ({ ...f, link_url: e.target.value }))}
-                style={inputStyle} />
-            </div>
-
-            <div style={{ marginBottom: 10 }}>
-              <label style={labelStyle}>내용 <span style={{ fontWeight: 400 }}>(선택 · 이미지 없이 텍스트만 띄울 때)</span></label>
-              <textarea value={form.content} rows={3}
-                onChange={(e) => setForm((f) => ({ ...f, content: e.target.value }))}
-                style={{ ...inputStyle, height: "auto", padding: "8px 10px", resize: "vertical" }} />
-            </div>
-
-            <div style={{ marginBottom: 10 }}>
-              <label style={{ ...labelStyle, display: "flex", alignItems: "center", gap: 5 }}>
-                날짜별 문구 오버라이드 <span style={{ fontWeight: 400 }}>(선택)</span>
-                <SectionInfoModal title="날짜별 문구 오버라이드 안내">
-                  <p style={{ margin: 0, fontWeight: 400, fontSize: 13, color: "var(--on-surface-variant)", lineHeight: 1.65 }}>
-                    하루만 다르게 하려면 시작·종료를 같은 날로, 여러 날 이어지면 기간으로 지정하세요.
-                    <br /><br />
-                    예: 게시기간이 8/4~8/6이고 실제 참여는 4일·6일만 가능하면, 8/5(하루)에만 &quot;6일부터 다시 참여 가능합니다&quot;처럼 다르게 띄울 수 있음
-                  </p>
-                </SectionInfoModal>
-              </label>
-              <p style={{ margin: "0 0 8px", fontSize: 11, color: "var(--on-surface-variant)" }}>
-                특정 날짜·기간만 위 내용 대신 다른 문구를 보여주고 싶을 때 사용합니다
-              </p>
-              <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 8 }}>
-                {form.content_overrides.map((o, i) => (
-                  <div key={i} style={{
-                    display: "flex", flexDirection: "column", gap: 6,
-                    padding: 8, borderRadius: 6, border: "1px solid var(--surface-container-highest)",
-                  }}>
-                    <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                      <input type="date" value={o.from} title="시작일"
-                        onChange={(e) => setForm((f) => ({
-                          ...f,
-                          // 종료일이 비어있으면 시작일과 같이 채워서 "하루만" 지정이 한 번에 끝나게
-                          content_overrides: f.content_overrides.map((row, j) => j === i ? { ...row, from: e.target.value, to: row.to || e.target.value } : row),
+            <div style={{ padding: "4px 24px 8px", overflowY: "auto", flex: 1 }}>
+              {/* 1. 기본 */}
+              <div style={{ padding: "16px 0" }}>
+                {sectionTitle(1, "기본")}
+                <div style={{ marginBottom: 12 }}>
+                  <label style={labelStyle}>제목 * <span style={{ fontWeight: 400 }}>(관리용 · 방문자에겐 안 보임)</span></label>
+                  <input value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} style={inputStyle} />
+                </div>
+                <label style={labelStyle}>표시 방식 *</label>
+                <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+                  {([
+                    { key: "floating", label: "고정", desc: "구석에 상시 노출 · × 버튼은 지금 화면에서만 치움(새로고침하면 다시 노출)" },
+                    { key: "modal", label: "팝업", desc: "화면 가운데 · 방문자가 닫기 가능" },
+                  ] as const).map(({ key, label, desc }) => {
+                    const on = form.display_type === key;
+                    return (
+                      <button key={key} onClick={() => setForm((f) => ({
+                          ...f, display_type: key,
+                          // 다른 방식으로 바꾸면 이전 방식 기준 크기가 안 맞을 수 있어 그 방식의 기본값으로 리셋
+                          size_px: SIZE_RANGE[key].default,
+                          // 팝업은 기본이 정가운데, 고정은 기본이 오른쪽 아래 — 방식 바꿀 때 위치도 그에 맞게 (직접 지정한 경우는 유지)
+                          position: f.position === "bottom-right" || f.position === "middle-center"
+                            ? (key === "modal" ? "middle-center" : "bottom-right")
+                            : f.position,
                         }))}
-                        style={{ ...inputStyle, width: "auto", height: 30, flex: 1 }} />
-                      <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>~</span>
-                      <input type="date" value={o.to} title="종료일(하루만이면 시작일과 동일)"
-                        onChange={(e) => setForm((f) => ({
-                          ...f,
-                          content_overrides: f.content_overrides.map((row, j) => j === i ? { ...row, to: e.target.value } : row),
-                        }))}
-                        style={{ ...inputStyle, width: "auto", height: 30, flex: 1 }} />
-                      <button
-                        onClick={() => setForm((f) => ({ ...f, content_overrides: f.content_overrides.filter((_, j) => j !== i) }))}
-                        title="삭제"
-                        style={{ background: "none", border: "none", cursor: "pointer", fontSize: 16, color: "var(--on-surface-variant)", padding: "0 4px" }}
-                      >×</button>
-                    </div>
-                    <input type="text" value={o.text} placeholder="이 기간에 보여줄 문구"
-                      onChange={(e) => setForm((f) => ({
-                        ...f,
-                        content_overrides: f.content_overrides.map((row, j) => j === i ? { ...row, text: e.target.value } : row),
-                      }))}
-                      style={{ ...inputStyle, height: 30 }} />
+                        style={{
+                          flex: 1, padding: "8px 12px", borderRadius: 8, cursor: "pointer", textAlign: "left",
+                          border: `1px solid ${on ? "var(--primary)" : "var(--surface-container-highest)"}`,
+                          background: on ? "color-mix(in srgb, var(--primary) 8%, transparent)" : "var(--surface-container-lowest)",
+                        }}>
+                        <span style={{ display: "block", fontSize: 13, fontWeight: 700, color: "var(--on-surface)" }}>{label}</span>
+                        <span style={{ display: "block", fontSize: 11, color: "var(--on-surface-variant)", marginTop: 2 }}>{desc}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, cursor: "pointer" }}>
+                  <input type="checkbox" checked={form.is_active}
+                    onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))}
+                    style={{ width: 14, height: 14, cursor: "pointer" }} />
+                  사용 <span style={{ fontSize: 11, color: "var(--on-surface-variant)" }}>켜야 게시기간에 노출됩니다</span>
+                </label>
+              </div>
+
+              {/* 2. 내용 */}
+              <div style={sectionBox}>
+                {sectionTitle(2, "내용", "이미지 또는 내용 중 하나는 필요합니다")}
+                <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 16 }}>
+                  <div>
+                    <label style={labelStyle}>이미지</label>
+                    <label style={{
+                      display: "flex", alignItems: "center", justifyContent: "center", minHeight: 150, padding: 12, borderRadius: 8, cursor: "pointer", textAlign: "center",
+                      border: `1px dashed ${form.image_url ? "var(--primary)" : "var(--surface-container-highest)"}`,
+                      background: "var(--surface-container-low)",
+                    }}>
+                      <input type="file" accept="image/png,image/jpeg,image/webp" style={{ display: "none" }} onChange={handleFileChange} />
+                      {uploading ? (
+                        <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>업로드 중...</span>
+                      ) : form.image_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={form.image_url} alt="미리보기" style={{ maxHeight: 150, maxWidth: "100%", display: "block" }} />
+                      ) : (
+                        <span style={{ fontSize: 12, color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
+                          클릭해서 이미지 선택<br />권장 {form.display_type === "floating" ? "300×300px (배경 투명 PNG)" : "400×500px"}
+                        </span>
+                      )}
+                    </label>
+                    {form.image_url && (
+                      <button onClick={() => setForm((f) => ({ ...f, image_url: "" }))}
+                        style={{ marginTop: 4, background: "none", border: "none", cursor: "pointer", fontSize: 11, color: "var(--color-danger)", textDecoration: "underline", padding: 0 }}>
+                        이미지 제거
+                      </button>
+                    )}
                   </div>
-                ))}
+                  <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                    <div>
+                      <label style={labelStyle}>내용 <span style={{ fontWeight: 400 }}>(이미지 없이 텍스트만 띄울 때)</span></label>
+                      <textarea value={form.content} rows={4}
+                        onChange={(e) => setForm((f) => ({ ...f, content: e.target.value }))}
+                        style={{ ...inputStyle, height: "auto", padding: "8px 10px", resize: "vertical" }} />
+                    </div>
+                    <div>
+                      <label style={labelStyle}>링크 URL <span style={{ fontWeight: 400 }}>(클릭 시 새 탭 · 구글폼 등)</span></label>
+                      <input value={form.link_url} placeholder="https://..."
+                        onChange={(e) => setForm((f) => ({ ...f, link_url: e.target.value }))}
+                        style={inputStyle} />
+                    </div>
+                  </div>
+                </div>
               </div>
-              <button
-                onClick={() => setForm((f) => ({ ...f, content_overrides: [...f.content_overrides, { from: "", to: "", text: "" }] }))}
-                style={{ padding: "5px 10px", borderRadius: 6, border: "1px dashed var(--surface-container-highest)",
-                  background: "var(--surface-container-lowest)", color: "var(--on-surface-variant)", fontSize: 12, cursor: "pointer" }}
-              >
-                + 날짜/기간 문구 추가
-              </button>
+
+              {/* 3. 노출 */}
+              <div style={sectionBox}>
+                {sectionTitle(3, "노출")}
+                <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 16, marginBottom: 12 }}>
+                  <div>
+                    <label style={labelStyle}>노출 페이지 *</label>
+                    <select
+                      value={form.pages[0] ?? "home"}
+                      onChange={(e) => setForm((f) => ({ ...f, pages: [e.target.value] }))}
+                      style={{ ...inputStyle, cursor: "pointer" }}
+                    >
+                      {POPUP_PAGES.map(({ key, label }) => (
+                        <option key={key} value={key}>{label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label style={labelStyle}>이미지 효과</label>
+                    <select value={form.effect}
+                      onChange={(e) => setForm((f) => ({ ...f, effect: e.target.value }))}
+                      style={{ ...inputStyle, cursor: "pointer" }}
+                    >
+                      {Object.entries(EFFECT_LABELS).map(([key, label]) => (
+                        <option key={key} value={key}>{label}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                  <button onClick={() => setPreviewOpen(true)} disabled={!form.image_url && !form.content.trim()}
+                    style={{
+                      padding: "7px 14px", borderRadius: 8, border: "1px solid var(--surface-container-highest)",
+                      background: "var(--surface-container-lowest)", color: "var(--on-surface)", cursor: "pointer", fontSize: 13, fontWeight: 600,
+                      opacity: !form.image_url && !form.content.trim() ? 0.4 : 1,
+                    }}>
+                    미리보기에서 위치·크기 조정
+                  </button>
+                  <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, cursor: "pointer", color: "var(--on-surface-variant)" }}>
+                    <input type="checkbox" checked={form.position === "random"}
+                      onChange={(e) => setForm((f) => ({ ...f, position: e.target.checked ? "random" : "bottom-right" }))}
+                      style={{ width: 14, height: 14, cursor: "pointer" }} />
+                    랜덤 위치 (접속할 때마다 다른 자리)
+                  </label>
+                </div>
+              </div>
+
+              {/* 4. 게시기간 */}
+              <div style={sectionBox}>
+                {sectionTitle(4, "게시기간")}
+                <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 16, marginBottom: 12 }}>
+                  <div>
+                    <label style={labelStyle}>시작 일시 *</label>
+                    <input type="datetime-local" value={form.start_date}
+                      onChange={(e) => setForm((f) => ({ ...f, start_date: e.target.value }))} style={inputStyle} />
+                  </div>
+                  <div>
+                    <label style={labelStyle}>종료 일시 *</label>
+                    <input type="datetime-local" value={form.end_date}
+                      onChange={(e) => setForm((f) => ({ ...f, end_date: e.target.value }))} style={inputStyle} />
+                  </div>
+                </div>
+
+                <button type="button" onClick={() => setOverridesOpen((v) => !v)} aria-expanded={overridesOpen}
+                  style={{ display: "flex", alignItems: "center", gap: 6, padding: 0, background: "none", border: "none", cursor: "pointer", fontSize: 12, fontWeight: 600, color: "var(--on-surface)" }}>
+                  날짜별 문구 변경 {form.content_overrides.length > 0 && <span style={{ color: "var(--primary)" }}>{form.content_overrides.length}건</span>}
+                  <span style={{ fontSize: 10, color: "var(--on-surface-variant)" }}>{overridesOpen ? "▲" : "▼"}</span>
+                  <SectionInfoModal title="날짜별 문구 오버라이드 안내">
+                    <p style={{ margin: 0, fontWeight: 400, fontSize: 13, color: "var(--on-surface-variant)", lineHeight: 1.65 }}>
+                      하루만 다르게 하려면 시작·종료를 같은 날로, 여러 날 이어지면 기간으로 지정하세요.
+                      <br /><br />
+                      예: 게시기간이 8/4~8/6이고 실제 참여는 4일·6일만 가능하면, 8/5(하루)에만 &quot;6일부터 다시 참여 가능합니다&quot;처럼 다르게 띄울 수 있음
+                    </p>
+                  </SectionInfoModal>
+                </button>
+                {overridesOpen && (
+                  <div style={{ marginTop: 10 }}>
+                    <p style={{ margin: "0 0 8px", fontSize: 11, color: "var(--on-surface-variant)" }}>
+                      특정 날짜·기간만 위 내용 대신 다른 문구를 보여주고 싶을 때 사용합니다
+                    </p>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 8 }}>
+                      {form.content_overrides.map((o, i) => (
+                        <div key={i} style={{
+                          display: "flex", flexDirection: "column", gap: 6,
+                          padding: 8, borderRadius: 6, border: "1px solid var(--surface-container-highest)",
+                        }}>
+                          <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                            <input type="date" value={o.from} title="시작일"
+                              onChange={(e) => setForm((f) => ({
+                                ...f,
+                                // 종료일이 비어있으면 시작일과 같이 채워서 "하루만" 지정이 한 번에 끝나게
+                                content_overrides: f.content_overrides.map((row, j) => j === i ? { ...row, from: e.target.value, to: row.to || e.target.value } : row),
+                              }))}
+                              style={{ ...inputStyle, width: "auto", height: 30, flex: 1 }} />
+                            <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>~</span>
+                            <input type="date" value={o.to} title="종료일(하루만이면 시작일과 동일)"
+                              onChange={(e) => setForm((f) => ({
+                                ...f,
+                                content_overrides: f.content_overrides.map((row, j) => j === i ? { ...row, to: e.target.value } : row),
+                              }))}
+                              style={{ ...inputStyle, width: "auto", height: 30, flex: 1 }} />
+                            <button
+                              onClick={() => setForm((f) => ({ ...f, content_overrides: f.content_overrides.filter((_, j) => j !== i) }))}
+                              title="삭제"
+                              style={{ background: "none", border: "none", cursor: "pointer", fontSize: 16, color: "var(--on-surface-variant)", padding: "0 4px" }}
+                            >×</button>
+                          </div>
+                          <input type="text" value={o.text} placeholder="이 기간에 보여줄 문구"
+                            onChange={(e) => setForm((f) => ({
+                              ...f,
+                              content_overrides: f.content_overrides.map((row, j) => j === i ? { ...row, text: e.target.value } : row),
+                            }))}
+                            style={{ ...inputStyle, height: 30 }} />
+                        </div>
+                      ))}
+                    </div>
+                    <button
+                      onClick={() => setForm((f) => ({ ...f, content_overrides: [...f.content_overrides, { from: "", to: "", text: "" }] }))}
+                      style={{ padding: "5px 10px", borderRadius: 6, border: "1px dashed var(--surface-container-highest)",
+                        background: "var(--surface-container-lowest)", color: "var(--on-surface-variant)", fontSize: 12, cursor: "pointer" }}
+                    >
+                      + 날짜/기간 문구 추가
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
 
-            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, cursor: "pointer", marginBottom: 12 }}>
-              <input type="checkbox" checked={form.is_active}
-                onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))}
-                style={{ width: 14, height: 14, cursor: "pointer" }} />
-              사용여부 (켜야 노출됩니다)
-            </label>
-
-            {error && <p style={{ margin: "0 0 10px", fontSize: 12, color: "var(--color-danger)" }}>{error}</p>}
-
-            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, justifyContent: "flex-end", padding: "12px 24px", borderTop: "1px solid var(--surface-container-high)", background: "var(--surface-container)", borderRadius: "0 0 12px 12px" }}>
+              {error && <p style={{ margin: "0 auto 0 0", fontSize: 12, color: "var(--color-danger)" }}>{error}</p>}
               <button onClick={() => setShowModal(false)}
-                style={{ padding: "7px 16px", borderRadius: 6, border: "none", background: "var(--surface-container-high)", color: "var(--on-surface)", cursor: "pointer", fontSize: 13 }}>
+                style={{ padding: "7px 16px", borderRadius: 8, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)", cursor: "pointer", fontSize: 13 }}>
                 취소
               </button>
               <button onClick={handleSave} disabled={saving || uploading}
-                style={{ padding: "7px 16px", borderRadius: 6, border: "none", background: "var(--primary)", color: "var(--color-on-fill)", cursor: "pointer", fontSize: 13, fontWeight: 600, opacity: saving || uploading ? 0.6 : 1 }}>
+                style={{ padding: "7px 18px", borderRadius: 8, border: "none", background: "var(--primary)", color: "var(--color-on-fill)", cursor: "pointer", fontSize: 13, fontWeight: 600, opacity: saving || uploading ? 0.6 : 1 }}>
                 {saving ? "저장 중..." : "저장"}
               </button>
             </div>
