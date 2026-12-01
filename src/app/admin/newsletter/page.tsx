@@ -2216,7 +2216,19 @@ export default function NewsletterPage() {
 
             <div style={cardStyle}>
               {/* 작업 줄 */}
-              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <style>{`
+                .hover-tip { position: relative; display: inline-flex; }
+                .hover-tip-body { display: none; position: absolute; right: 0; top: calc(100% + 8px); width: 340px; max-width: 80vw; z-index: 30; padding: 12px 14px; border-radius: 8px; font-size: 12px; line-height: 1.7; font-weight: 400; text-align: left; background: var(--surface-container-lowest); color: var(--on-surface); border: 1px solid var(--surface-container-highest); box-shadow: 0 8px 24px color-mix(in srgb, var(--on-surface) 12%, transparent); }
+                .hover-tip:hover .hover-tip-body, .hover-tip:focus-within .hover-tip-body { display: block; }
+              `}</style>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
+                <input
+                  type="text" value={subQuery}
+                  onChange={(e) => { setSubQuery(e.target.value); setSubPage(0); }}
+                  placeholder="이름 또는 이메일 검색"
+                  style={{ width: 220, height: 32, padding: "0 10px", borderRadius: 6, fontSize: 13,
+                    border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-low)", color: "var(--on-surface)" }}
+                />
                 <button type="button" onClick={() => excelFileRef.current?.click()} disabled={excelUploading}
                   style={{ ...ghostBtn, cursor: excelUploading ? "not-allowed" : "pointer", opacity: excelUploading ? 0.6 : 1 }}>
                   {excelUploading ? "업로드 중..." : "엑셀로 명단 올리기"}
@@ -2225,20 +2237,18 @@ export default function NewsletterPage() {
                 <button type="button" onClick={() => setAddOpen((o) => !o)} style={ghostBtn}>
                   <Plus size={14} />한 명 추가
                 </button>
-                <SectionInfoModal title="엑셀 업로드 안내">
-                  <p style={{ margin: "0 0 10px" }}>
+                <span className="hover-tip" tabIndex={0} aria-label="엑셀 업로드 안내">
+                  <span
+                    className="inline-flex items-center justify-center rounded-full"
+                    style={{ width: 20, height: 20, fontSize: 11, fontWeight: 700, lineHeight: 1, cursor: "help",
+                      background: "var(--surface-container-high)", color: "var(--on-surface-variant)", border: "1px solid var(--surface-container-highest)" }}
+                  >?</span>
+                  <span className="hover-tip-body" role="tooltip">
                     <strong>사내 연락망을 그대로 올려주세요.</strong> 직급(A열, G열), 이름(B열, H열), 이메일(E열, K열)에 맞춰 필요 정보를 찾고, 이메일이 없거나 계약직(직급에 ^)인 경우는 제외하고 발송합니다.
-                  </p>
-                  <p style={{ margin: "0 0 10px" }}>올리면 저장하기 전에 발송 대상을 미리 보여주니, 내용을 확인하고 반영해 주세요.</p>
-                  <p style={{ margin: 0 }}>연락망 형식이 아닌 엑셀은 시트·열 위치와 상관없이 이메일을 자동으로 찾고, &quot;템플릿 받기&quot;로 받은 양식(name · email 열)도 그대로 쓸 수 있어요.</p>
-                </SectionInfoModal>
-                <input
-                  type="text" value={subQuery}
-                  onChange={(e) => { setSubQuery(e.target.value); setSubPage(0); }}
-                  placeholder="이름 또는 이메일 검색"
-                  style={{ marginLeft: "auto", width: 220, height: 32, padding: "0 10px", borderRadius: 6, fontSize: 13,
-                    border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-low)", color: "var(--on-surface)" }}
-                />
+                    <br />올리면 저장하기 전에 발송 대상을 미리 보여주니, 내용을 확인하고 반영해 주세요.
+                    <br />연락망 형식이 아닌 엑셀은 시트·열 위치와 상관없이 이메일을 자동으로 찾고, &quot;템플릿 받기&quot;로 받은 양식(name · email 열)도 그대로 쓸 수 있어요.
+                  </span>
+                </span>
               </div>
 
               {addOpen && (
