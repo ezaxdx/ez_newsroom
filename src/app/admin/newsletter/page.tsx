@@ -75,7 +75,7 @@ export default function NewsletterPage() {
   const [checkOpen, setCheckOpen] = useState(false);       // 하단 "발송 전 확인" 목록
   const [bigPreview, setBigPreview] = useState(false);     // PC 크기로 크게 보기
   const [contentOpen, setContentOpen] = useState(false);   // 콘텐츠 섹션 펼치기
-  const [contentCounts, setContentCounts] = useState<{ news: number; picks: number; upcoming: number } | null>(null);
+  const [contentGroups, setContentGroups] = useState<{ news: { key: string; label: string; titles: string[] }[]; picks: string[]; upcoming: { name: string; start: string; end: string | null }[] } | null>(null);
   // 서버 쪽 값(배너·헤더 이미지 목록·행사 이미지 등)이 바뀌었으니 미리보기를 다시 만들어 달라는 신호
   function invalidatePreview() { setPreviewNonce((n) => n + 1); }
   const [subjectOverride, setSubjectOverride] = useState(""); // 비워두면 기본 제목([EZ Letter] Vol.N · 날짜) 그대로 발송
@@ -457,7 +457,17 @@ export default function NewsletterPage() {
       const newsTitles = allNews.map((n) => n.title).filter(Boolean);
       const eventNames = (json.featured_events ?? []).map((e: { name: string }) => e.name).filter(Boolean);
       setEditorialCtx({ news_titles: newsTitles, event_names: eventNames });
-      setContentCounts({ news: newsTitles.length, picks: eventNames.length, upcoming: (json.upcoming_events ?? []).length });
+      const titlesOf = (rows: unknown) => ((rows ?? []) as Array<{ title: string }>).map((n) => n.title).filter(Boolean);
+      setContentGroups({
+        news: [
+          { key: "mice", label: "MICE", titles: titlesOf(json.mice_news) },
+          { key: "tourism", label: "관광", titles: titlesOf(json.tourism_news) },
+          { key: "ai", label: "AI", titles: titlesOf(json.ai_news) },
+          { key: "ezpmp", label: "EZPMP", titles: titlesOf(json.ezpmp_news) },
+        ],
+        picks: eventNames,
+        upcoming: ((json.upcoming_events ?? []) as Array<{ name: string; start_date: string; end_date?: string | null }>).map((e) => ({ name: e.name, start: e.start_date, end: e.end_date ?? null })),
+      });
     } catch {
       // 실패해도 fallback(DB 직접 조회)으로 진행됨
     }
@@ -1306,7 +1316,8 @@ export default function NewsletterPage() {
   });
 
   const cardStyle: React.CSSProperties = {
-    background: "var(--surface-container)",
+    background: "var(--surface-container-lowest)",
+    border: "1px solid var(--surface-container-highest)",
     borderRadius: "10px",
     padding: "20px",
     marginBottom: "16px",
@@ -1352,9 +1363,9 @@ export default function NewsletterPage() {
         {tab === "send" && (
           <div>
             <style>{`
-              .issue-grid { display: grid; grid-template-columns: minmax(0, 1fr) 460px; gap: 16px; align-items: start; }
+              .issue-grid { display: grid; grid-template-columns: minmax(0, 1fr) 640px; gap: 16px; align-items: start; }
               .issue-side { position: sticky; top: 12px; }
-              @media (max-width: 1100px) { .issue-grid { grid-template-columns: minmax(0, 1fr); } .issue-side { position: static; } }
+              @media (max-width: 1400px) { .issue-grid { grid-template-columns: minmax(0, 1fr); } .issue-side { position: static; } }
             `}</style>
 
             <p style={{ margin: "0 0 12px", fontSize: 13, color: "var(--on-surface-variant)" }}>
@@ -1398,44 +1409,69 @@ export default function NewsletterPage() {
             <div className="issue-grid">
               <div style={{ minWidth: 0 }}>
 
-                {/* ① 콘텐츠 — 자동으로 골라진 내용을 한 줄로 보여 주고, 필요할 때만 펼침 */}
-                <div id="sec-content" style={cardStyle}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                    <p style={{ margin: 0, fontSize: 13, fontWeight: 700 }}>
-                      콘텐츠{" "}
-                      <span style={{ fontWeight: 400, color: "var(--on-surface-variant)" }}>
-                        {contentCounts
-                          ? `뉴스 ${contentCounts.news}건 · Pick ${contentCounts.picks}건 · 이번 주 행사 ${contentCounts.upcoming}건이 자동으로 골라졌어요`
-                          : "불러오는 중…"}
-                      </span>
+                {/* ① 콘텐츠 — 한 줄 요약 + EZPMP 제외 토글, 펼치면 메일 섹션 순서대로 번호 목록 */}
+                {(() => {
+                  const g = contentGroups;
+                  const newsGroups = (g?.news ?? []).filter((x) => !(skipEzpmp && x.key === "ezpmp"));
+                  const newsTotal = newsGroups.reduce((n, x) => n + x.titles.length, 0);
+                  const sectionLabel = (text: string, count: number) => (
+                    <p style={{ margin: "12px 0 4px", fontSize: 12, fontWeight: 700, color: "var(--on-surface)" }}>
+                      {text} <span style={{ fontWeight: 400, color: "var(--on-surface-variant)" }}>{count}</span>
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => setContentOpen((o) => !o)}
-                      style={{ background: "none", border: "none", padding: 0, fontSize: 12, color: "var(--on-surface-variant)", textDecoration: "underline", cursor: "pointer" }}
-                    >
-                      {contentOpen ? "접기" : "펼쳐서 보기"}
-                    </button>
-                  </div>
-                  {contentOpen && editorialCtx && (
-                    <div style={{ marginTop: 10, fontSize: 12, lineHeight: 1.7, color: "var(--on-surface-variant)" }}>
-                      <p style={{ margin: "0 0 2px", fontWeight: 600 }}>뉴스</p>
-                      <ul style={{ margin: "0 0 8px", paddingLeft: 18 }}>
-                        {editorialCtx.news_titles.map((t, i) => <li key={i}>{t}</li>)}
-                      </ul>
-                      <p style={{ margin: "0 0 2px", fontWeight: 600 }}>Pick 행사</p>
-                      <ul style={{ margin: 0, paddingLeft: 18 }}>
-                        {editorialCtx.event_names.map((t, i) => <li key={i}>{t}</li>)}
-                      </ul>
+                  );
+                  const row = (n: number, text: string, right?: string) => (
+                    <div key={n + text} style={{ display: "flex", gap: 8, alignItems: "baseline", padding: "2px 0", fontSize: 12, color: "var(--on-surface-variant)" }}>
+                      <span style={{ width: 16, flexShrink: 0, textAlign: "right", fontVariantNumeric: "tabular-nums", opacity: 0.7 }}>{n}</span>
+                      <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--on-surface)" }} title={text}>{text}</span>
+                      {right && <span style={{ flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>{right}</span>}
                     </div>
-                  )}
-                  <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 12, fontSize: 13, cursor: "pointer", userSelect: "none", width: "fit-content" }}>
-                    <input type="checkbox" checked={skipEzpmp} onChange={(e) => setSkipEzpmp(e.target.checked)} />
-                    <span style={{ color: skipEzpmp ? "var(--color-danger)" : "var(--on-surface-variant)" }}>
-                      EZPMP 섹션 제외 {skipEzpmp ? "✓" : ""}
-                    </span>
-                  </label>
-                </div>
+                  );
+                  const fmtDate = (d: string) => (d ? d.slice(5).replace("-", ".") : "");
+                  return (
+                    <div id="sec-content" style={cardStyle}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                        <p style={{ margin: 0, fontSize: 13, fontWeight: 700 }}>
+                          콘텐츠{" "}
+                          <span style={{ fontWeight: 400, color: "var(--on-surface-variant)", marginLeft: 6 }}>
+                            {g ? `뉴스 ${newsTotal} · Pick ${g.picks.length} · 행사 ${g.upcoming.length}` : "불러오는 중…"}
+                          </span>
+                        </p>
+                        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+                          <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, cursor: "pointer", userSelect: "none" }}>
+                            <input type="checkbox" checked={skipEzpmp} onChange={(e) => setSkipEzpmp(e.target.checked)} />
+                            <span style={{ color: skipEzpmp ? "var(--color-danger)" : "var(--on-surface-variant)" }}>EZPMP 섹션 제외</span>
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => setContentOpen((o) => !o)}
+                            style={{ background: "none", border: "none", padding: 0, fontSize: 12, color: "var(--on-surface-variant)", cursor: "pointer" }}
+                          >
+                            {contentOpen ? "접기 ▴" : "자세히 ▾"}
+                          </button>
+                        </div>
+                      </div>
+                      {contentOpen && g && (
+                        <div style={{ marginTop: 4, maxHeight: 360, overflowY: "auto", paddingRight: 4 }}>
+                          {newsGroups.map((x) => (
+                            <div key={x.key}>
+                              {sectionLabel(`뉴스 · ${x.label}`, x.titles.length)}
+                              {x.titles.length === 0
+                                ? <p style={{ margin: 0, fontSize: 12, color: "var(--on-surface-variant)" }}>이번 호에 들어갈 기사가 없어요</p>
+                                : x.titles.map((t, i) => row(i + 1, t))}
+                            </div>
+                          ))}
+                          {skipEzpmp && <p style={{ margin: "12px 0 0", fontSize: 12, color: "var(--on-surface-variant)" }}>EZPMP 뉴스는 이번 호에서 제외돼요</p>}
+                          {sectionLabel("Pick 행사", g.picks.length)}
+                          {g.picks.map((t, i) => row(i + 1, t))}
+                          {sectionLabel("이번 주 행사", g.upcoming.length)}
+                          {g.upcoming.length === 0
+                            ? <p style={{ margin: 0, fontSize: 12, color: "var(--on-surface-variant)" }}>이번 주 행사가 없어요</p>
+                            : g.upcoming.map((e, i) => row(i + 1, e.name, e.end && e.end !== e.start ? `${fmtDate(e.start)} ~ ${fmtDate(e.end)}` : fmtDate(e.start)))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* ② 인사말 */}
                 <div id="sec-editorial">
@@ -1847,7 +1883,7 @@ export default function NewsletterPage() {
                       ref={iframeRef}
                       srcDoc={previewHtml}
                       title="뉴스레터 미리보기"
-                      style={{ width: "100%", height: "calc(100vh - 280px)", minHeight: 480, border: "1px solid var(--surface-container-highest)", borderRadius: 6, opacity: previewStale ? 0.6 : 1, transition: "opacity 0.15s", background: "var(--surface-container-lowest)" }}
+                      style={{ width: "100%", height: "calc(100vh - 230px)", minHeight: 560, border: "1px solid var(--surface-container-highest)", borderRadius: 6, opacity: previewStale ? 0.6 : 1, transition: "opacity 0.15s", background: "var(--surface-container-lowest)" }}
                     />
                   ) : (
                     <div style={{ height: 320, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontSize: 13, color: "var(--on-surface-variant)", border: "1px dashed var(--outline-variant)", borderRadius: 6 }}>
