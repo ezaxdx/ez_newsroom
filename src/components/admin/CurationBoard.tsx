@@ -5,7 +5,7 @@ import type React from "react";
 import { useRouter } from "next/navigation";
 import {
   GripVertical, Eye, EyeOff, ArrowUp, ArrowDown, Trash2,
-  Sparkles, Loader2, RefreshCw, TrendingUp, Pencil, ChevronDown, MoreHorizontal,
+  Sparkles, Loader2, RefreshCw, TrendingUp, Pencil, ChevronDown, MoreHorizontal, Search,
 } from "lucide-react";
 import { NewsItem } from "@/lib/types";
 import ArticleImg from "@/components/newsroom/ArticleImg";
@@ -825,9 +825,12 @@ export default function CurationBoard({
             </button>
           );
         })}
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="제목 검색" aria-label="제목 검색"
-          className="ml-auto h-8 px-3 rounded-md text-sm outline-none w-48"
-          style={{ background: "var(--surface-container-low)", border: "1px solid var(--surface-container-highest)", color: "var(--on-surface)" }} />
+        <div className="relative ml-auto">
+          <Search size={14} className="absolute" style={{ left: 10, top: 9, color: "var(--on-surface-variant)", pointerEvents: "none" }} />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="제목 검색" aria-label="제목 검색"
+            className="h-8 pl-8 pr-3 rounded-md text-sm outline-none w-56"
+            style={{ background: "var(--surface-container-lowest)", border: "1px solid color-mix(in srgb, var(--on-surface) 28%, transparent)", color: "var(--on-surface)" }} />
+        </div>
       </div>
       {reorderDisabled && tab === "live" && <p className="text-xs m-0 mb-3" style={{ color: "var(--on-surface-variant)" }}>검색 중에는 순서를 바꿀 수 없어요. 검색어를 지우면 다시 바꿀 수 있어요.</p>}
 
@@ -876,14 +879,14 @@ export default function CurationBoard({
                 return groups.map((g) => {
                   const top = topNewsMap.get(g.cat);
                   return (
-                    <section key={g.cat} className="mb-4">
-                      <div className="flex items-center gap-3 px-4 py-2 rounded-lg mb-2"
-                        style={{ background: "var(--surface-container-high)", borderLeft: "4px solid var(--on-surface)" }}>
-                        <span className="text-sm font-bold">{g.cat}</span>
-                        <span className="text-xs" style={{ color: "var(--on-surface-variant)" }}>{g.rows.length}건</span>
-                        {top && <span className="text-xs truncate ml-auto" style={{ color: "var(--on-surface-variant)", maxWidth: "60%" }} title={top.title}>TOP · {top.title}</span>}
+                    <section key={g.cat} className="mb-7">
+                      <div className="flex items-center gap-3 mb-3">
+                        <span className="px-3 py-1 rounded-full text-sm font-bold" style={{ background: "var(--on-surface)", color: "var(--surface-container-lowest)" }}>{g.cat}</span>
+                        <span className="text-sm" style={{ color: "var(--on-surface-variant)" }}>{g.rows.length}건</span>
+                        <div className="flex-1 h-px" style={{ background: "var(--surface-container-highest)" }} />
+                        {top && <span className="text-xs truncate" style={{ color: "var(--on-surface-variant)", maxWidth: "50%" }} title={top.title}>TOP · {top.title}</span>}
                       </div>
-                      <div className="flex flex-col gap-2 pl-3" style={{ borderLeft: "1px solid var(--surface-container-highest)", marginLeft: 2 }}>
+                      <div className="flex flex-col gap-2">
                         {g.rows.map(({ item, idx }) => card(item, idx))}
                       </div>
                     </section>
