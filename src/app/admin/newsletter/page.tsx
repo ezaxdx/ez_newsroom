@@ -42,7 +42,6 @@ type Issue = {
 };
 
 type SendLog = { id: string; email: string; status: string; error_message: string | null; sent_at: string };
-type EventForImage = { id: string; event_name: string; start_date: string; end_date: string | null; venue: string | null; image_url: string | null; website: string | null; is_published: boolean };
 type CronSettings = { enabled: boolean; send_days: number[]; send_hour: number; default_editorial: string | null };
 
 type Tab = "send" | "history" | "subscribers" | "gmail" | "settings";
@@ -210,13 +209,6 @@ export default function NewsletterPage() {
   const [gmailUpdatedAt, setGmailUpdatedAt] = useState<string | null>(null);
 
   // ── 행사 이미지 관리 ──
-  const [imageEditorOpen, setImageEditorOpen] = useState(true); // 매일 쓰는 기능이라 기본으로 펼쳐둠
-  const [imageEvents, setImageEvents] = useState<EventForImage[]>([]);
-  const [imageEventsLoading, setImageEventsLoading] = useState(false);
-  const [imageEdits, setImageEdits] = useState<Record<string, string>>({}); // id → url 편집값
-  const [imageSaving, setImageSaving] = useState<Set<string>>(new Set());
-  const [imageSaved, setImageSaved] = useState<Set<string>>(new Set());
-  const [imageAutoFetching, setImageAutoFetching] = useState<Set<string>>(new Set());
 
   // ── 이력 로그 모드 ──
   const [logMode, setLogMode] = useState<"all" | "failed">("all");
@@ -243,7 +235,6 @@ export default function NewsletterPage() {
     fetchSendProgress();
     fetchHeaderImages();
     fetchFooterBanner();
-    fetchImageEvents(); // 매일 쓰는 Pick 이미지 관리를 기본으로 펼쳐두므로 처음부터 로드
   }, []);
 
   async function fetchHeaderImages() {
@@ -1049,26 +1040,6 @@ export default function NewsletterPage() {
       setExcelUploading(false);
     }
   }
-  async function autoFetchOgImage(ev: EventForImage) {
-    setImageAutoFetching((prev) => new Set(prev).add(ev.id));
-    try {
-      // 네이버 이미지 검색 우선 + og:image fallback
-      const params = new URLSearchParams({ query: ev.event_name });
-      if (ev.website) params.set("url", ev.website);
-      const res = await fetch(`/api/og-image?${params.toString()}`);
-      const data = await res.json();
-      if (data.image && !data.image.includes("ez-fallback")) {
-        setImageEdits((prev) => ({ ...prev, [ev.id]: data.image }));
-      } else {
-        alert("이미지를 찾지 못했어요. 직접 URL을 입력해주세요.");
-      }
-    } catch {
-      alert("이미지 자동 수집 실패");
-    } finally {
-      setImageAutoFetching((prev) => { const s = new Set(prev); s.delete(ev.id); return s; });
-    }
-  }
-
   async function fetchIssueLogs(issue: Issue, mode: "all" | "failed") {
     // 이미 같은 이슈 + 같은 모드면 닫기
     if (selectedIssue?.id === issue.id && logMode === mode) {
@@ -1211,64 +1182,6 @@ export default function NewsletterPage() {
       alert("네트워크 오류");
     } finally {
       setRecoveringId(null);
-    }
-  }
-
-  async function fetchImageEvents() {
-    setImageEventsLoading(true);
-    try {
-      // KST 기준 오늘 날짜
-      const todayKST = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().split("T")[0];
-      const ninetyDays = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split("T")[0];
-
-      // 최근 2호 featured_event_ids 조회 (이미 발송된 행사 제외용)
-      const [eventsRes, historyRes] = await Promise.all([
-        fetch(`/api/admin/events?from=${todayKST}&to=${ninetyDays}`),
-        fetch("/api/admin/newsletter/history"),
-      ]);
-      const eventsJson = await eventsRes.json();
-      const historyJson = await historyRes.json();
-
-      const sentIssues: Array<{ status: string; featured_event_ids: string[] | null }> =
-        (historyJson.data ?? []).filter((i: { status: string }) =>
-          i.status === "sent" || i.status === "partial"
-        );
-      const recentlyFeatured = new Set<string>(
-        sentIssues.flatMap(i => i.featured_event_ids ?? [])
-      );
-
-      const events: EventForImage[] = (eventsJson.data ?? [])
-        .filter((e: EventForImage) => e.is_published && !recentlyFeatured.has(e.id));
-
-      setImageEvents(events);
-      const edits: Record<string, string> = {};
-      for (const e of events) edits[e.id] = e.image_url ?? "";
-      setImageEdits(edits);
-    } catch {
-      // ignore
-    } finally {
-      setImageEventsLoading(false);
-    }
-  }
-
-  async function saveImageUrl(id: string) {
-    setImageSaving((prev) => new Set(prev).add(id));
-    setImageSaved((prev) => { const s = new Set(prev); s.delete(id); return s; });
-    try {
-      const res = await fetch("/api/admin/events", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, image_url: imageEdits[id] || null }),
-      });
-      if (!res.ok) throw new Error("이미지 저장에 실패했습니다. 다시 시도해 주세요.");
-      invalidatePreview();
-      setImageEvents((prev) => prev.map((e) => e.id === id ? { ...e, image_url: imageEdits[id] || null } : e));
-      setImageSaved((prev) => new Set(prev).add(id));
-      setTimeout(() => setImageSaved((prev) => { const s = new Set(prev); s.delete(id); return s; }), 2000);
-    } catch (err) {
-      setSendResult({ ok: false, message: err instanceof Error ? err.message : "이미지 저장 실패" });
-    } finally {
-      setImageSaving((prev) => { const s = new Set(prev); s.delete(id); return s; });
     }
   }
 
@@ -1671,9 +1584,7 @@ export default function NewsletterPage() {
                   }}
                 />
               </div>
-            </div>
-
-                  <div style={cardStyle}>
+              <div style={{ borderTop: "1px solid var(--surface-container-highest)", marginTop: 16, paddingTop: 14 }}>
                     <p style={{ margin: "0 0 6px", fontSize: 13, fontWeight: 600, color: "var(--on-surface-variant)" }}>
                       메일 제목 <span style={{ fontWeight: 400 }}>(비워두면 기본 제목으로 발송)</span>
                     </p>
@@ -1689,7 +1600,8 @@ export default function NewsletterPage() {
                         fontSize: 14, boxSizing: "border-box",
                       }}
                     />
-                  </div>
+              </div>
+            </div>
                 </div>
 
                 {/* ③ 이미지 — 헤더 선택 + 이번 호 Pick 4칸 */}
@@ -1717,131 +1629,12 @@ export default function NewsletterPage() {
                         새 헤더 이미지는 &quot;설정&quot; 탭에서 등록해요.
                       </span>
                     </div>
+
+                    {/* 이번 호 Pick 이미지: 카드 모양 미리보기·판정·끌어서 자르기·후보 고르기 */}
+                    <div style={{ borderTop: "1px solid var(--surface-container-highest)", marginTop: 16, paddingTop: 14 }}>
+                      <PickImagePanel onStatus={setPickStatus} onChanged={() => setPreviewNonce((n) => n + 1)} />
+                    </div>
                   </div>
-
-            {/* ── 이번 호 Pick 이미지: 카드 모양 미리보기·판정·끌어서 자르기·후보 고르기 ── */}
-            <div style={{ ...cardStyle, marginTop: 8 }}>
-              <PickImagePanel onStatus={setPickStatus} onChanged={() => setPreviewNonce((n) => n + 1)} />
-            </div>
-
-            {/* ── 행사 이미지 관리 (기존: 90일 이내 모든 후보 행사의 주소 직접 입력) ── */}
-            <div style={{ ...cardStyle, marginTop: 8 }}>
-              <button
-                onClick={() => {
-                  const next = !imageEditorOpen;
-                  setImageEditorOpen(next);
-                  if (next && imageEvents.length === 0) fetchImageEvents();
-                }}
-                style={{
-                  display: "flex", alignItems: "center", gap: 6,
-                  width: "100%", background: "none", border: "none", cursor: "pointer",
-                  fontSize: 13, fontWeight: 600, color: "var(--on-surface)", padding: 0,
-                }}
-              >
-                <span style={{ display: "inline-block", transform: imageEditorOpen ? "rotate(90deg)" : "none", transition: "transform 0.15s" }}>▸</span>
-                <span>다른 행사 이미지 관리 (주소 직접 입력)</span>
-              </button>
-
-              {imageEditorOpen && (
-                <div style={{ marginTop: 16 }}>
-                  {imageEventsLoading ? (
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--on-surface-variant)", fontSize: 13 }}>
-                      <Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} />불러오는 중...
-                    </div>
-                  ) : imageEvents.length === 0 ? (
-                    <p style={{ fontSize: 13, color: "var(--on-surface-variant)" }}>90일 이내 발행된 행사가 없습니다.</p>
-                  ) : (
-                    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                      <p style={{ margin: "0 0 4px", fontSize: 12, color: "var(--on-surface-variant)" }}>
-                        이미지 URL을 직접 입력하거나 비워두면 웹사이트 대표 이미지를 자동 사용합니다.
-                      </p>
-                      {imageEvents.map((ev) => (
-                        <div key={ev.id} style={{
-                          display: "grid", gridTemplateColumns: "auto 1fr auto auto", gap: 10, alignItems: "center",
-                          padding: "10px 12px", borderRadius: 8,
-                          background: "var(--surface-container-low)",
-                        }}>
-                          {/* 썸네일 */}
-                          <div style={{ width: 48, height: 32, borderRadius: 4, overflow: "hidden", background: "var(--surface-container-highest)", flexShrink: 0 }}>
-                            {(imageEdits[ev.id] || ev.image_url) ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={imageEdits[ev.id] || ev.image_url || ""}
-                                alt=""
-                                style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                                onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
-                              />
-                            ) : (
-                              <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16 }}>🖼</div>
-                            )}
-                          </div>
-                          {/* 행사 정보 + URL 입력 */}
-                          <div style={{ minWidth: 0 }}>
-                            <p style={{ margin: "0 0 4px", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                              {ev.event_name}
-                              <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 400, color: "var(--on-surface-variant)" }}>
-                                {ev.start_date}{ev.end_date && ev.end_date !== ev.start_date ? ` ~ ${ev.end_date}` : ""}
-                              </span>
-                            </p>
-                            <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
-                              <input
-                                type="text"
-                                value={imageEdits[ev.id] ?? ""}
-                                onChange={(e) => setImageEdits((prev) => ({ ...prev, [ev.id]: e.target.value }))}
-                                placeholder="이미지 직접 URL (.jpg/.png)"
-                                style={{
-                                  flex: 1, height: 28, padding: "0 8px", borderRadius: 4, fontSize: 11,
-                                  border: "1px solid var(--surface-container-highest)",
-                                  background: "var(--surface-container-lowest)",
-                                  color: "var(--on-surface)", outline: "none", boxSizing: "border-box",
-                                }}
-                                onKeyDown={(e) => e.key === "Enter" && saveImageUrl(ev.id)}
-                              />
-                              {ev.website && (
-                                <button
-                                  onClick={() => autoFetchOgImage(ev)}
-                                  disabled={imageAutoFetching.has(ev.id)}
-                                  style={{
-                                    height: 28, padding: "0 8px", borderRadius: 4, border: "1px solid var(--surface-container-highest)",
-                                    background: "var(--surface-container-low)", fontSize: 11, cursor: imageAutoFetching.has(ev.id) ? "not-allowed" : "pointer",
-                                    whiteSpace: "nowrap", color: "var(--on-surface-variant)",
-                                  }}
-                                  title="홈페이지에서 대표 이미지 자동 수집"
-                                >
-                                  {imageAutoFetching.has(ev.id) ? "..." : "🔄 자동"}
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                          {/* 저장 버튼 */}
-                          <button
-                            onClick={() => saveImageUrl(ev.id)}
-                            disabled={imageSaving.has(ev.id)}
-                            style={{
-                              height: 28, padding: "0 10px", borderRadius: 4, border: "none",
-                              background: imageSaved.has(ev.id) ? "var(--color-success-bg)" : "var(--primary)",
-                              color: imageSaved.has(ev.id) ? "var(--color-success-fg)" : "var(--color-on-fill)",
-                              fontSize: 12, fontWeight: 600, cursor: imageSaving.has(ev.id) ? "not-allowed" : "pointer",
-                              whiteSpace: "nowrap",
-                            }}
-                          >
-                            {imageSaving.has(ev.id) ? "..." : imageSaved.has(ev.id) ? "저장됨 ✓" : "저장"}
-                          </button>
-                          {/* 삭제(비우기) 버튼 */}
-                          {(imageEdits[ev.id] || ev.image_url) && (
-                            <button
-                              onClick={() => setImageEdits((prev) => ({ ...prev, [ev.id]: "" }))}
-                              style={{ height: 28, padding: "0 8px", borderRadius: 4, border: "none", background: "transparent", color: "var(--on-surface-variant)", fontSize: 13, cursor: "pointer" }}
-                              title="URL 지우기"
-                            >×</button>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
                 </div>
               </div>
 
