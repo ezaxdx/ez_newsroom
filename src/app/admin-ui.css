@@ -451,3 +451,13 @@
   .adm-table td { padding: 10px 14px; color: var(--on-surface); }
   .adm-table tbody tr + tr { border-top: 1px solid var(--adm-line); }
 }
+
+@layer components {
+  /* ── 상태 안내 줄(진행 중·성공·실패) ── */
+  .adm-banner { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; padding: 10px 14px; border-radius: var(--adm-r-control); font-size: var(--adm-fs-base); font-weight: 500; }
+  .adm-banner--info { background: var(--color-info-bg); color: var(--color-info-fg); }
+  .adm-banner--success { background: var(--color-success-bg); color: var(--color-success-fg); }
+  .adm-banner--danger { background: var(--color-danger-bg); color: var(--color-danger-fg); }
+  .adm-banner--warning { background: var(--color-warning-bg); color: var(--color-warning-fg); }
+  .adm-banner small { display: block; margin-top: 2px; font-size: var(--adm-fs-xs); font-weight: 400; }
+}

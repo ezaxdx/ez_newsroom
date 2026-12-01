@@ -20,6 +20,11 @@ export function PageHeader({ title, desc, help, actions }: { title: string; desc
   );
 }
 
+/* ── 상태 안내 줄 — 진행 중(info)·성공(success)·실패(danger)·주의(warning) ── */
+export function Banner({ tone = "info", children, className }: { tone?: "info" | "success" | "danger" | "warning"; children: ReactNode; className?: string }) {
+  return <div role="status" className={cn("adm-banner", `adm-banner--${tone}`, className)}>{children}</div>;
+}
+
 /* ── 섹션 머리말 — 제목 + 한 줄 설명 + 오른쪽 버튼(actions) ── */
 export function SectionHeader({ title, desc, actions }: { title: string; desc?: ReactNode; actions?: ReactNode }) {
   return (

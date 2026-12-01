@@ -6,7 +6,7 @@ import NewsletterSchedule from "@/components/admin/NewsletterSchedule";
 import NewsletterTestSend from "@/components/admin/NewsletterTestSend";
 import HelpPanel, { HelpTrigger, Section, Item, Indent, Note } from "@/components/admin/HelpPanel";
 import SectionInfoModal from "@/components/admin/SectionInfoModal";
-import { Tabs, PageHeader, Button, Modal, EmptyState, Switch, Chip } from "@/components/admin/ui";
+import { Tabs, PageHeader, Button, Modal, EmptyState, Switch, Chip, Banner } from "@/components/admin/ui";
 import PickImagePanel from "@/components/admin/PickImagePanel";
 import CropCriteriaCard from "@/components/admin/CropCriteriaCard";
 import SettingsCard from "@/components/admin/SettingsCard";
@@ -1241,37 +1241,21 @@ export default function NewsletterPage() {
             </p>
 
             {sending && (
-              <div style={{
-                padding: "10px 14px", borderRadius: 6, marginBottom: 16,
-                background: "var(--color-info-bg)", color: "var(--color-info-fg)",
-                fontSize: "var(--adm-fs-base)", fontWeight: 500,
-                display: "flex", alignItems: "center", gap: 10,
-              }}>
+              <Banner tone="info">
                 <Loader2 size={14} style={{ animation: "spin 1s linear infinite", flexShrink: 0 }} />
                 <span>
                   발송 중... {sendElapsed}초 경과
                   {activeCount && activeCount > 0 && (
-                    <span style={{ marginLeft: 6, fontWeight: 400, color: "var(--color-info-fg)", opacity: 0.8 }}>
+                    <span style={{ marginLeft: 6, fontWeight: 400, opacity: 0.8 }}>
                       (예상 소요: {Math.ceil(activeCount * 0.4)}초)
                     </span>
                   )}
-                  <span style={{ display: "block", fontSize: "var(--adm-fs-xs)", marginTop: 2, fontWeight: 400 }}>
-                    창을 닫지 마세요. 발송이 완료되면 자동으로 결과가 표시됩니다.
-                  </span>
+                  <small>창을 닫지 마세요. 발송이 완료되면 자동으로 결과가 표시됩니다.</small>
                 </span>
-              </div>
+              </Banner>
             )}
 
-            {sendResult && (
-              <div style={{
-                padding: "10px 14px", borderRadius: 6, marginBottom: 16,
-                background: sendResult.ok ? "var(--color-success-bg)" : "var(--color-danger-bg)",
-                color: sendResult.ok ? "var(--color-success-fg)" : "var(--color-danger-fg)",
-                fontSize: "var(--adm-fs-base)", fontWeight: 500,
-              }}>
-                {sendResult.message}
-              </div>
-            )}
+            {sendResult && <Banner tone={sendResult.ok ? "success" : "danger"}>{sendResult.message}</Banner>}
 
             <div className="issue-grid">
               <div style={{ minWidth: 0 }}>
@@ -1308,11 +1292,7 @@ export default function NewsletterPage() {
                             <input type="checkbox" checked={skipEzpmp} onChange={(e) => setSkipEzpmp(e.target.checked)} />
                             <span style={{ color: skipEzpmp ? "var(--color-danger)" : "var(--on-surface-variant)" }}>EZPMP 섹션 제외</span>
                           </label>
-                          <button
-                            type="button"
-                            onClick={() => setContentOpen((o) => !o)}
-                            style={{ background: "none", border: "none", padding: 0, fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", cursor: "pointer" }}
-                          >
+                          <button type="button" className="adm-textlink" style={{ textDecoration: "none", fontSize: "var(--adm-fs-sm)" }} onClick={() => setContentOpen((o) => !o)}>
                             {contentOpen ? "접기 ▴" : "자세히 ▾"}
                           </button>
                         </div>
@@ -1348,78 +1328,42 @@ export default function NewsletterPage() {
                   에디터 인사말
                 </label>
                 <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <button
-                  onClick={handleGenerateEditorial}
-                  disabled={generatingEditorial}
-                  style={{
-                    display: "flex", alignItems: "center", gap: 5,
-                    padding: "5px 12px", borderRadius: 6,
-                    border: "1px solid var(--color-chart-2)",
-                    background: generatingEditorial ? "var(--surface-container)" : "color-mix(in srgb, var(--color-chart-1) 14%, white)",
-                    color: "var(--color-chart-2)", fontWeight: 600, fontSize: "var(--adm-fs-sm)",
-                    cursor: generatingEditorial ? "not-allowed" : "pointer",
-                    opacity: generatingEditorial ? 0.7 : 1, transition: "all 0.15s",
-                  }}
-                >
+                <Button size="sm" onClick={handleGenerateEditorial} disabled={generatingEditorial}>
                   {generatingEditorial
                     ? <Loader2 size={12} style={{ animation: "spin 1s linear infinite" }} />
                     : <Sparkles size={12} />}
                   {generatingEditorial ? "생성 중..." : "AI로 작성"}
-                </button>
+                </Button>
                 </div>
               </div>
               {editorialError && (
                 <p style={{ margin: "0 0 8px", fontSize: "var(--adm-fs-sm)", color: "var(--color-danger)" }}>{editorialError}</p>
               )}
               {/* 서식 툴바 — 정렬/글씨크기/글씨체는 선택한 영역(또는 커서가 있는 줄)에 적용됨 */}
-              <div style={{
-                display: "flex", alignItems: "center", gap: 6, marginBottom: 6, flexWrap: "wrap",
-                padding: "6px 8px", borderRadius: "6px 6px 0 0",
-                background: "var(--surface-container-low)",
-                border: "1px solid var(--surface-container-highest)", borderBottom: "none",
-              }}>
+              <div className="adm-toolbar" style={{ marginBottom: 0, borderRadius: "var(--adm-r-control) var(--adm-r-control) 0 0", border: "1px solid var(--adm-line-strong)", borderBottom: "none", background: "var(--surface-container-low)" }}>
                 {([
                   { key: "left", label: "◀︎ 왼쪽" },
                   { key: "center", label: "▬ 가운데" },
                   { key: "right", label: "오른쪽 ▶︎" },
                 ] as const).map(({ key, label }) => (
-                  <button key={key}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => applyEditorialAlign(key)}
-                    style={{ padding: "4px 8px", borderRadius: 4, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", fontSize: "var(--adm-fs-xs)", cursor: "pointer", color: "var(--on-surface)" }}
-                  >{label}</button>
+                  <Button key={key} size="sm" onMouseDown={(e) => e.preventDefault()} onClick={() => applyEditorialAlign(key)}>{label}</Button>
                 ))}
-                <button
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => applyEditorialInlineStyle({ fontWeight: "700" })}
-                  style={{ padding: "4px 10px", borderRadius: 4, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", fontSize: "var(--adm-fs-xs)", fontWeight: 700, cursor: "pointer", color: "var(--on-surface)" }}
-                >B 굵게</button>
-                <button
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => applyEditorialInlineStyle({ fontStyle: "italic" })}
-                  style={{ padding: "4px 10px", borderRadius: 4, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", fontSize: "var(--adm-fs-xs)", fontStyle: "italic", cursor: "pointer", color: "var(--on-surface)" }}
-                >I 기울임</button>
-                <button
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={toggleEditorialHighlight}
+                <Button size="sm" onMouseDown={(e) => e.preventDefault()} onClick={() => applyEditorialInlineStyle({ fontWeight: "700" })} style={{ fontWeight: 700 }}>B 굵게</Button>
+                <Button size="sm" onMouseDown={(e) => e.preventDefault()} onClick={() => applyEditorialInlineStyle({ fontStyle: "italic" })} style={{ fontStyle: "italic" }}>I 기울임</Button>
+                <Button size="sm" onMouseDown={(e) => e.preventDefault()} onClick={toggleEditorialHighlight}
                   title="한 번 누르면 칠하고, 이미 칠한 곳을 선택해 다시 누르면 지워집니다"
-                  style={{ padding: "4px 10px", borderRadius: 4, border: "1px solid var(--surface-container-highest)", background: EDITORIAL_HIGHLIGHT_DEFAULT, fontSize: "var(--adm-fs-xs)", cursor: "pointer", color: "#3a3a3a" }}
-                >형광펜</button>
-                <button
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={applyEditorialLink}
-                  title="문구를 선택한 뒤 누르면 주소를 입력해 링크를 걸 수 있습니다"
-                  style={{ padding: "4px 10px", borderRadius: 4, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", fontSize: "var(--adm-fs-xs)", textDecoration: "underline", cursor: "pointer", color: "var(--on-surface)" }}
-                >링크</button>
+                  style={{ background: EDITORIAL_HIGHLIGHT_DEFAULT, borderColor: EDITORIAL_HIGHLIGHT_DEFAULT, color: "var(--on-surface)" }}>형광펜</Button>
+                <Button size="sm" onMouseDown={(e) => e.preventDefault()} onClick={applyEditorialLink}
+                  title="문구를 선택한 뒤 누르면 주소를 입력해 링크를 걸 수 있습니다" style={{ textDecoration: "underline" }}>링크</Button>
                 <input type="color"
                   defaultValue={EDITORIAL_HIGHLIGHT_DEFAULT}
                   onMouseDown={captureEditorialSelection}
                   onChange={(e) => applyEditorialInlineStyle({ backgroundColor: e.target.value })}
-                  title="하이라이트 색상 직접 선택" className="adm-input" style={{ width: 28, cursor: "pointer" }}
+                  title="하이라이트 색상 직접 선택" aria-label="하이라이트 색상 직접 선택" className="adm-input" style={{ width: 28, padding: 2, cursor: "pointer" }}
                 />
-                <select defaultValue=""
+                <select defaultValue="" aria-label="글씨 크기"
                   onMouseDown={captureEditorialSelection}
-                  onChange={(e) => { if (e.target.value) applyEditorialInlineStyle({ fontSize: `${e.target.value}px` }); e.target.value = ""; }} className="adm-input" style={{ cursor: "pointer" }}
+                  onChange={(e) => { if (e.target.value) applyEditorialInlineStyle({ fontSize: `${e.target.value}px` }); e.target.value = ""; }} className="adm-input adm-input--auto" style={{ cursor: "pointer", height: "var(--adm-h-sm)" }}
                 >
                   <option value="" disabled>글씨 크기</option>
                   <option value="12">작게 (12px)</option>
@@ -1427,9 +1371,9 @@ export default function NewsletterPage() {
                   <option value="18">크게 (18px)</option>
                   <option value="22">아주 크게 (22px)</option>
                 </select>
-                <select defaultValue=""
+                <select defaultValue="" aria-label="글씨체"
                   onMouseDown={captureEditorialSelection}
-                  onChange={(e) => { if (e.target.value) applyEditorialInlineStyle({ fontFamily: e.target.value }); e.target.value = ""; }} className="adm-input" style={{ cursor: "pointer" }}
+                  onChange={(e) => { if (e.target.value) applyEditorialInlineStyle({ fontFamily: e.target.value }); e.target.value = ""; }} className="adm-input adm-input--auto" style={{ cursor: "pointer", height: "var(--adm-h-sm)" }}
                 >
                   <option value="" disabled>글씨체</option>
                   <option value="'Pretendard', 'Apple SD Gothic Neo', sans-serif">기본 (고딕)</option>
@@ -1489,27 +1433,24 @@ export default function NewsletterPage() {
                   onKeyUp={captureEditorialSelection}
                   onFocus={() => setEditorialFocused(true)}
                   onBlur={() => setEditorialFocused(false)}
+                  className="adm-input"
                   style={{
-                    width: "100%",
+                    height: "auto",
                     minHeight: 110,
                     padding: "10px 12px",
-                    borderRadius: "0 0 6px 6px",
-                    border: "1px solid var(--surface-container-highest)",
+                    borderRadius: "0 0 var(--adm-r-control) var(--adm-r-control)",
                     background: "var(--surface-container-low)",
-                    color: "var(--on-surface)",
                     fontSize: "var(--adm-fs-md)",
                     fontWeight: 500,
                     lineHeight: 1.6,
                     textAlign: "center", // 메일 인사말 박스 기본 정렬과 맞춤 — 줄마다 정렬 버튼으로 바꾼 것만 달라짐
-                    boxSizing: "border-box",
-                    outline: "none",
                     overflowY: "auto",
                   }}
                 />
               </div>
               <div style={{ borderTop: "1px solid var(--surface-container-highest)", marginTop: 16, paddingTop: 14 }}>
-                    <p style={{ margin: "0 0 6px", fontSize: "var(--adm-fs-base)", fontWeight: 600, color: "var(--on-surface-variant)" }}>
-                      메일 제목 <span style={{ fontWeight: 400 }}>(비워두면 기본 제목으로 발송)</span>
+                    <p className="adm-field__label">
+                      메일 제목 <span className="adm-field__hint">(비워두면 기본 제목으로 발송)</span>
                     </p>
                     <input type="text"
                       value={subjectOverride}
@@ -1548,18 +1489,8 @@ export default function NewsletterPage() {
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                       <p style={{ margin: "0 6px 0 0", fontSize: "var(--adm-fs-base)", fontWeight: 700 }}>미리보기</p>
-                      <button
-                        type="button" disabled={!previewHtml} onClick={() => setBigPreview(true)}
-                        style={{ height: 26, padding: "0 10px", borderRadius: 6, fontSize: "var(--adm-fs-sm)", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)", cursor: previewHtml ? "pointer" : "not-allowed", opacity: previewHtml ? 1 : 0.5 }}
-                      >
-                        PC 크기로 보기
-                      </button>
-                      <button
-                        type="button" disabled={previewing} onClick={handlePreview}
-                        style={{ height: 26, padding: "0 10px", borderRadius: 6, fontSize: "var(--adm-fs-sm)", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)", cursor: previewing ? "not-allowed" : "pointer", opacity: previewing ? 0.5 : 1 }}
-                      >
-                        새로고침
-                      </button>
+                      <Button size="sm" disabled={!previewHtml} onClick={() => setBigPreview(true)}>PC 크기로 보기</Button>
+                      <Button size="sm" disabled={previewing} onClick={handlePreview}>새로고침</Button>
                     </div>
                     <span style={{ fontSize: "var(--adm-fs-xs)", display: "inline-flex", alignItems: "center", gap: 4, color: previewError ? "var(--color-danger-fg)" : "var(--on-surface-variant)" }}>
                       {previewing ? (
@@ -1621,15 +1552,13 @@ export default function NewsletterPage() {
               const round = sendProgress?.round ?? 0;
               const sendLabel = isDone ? "발송 완료" : sendProgress ? `발송 (${round + 1}회차)` : "발송 (1회차)";
               return (
-                <div style={{
+                <div className="adm-card" style={{
                   position: "sticky", bottom: 0, zIndex: 20, marginTop: 8,
-                  background: "var(--surface-container-lowest)", border: "1px solid var(--surface-container-highest)", borderRadius: 10,
                   padding: "10px 14px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap",
                 }}>
                   <div style={{ position: "relative" }}>
-                    <button
-                      type="button" onClick={() => setCheckOpen((o) => !o)}
-                      style={{ height: 32, padding: "0 12px", borderRadius: 6, fontSize: "var(--adm-fs-base)", fontWeight: 600, cursor: "pointer", border: "1px solid var(--surface-container-highest)", background: okCount === checks.length ? "var(--color-success-bg)" : "var(--color-warning-bg)", color: okCount === checks.length ? "var(--color-success-fg)" : "var(--color-warning-fg)" }}
+                    <button type="button" className="adm-btn" onClick={() => setCheckOpen((o) => !o)}
+                      style={{ borderColor: "transparent", background: okCount === checks.length ? "var(--color-success-bg)" : "var(--color-warning-bg)", color: okCount === checks.length ? "var(--color-success-fg)" : "var(--color-warning-fg)" }}
                     >
                       발송 전 확인 {okCount}/{checks.length} {checkOpen ? "▾" : "▴"}
                     </button>
@@ -1639,9 +1568,7 @@ export default function NewsletterPage() {
                           <div key={c.key} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "7px 0", borderTop: i === 0 ? "none" : "1px solid var(--surface-container-high)", fontSize: "var(--adm-fs-sm)", fontWeight: c.ok ? 400 : 600, color: c.ok ? "var(--on-surface-variant)" : "var(--on-surface)" }}>
                             <span>{c.ok ? "✓" : "!"} {c.label}</span>
                             {c.action && (
-                              <button type="button" onClick={c.action.run} style={{ height: 24, padding: "0 10px", borderRadius: 6, fontSize: "var(--adm-fs-sm)", cursor: "pointer", whiteSpace: "nowrap", border: "1px solid var(--on-surface)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }}>
-                                {c.action.text}
-                              </button>
+                              <Button size="sm" onClick={c.action.run}>{c.action.text}</Button>
                             )}
                           </div>
                         ))}
@@ -1674,15 +1601,9 @@ export default function NewsletterPage() {
                       });
                     }
                   }}
-                  style={{
-                    display: "flex", alignItems: "center", gap: 6,
-                    padding: "8px 18px", borderRadius: 6,
-                    border: "1px solid var(--on-surface-variant)",
-                    background: "transparent", color: "var(--on-surface-variant)", fontWeight: 600,
-                    fontSize: "var(--adm-fs-md)", cursor: "pointer",
-                  }}
+                  className="adm-btn adm-btn--lg"
                 >
-                  <Download size={14} />
+                                    <Download size={14} />
                   HTML 다운로드
                 </button>
               )}
@@ -1701,22 +1622,14 @@ export default function NewsletterPage() {
                       recipientCount={activeCount ?? undefined}
                       onOpenHistory={() => setTab("history")}
                     />
-                    <button
-                      onClick={handleSend}
+                    <Button size="lg" variant="primary" onClick={handleSend}
                       disabled={sending || isDone || blockedByPreview}
                       title={blockedByPreview ? "미리보기를 갱신하는 중이에요" : undefined}
-                      style={{
-                        display: "flex", alignItems: "center", gap: 6, height: 34,
-                        padding: "0 18px", borderRadius: 6, border: "none",
-                        background: isDone ? "var(--color-success)" : "var(--primary)",
-                        color: "var(--color-on-fill)", fontWeight: 600, fontSize: "var(--adm-fs-md)",
-                        cursor: (sending || isDone || blockedByPreview) ? "not-allowed" : "pointer",
-                        opacity: (sending || isDone || blockedByPreview) ? 0.6 : 1,
-                      }}
+                      style={isDone ? { background: "var(--color-success)", borderColor: "var(--color-success)" } : undefined}
                     >
                       {sending && <Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} />}
                       {sendLabel}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               );
@@ -1724,21 +1637,9 @@ export default function NewsletterPage() {
 
             {/* PC 크기로 크게 보기 */}
             {bigPreview && previewHtml && (
-              <div
-                onClick={() => setBigPreview(false)}
-                style={{ position: "fixed", inset: 0, zIndex: 60, background: "color-mix(in srgb, var(--on-surface) 55%, transparent)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}
-              >
-                <div
-                  onClick={(e) => e.stopPropagation()}
-                  style={{ background: "var(--surface-container-lowest)", borderRadius: 10, padding: 12, width: "min(720px, 100%)", maxHeight: "100%", display: "flex", flexDirection: "column", gap: 8 }}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span style={{ fontSize: "var(--adm-fs-base)", fontWeight: 700 }}>미리보기 (PC 크기)</span>
-                    <Button size="sm" onClick={() => setBigPreview(false)}>닫기</Button>
-                  </div>
-                  <iframe srcDoc={previewHtml} title="뉴스레터 미리보기(크게)" style={{ width: "100%", height: "82vh", border: "1px solid var(--surface-container-highest)", borderRadius: 6, background: "var(--surface-container-lowest)" }} />
-                </div>
-              </div>
+              <Modal title="미리보기 (PC 크기)" width={760} onClose={() => setBigPreview(false)}>
+                <iframe srcDoc={previewHtml} title="뉴스레터 미리보기(크게)" style={{ width: "100%", height: "72vh", margin: "12px 0", border: "1px solid var(--adm-line-strong)", borderRadius: 6, background: "var(--surface-container-lowest)" }} />
+              </Modal>
             )}
           </div>
         )}
