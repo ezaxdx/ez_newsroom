@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  AlertTriangle, Check, ChevronDown, ChevronRight, Loader2, Pencil, Plus, Search, Trash2, ToggleLeft, ToggleRight, X as XIcon, Pin,
+  AlertTriangle, Check, ChevronDown, ChevronRight, Loader2, MoreHorizontal, Plus, Search, Trash2, ToggleLeft, ToggleRight, X as XIcon,
 } from "lucide-react";
 import HelpPanel, { HelpTrigger, Section, Item, Def } from "@/components/admin/HelpPanel";
+import SettingsCard from "@/components/admin/SettingsCard";
 import type { FetchConfig, KeywordMode, RssSource, SourceType } from "@/lib/types";
 
 /* ───────── 상수·유틸 ───────── */
@@ -423,9 +424,12 @@ export default function SourceManager() {
   const [kwDialog, setKwDialog] = useState<{ open: boolean; initial?: RssSource }>({ open: false });
   const [srcDialog, setSrcDialog] = useState<{ open: boolean; initial?: RssSource }>({ open: false });
   const [legacyOpen, setLegacyOpen] = useState(false);
-  const [keywordsOpen, setKeywordsOpen] = useState(false);
   const [newKeyword, setNewKeyword] = useState("");
   const [savingKeywords, setSavingKeywords] = useState(false);
+  const [listFilter, setListFilter] = useState<"all" | "keyword" | "source" | "problem" | "off">("all");
+  const [query, setQuery] = useState("");
+  const [menuId, setMenuId] = useState<string | null>(null);        // 행의 ⋯ 메뉴
+  const [addMenuOpen, setAddMenuOpen] = useState(false);            // + 추가 메뉴
   const [catFilter, setCatFilter] = useState<string | null>(null); // 카테고리 카드를 누르면 아래 목록을 그 카테고리로 좁힘
 
   const load = async () => {
@@ -439,8 +443,6 @@ export default function SourceManager() {
 
   const byActiveThenWeight = (a: RssSource, b: RssSource) => Number(b.is_active) - Number(a.is_active) || (b.weight ?? 0) - (a.weight ?? 0) || a.source_name.localeCompare(b.source_name);
   const inCat = (s: RssSource) => catFilter === null || s.default_category === catFilter;
-  const keywordRows = sources.filter((s) => KEYWORD_TYPES.includes(s.source_type) && inCat(s)).sort(byActiveThenWeight);
-  const sourceRows = sources.filter((s) => SOURCE_TYPES.includes(s.source_type) && inCat(s)).sort(byActiveThenWeight);
   const legacyRows = sources.filter((s) => !KEYWORD_TYPES.includes(s.source_type) && !SOURCE_TYPES.includes(s.source_type));
   const activeCount = sources.filter((s) => s.is_active && s.source_type !== "api" && s.source_type !== "gmail").length;
   const okCount = sources.filter((s) => s.is_active && s.last_status === "ok").length;
@@ -483,57 +485,63 @@ export default function SourceManager() {
     void saveFocusKeywords([...focusKeywords, kw]); setNewKeyword("");
   };
 
-  const rowActions = (s: RssSource, onEdit: () => void) => (
-    <div className="flex items-center justify-end gap-0.5">
-      <button onClick={() => toggleActive(s)} title={s.is_active ? "끄기" : "켜기"} style={{ background: "transparent", border: "none", cursor: "pointer" }}>
-        {s.is_active ? <ToggleRight size={20} style={{ color: "var(--primary)" }} /> : <ToggleLeft size={20} style={{ color: "var(--on-surface-variant)" }} />}
-      </button>
-      <button onClick={onEdit} title="수정" className="p-1.5 rounded" style={{ background: "transparent", border: "none", cursor: "pointer" }}><Pencil size={14} style={{ color: "var(--on-surface-variant)" }} /></button>
-      <button onClick={() => remove(s)} title="삭제" className="p-1.5 rounded" style={{ background: "transparent", border: "none", cursor: "pointer" }}><Trash2 size={14} style={{ color: "var(--color-danger)" }} /></button>
-    </div>
-  );
+  const isProblem = (s: RssSource) => s.is_active && (s.last_status === "error" || (s.zero_streak ?? 0) >= 3);
+  const isKeyword = (s: RssSource) => KEYWORD_TYPES.includes(s.source_type);
+
+  // 하나의 목록 — 문제 있는 소스를 맨 위로, 그다음 켜진 소스(중요도순), 꺼진 소스는 아래
+  const inScope = countable.filter(inCat);
+  const chipCounts = {
+    all: inScope.length,
+    keyword: inScope.filter(isKeyword).length,
+    source: inScope.filter((s) => !isKeyword(s)).length,
+    problem: inScope.filter(isProblem).length,
+    off: inScope.filter((s) => !s.is_active).length,
+  };
+  const q = query.trim().toLowerCase();
+  const listRows = inScope
+    .filter((s) => listFilter === "all" || (listFilter === "keyword" && isKeyword(s)) || (listFilter === "source" && !isKeyword(s)) || (listFilter === "problem" && isProblem(s)) || (listFilter === "off" && !s.is_active))
+    .filter((s) => !q || s.source_name.toLowerCase().includes(q) || s.url.toLowerCase().includes(q) || s.default_category.toLowerCase().includes(q))
+    .sort((a, b) => Number(isProblem(b)) - Number(isProblem(a)) || byActiveThenWeight(a, b));
+
+  const closeMenus = () => { setMenuId(null); setAddMenuOpen(false); };
+  const editRow = (s: RssSource) => { closeMenus(); if (isKeyword(s)) setKwDialog({ open: true, initial: s }); else setSrcDialog({ open: true, initial: s }); };
+
   const boxStyle: React.CSSProperties = { background: "var(--surface-container-lowest)", border: "1px solid var(--surface-container-highest)" };
   const headCell = "text-[0.65rem] font-semibold tracking-wide";
-
-  const keywordGrid = "minmax(0,1.4fr) 76px 56px 56px minmax(0,1.3fr) 112px";
-  const sourceGrid = "minmax(0,1.6fr) 110px 80px 52px minmax(0,1.1fr) minmax(0,1.3fr) 112px";
+  const grid = "minmax(0,1.8fr) 110px 100px 64px minmax(0,1.3fr) 96px";
+  const chip = (key: typeof listFilter, label: string, n: number, danger = false) => (
+    <button key={key} type="button" onClick={() => setListFilter(key)}
+      style={{
+        padding: "3px 11px", borderRadius: 20, fontSize: 12, cursor: "pointer",
+        border: `1px solid ${listFilter === key ? "var(--on-surface)" : "var(--surface-container-highest)"}`,
+        background: listFilter === key ? "var(--on-surface)" : "var(--surface-container-lowest)",
+        color: listFilter === key ? "var(--surface-container-lowest)" : danger && n > 0 ? TONE.bad.fg : "var(--on-surface)",
+      }}>
+      {label} {n}
+    </button>
+  );
+  const menuItem: React.CSSProperties = { display: "block", width: "100%", textAlign: "left", padding: "7px 14px", fontSize: 13, background: "none", border: "none", cursor: "pointer", color: "var(--on-surface)", whiteSpace: "nowrap" };
 
   return (
     <div className="p-4 sm:p-8" style={{ maxWidth: 1280 }}>
-      <div className="flex items-start justify-between mb-5 gap-3">
+      <div className="flex items-start justify-between mb-4 gap-3">
         <div>
           <h2 className="text-xl font-bold tracking-tight m-0 flex items-center gap-2">수집 소스 <HelpTrigger onClick={() => setHelpOpen(true)} /></h2>
           <p className="text-sm m-0 mt-0.5" style={{ color: "var(--on-surface-variant)" }}>뉴스 큐레이션이 기사를 가져오는 곳을 관리합니다</p>
         </div>
       </div>
 
-      {/* 마지막 실행 요약 */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-        {[
-          { k: "마지막 정기 실행", v: lastRun ? fmtDateTime(lastRun.run_at) : "-", sub: lastRun ? `${Math.round(lastRun.duration_ms / 1000)}초 걸림` : "기록 없음" },
-          { k: "발행 / 대기", v: lastRun ? `${lastRun.published} / ${lastRun.staged}` : "-", sub: lastRun ? `실패 ${lastRun.failed}건` : "" },
-          { k: "활성 소스", v: `${activeCount}개`, sub: `최근 정상 수집 ${okCount}개` },
-          { k: "점검 필요", v: `${problemCount}개`, sub: problemCount ? "오류·연속 0건 소스" : "문제 없음", warn: problemCount > 0 },
-        ].map((c) => (
-          <div key={c.k} className="rounded-lg px-4 py-3" style={{ background: "var(--surface-container-low)" }}>
-            <p className="text-[0.7rem] m-0" style={{ color: "var(--on-surface-variant)" }}>{c.k}</p>
-            <p className="text-lg font-bold m-0 mt-0.5" style={{ color: c.warn ? TONE.bad.fg : "var(--on-surface)" }}>{c.v}</p>
-            <p className="text-[0.7rem] m-0" style={{ color: "var(--on-surface-variant)" }}>{c.sub}</p>
-          </div>
-        ))}
+      {/* 실행 요약 한 줄 */}
+      <div className="rounded-lg px-4 py-2.5 mb-3 flex items-center gap-x-5 gap-y-1 flex-wrap text-xs" style={boxStyle}>
+        <span className="font-semibold">마지막 정기 실행</span>
+        <span>{lastRun ? `${fmtDateTime(lastRun.run_at)} · ${Math.round(lastRun.duration_ms / 1000)}초` : "기록 없음"}</span>
+        {lastRun && <span style={{ color: "var(--on-surface-variant)" }}>발행 {lastRun.published} · 대기 {lastRun.staged} · 실패 {lastRun.failed}</span>}
+        <span className="ml-auto" style={{ color: "var(--on-surface-variant)" }}>활성 소스 {activeCount}개 · 정상 수집 {okCount}개</span>
       </div>
 
       {/* 카테고리별 요약 — 누르면 아래 목록이 그 카테고리만 보여요 */}
       {!loading && catStats.length > 0 && (
-        <div className="mb-5">
-          <div className="flex items-center gap-2 mb-2">
-            <p className="text-xs font-semibold m-0" style={{ color: "var(--on-surface-variant)" }}>카테고리별</p>
-            {catFilter !== null && (
-              <button onClick={() => setCatFilter(null)} className="text-xs" style={{ background: "none", border: "none", cursor: "pointer", color: "var(--on-surface-variant)", textDecoration: "underline" }}>
-                {categoryLabel(catFilter)} 필터 해제
-              </button>
-            )}
-          </div>
+        <div className="mb-3">
           <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}>
             {catStats.map((c) => {
               const on = catFilter === c.key;
@@ -551,6 +559,20 @@ export default function SourceManager() {
               );
             })}
           </div>
+          {catFilter !== null && (
+            <button onClick={() => setCatFilter(null)} className="text-xs mt-2" style={{ background: "none", border: "none", cursor: "pointer", color: "var(--on-surface-variant)", textDecoration: "underline" }}>
+              {categoryLabel(catFilter)} 필터 해제
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* 점검 필요 알림 — 문제가 없으면 나타나지 않아요 */}
+      {!loading && problemCount > 0 && (
+        <div className="rounded-lg px-4 py-2.5 mb-3 flex items-center gap-3 text-xs" style={{ background: TONE.bad.bg, color: TONE.bad.fg }}>
+          <AlertTriangle size={14} />
+          <span>점검이 필요한 소스 {problemCount}개가 있어요 (오류이거나 3회 이상 연속 0건)</span>
+          <button onClick={() => { setCatFilter(null); setListFilter("problem"); }} className="ml-auto" style={{ background: "none", border: "none", cursor: "pointer", color: "inherit", textDecoration: "underline", fontWeight: 600 }}>점검 필요만 보기</button>
         </div>
       )}
 
@@ -558,69 +580,80 @@ export default function SourceManager() {
         <div className="flex items-center justify-center py-16"><Loader2 size={20} className="animate-spin" style={{ color: "var(--on-surface-variant)" }} /></div>
       ) : (
         <>
-          {/* ── 검색 키워드 ── */}
-          <section className="rounded-xl mb-5 overflow-x-auto" style={boxStyle}>
-           <div style={{ minWidth: 760 }}>
-            <div className="flex items-center justify-between px-4 py-3">
-              <div>
-                <h3 className="text-sm font-bold m-0 flex items-center gap-1.5"><Search size={14} />검색 키워드</h3>
-                <p className="text-xs m-0 mt-0.5" style={{ color: "var(--on-surface-variant)" }}>키워드 하나로 네이버뉴스·구글뉴스를 함께 검색합니다</p>
+          {/* ── 소스 목록 (검색 키워드 + 지정 소스) ── */}
+          <section className="rounded-xl mb-5 p-3" style={boxStyle}>
+            <div className="flex items-center gap-1.5 flex-wrap mb-3">
+              {chip("all", "전체", chipCounts.all)}
+              {chip("keyword", "검색 키워드", chipCounts.keyword)}
+              {chip("source", "지정 소스", chipCounts.source)}
+              {chip("problem", "점검 필요", chipCounts.problem, true)}
+              {chip("off", "꺼짐", chipCounts.off)}
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="소스·키워드 검색" className="ml-auto h-8 px-3 rounded-md text-sm outline-none w-48" style={{ background: "var(--surface-container-low)", border: "1px solid var(--surface-container-highest)", color: "var(--on-surface)" }} />
+              <div className="relative">
+                <button onClick={() => { setMenuId(null); setAddMenuOpen((o) => !o); }} aria-expanded={addMenuOpen} className="flex items-center gap-1.5 h-8 px-3 rounded-md text-sm font-semibold" style={{ background: "var(--primary)", color: "var(--color-on-fill)", border: "none", cursor: "pointer" }}>
+                  <Plus size={14} />추가 <ChevronDown size={13} />
+                </button>
+                {addMenuOpen && (
+                  <>
+                    <div className="fixed inset-0 z-10" onClick={closeMenus} />
+                    <div className="absolute right-0 z-20 mt-1 rounded-lg py-1" style={{ ...boxStyle, boxShadow: "0 8px 24px color-mix(in srgb, var(--on-surface) 12%, transparent)" }}>
+                      <button style={menuItem} onClick={() => { closeMenus(); setKwDialog({ open: true }); }}>검색 키워드</button>
+                      <button style={menuItem} onClick={() => { closeMenus(); setSrcDialog({ open: true }); }}>지정 소스 (RSS·웹페이지)</button>
+                    </div>
+                  </>
+                )}
               </div>
-              <button onClick={() => setKwDialog({ open: true })} className="flex items-center gap-1.5 h-8 px-3 rounded-md text-sm font-semibold" style={{ background: "var(--primary)", color: "var(--color-on-fill)", border: "none", cursor: "pointer" }}><Plus size={14} />키워드 추가</button>
             </div>
-            <div className="hidden sm:grid items-center gap-3 px-4 py-2" style={{ gridTemplateColumns: keywordGrid, background: "var(--surface-container)" }}>
-              {["키워드", "카테고리", "네이버", "구글", "최근 수집", ""].map((h, i) => <span key={i} className={headCell} style={labelStyle}>{h}</span>)}
-            </div>
-            {keywordRows.length === 0 && <p className="text-sm px-4 py-6 m-0 text-center" style={{ color: "var(--on-surface-variant)" }}>등록된 검색 키워드가 없습니다.</p>}
-            {keywordRows.map((s) => {
-              const eng = s.source_type === "naver_news" ? ["naver"] : s.fetch_config?.engines ?? ["naver"];
-              return (
-                <div key={s.id} className="grid items-center gap-3 px-4 py-2.5 text-sm" style={{ gridTemplateColumns: keywordGrid, borderTop: "1px solid var(--surface-container-highest)", opacity: s.is_active ? 1 : 0.5 }}>
-                  <span className="font-semibold truncate" title={s.url}>{s.url}{s.source_type === "naver_news" && <span className="ml-1.5 text-[0.65rem] font-normal" style={{ color: "var(--on-surface-variant)" }}>(이전 방식)</span>}</span>
-                  <span className="text-xs" style={{ color: "var(--on-surface-variant)" }}>{s.default_category}</span>
-                  <span>{eng.includes("naver") ? <Check size={15} style={{ color: "var(--primary)" }} /> : <span style={{ color: "var(--on-surface-variant)" }}>-</span>}</span>
-                  <span>{eng.includes("google") ? <Check size={15} style={{ color: "var(--primary)" }} /> : <span style={{ color: "var(--on-surface-variant)" }}>-</span>}</span>
-                  <StatusChip s={s} />
-                  {rowActions(s, () => setKwDialog({ open: true, initial: s }))}
-                </div>
-              );
-            })}
-           </div>
-          </section>
 
-          {/* ── 지정 소스 ── */}
-          <section className="rounded-xl mb-5 overflow-x-auto" style={boxStyle}>
-           <div style={{ minWidth: 980 }}>
-            <div className="flex items-center justify-between px-4 py-3">
-              <div>
-                <h3 className="text-sm font-bold m-0 flex items-center gap-1.5"><Pin size={14} />지정 소스</h3>
-                <p className="text-xs m-0 mt-0.5" style={{ color: "var(--on-surface-variant)" }}>꼭 챙길 매체·블로그를 직접 등록합니다</p>
-              </div>
-              <button onClick={() => setSrcDialog({ open: true })} className="flex items-center gap-1.5 h-8 px-3 rounded-md text-sm font-semibold" style={{ background: "var(--primary)", color: "var(--color-on-fill)", border: "none", cursor: "pointer" }}><Plus size={14} />소스 추가</button>
-            </div>
-            <div className="hidden sm:grid items-center gap-3 px-4 py-2" style={{ gridTemplateColumns: sourceGrid, background: "var(--surface-container)" }}>
-              {["소스", "방식", "카테고리", "중요도", "가져올 기사", "최근 수집", ""].map((h, i) => <span key={i} className={headCell} style={labelStyle}>{h}</span>)}
-            </div>
-            {sourceRows.length === 0 && <p className="text-sm px-4 py-6 m-0 text-center" style={{ color: "var(--on-surface-variant)" }}>등록된 소스가 없습니다.</p>}
-            {sourceRows.map((s) => {
-              const mode = s.keyword_mode && s.keyword_mode !== "none" ? s.keyword_mode : s.keyword_filter ? "default" : "none";
-              const range = mode === "custom" ? `${(s.custom_keywords ?? []).join(", ")}` : mode === "default" ? "기본 키워드" : "전체";
-              return (
-                <div key={s.id} className="grid items-center gap-3 px-4 py-2.5 text-sm" style={{ gridTemplateColumns: sourceGrid, borderTop: "1px solid var(--surface-container-highest)", opacity: s.is_active ? 1 : 0.5 }}>
-                  <div className="min-w-0">
-                    <p className="font-semibold m-0 truncate">{s.source_name}</p>
-                    <a href={s.url} target="_blank" rel="noopener noreferrer" className="text-[0.7rem] truncate block" style={{ color: "var(--on-surface-variant)", textDecoration: "none" }} title={s.url}>{s.url}</a>
-                  </div>
-                  <span className="text-[0.7rem] font-semibold px-2 py-0.5 rounded w-fit whitespace-nowrap" style={{ background: "var(--surface-container-high)", color: "var(--on-surface-variant)" }}>{TYPE_LABEL[s.source_type] ?? s.source_type}</span>
-                  <span className="text-xs truncate" style={{ color: "var(--on-surface-variant)" }} title={categoryLabel(s.default_category)}>{s.default_category === MIXED ? "섞여 있음" : s.default_category}</span>
-                  <span className="text-xs font-semibold" style={{ color: s.weight >= 7 ? "var(--primary)" : "var(--on-surface-variant)" }}>{weightLabel(s.weight)}</span>
-                  <span className="text-xs truncate" style={{ color: "var(--on-surface-variant)" }} title={range}>{range} · 최대 {s.max_items ?? 10}건</span>
-                  <StatusChip s={s} />
-                  {rowActions(s, () => setSrcDialog({ open: true, initial: s }))}
+            <div className="rounded-lg overflow-x-auto" style={{ border: "1px solid var(--surface-container-highest)" }}>
+              <div style={{ minWidth: 820 }}>
+                <div className="hidden sm:grid items-center gap-3 px-4 py-2" style={{ gridTemplateColumns: grid, background: "var(--surface-container)" }}>
+                  {["이름", "종류", "카테고리", "중요도", "최근 수집", ""].map((h, i) => <span key={i} className={headCell} style={labelStyle}>{h}</span>)}
                 </div>
-              );
-            })}
-           </div>
+                {listRows.length === 0 && (
+                  <p className="text-sm px-4 py-6 m-0 text-center" style={{ color: "var(--on-surface-variant)" }}>
+                    {countable.length === 0 ? "등록된 소스가 없습니다." : "조건에 맞는 소스가 없습니다."}
+                  </p>
+                )}
+                {listRows.map((s) => (
+                  <div key={s.id} className="grid items-center gap-3 px-4 py-2.5 text-sm" style={{ gridTemplateColumns: grid, borderTop: "1px solid var(--surface-container-highest)", opacity: s.is_active ? 1 : 0.5 }}>
+                    <div className="min-w-0">
+                      {isKeyword(s) ? (
+                        <p className="font-semibold m-0 truncate" title={s.url}>{s.url}</p>
+                      ) : (
+                        <>
+                          <p className="font-semibold m-0 truncate">{s.source_name}</p>
+                          <a href={s.url} target="_blank" rel="noopener noreferrer" className="text-[0.7rem] truncate block" style={{ color: "var(--on-surface-variant)", textDecoration: "none" }} title={s.url}>{s.url}</a>
+                        </>
+                      )}
+                    </div>
+                    <span className="text-[0.7rem] font-semibold px-2 py-0.5 rounded w-fit whitespace-nowrap" style={{ background: "var(--surface-container-high)", color: "var(--on-surface-variant)" }}>
+                      {isKeyword(s) ? (s.source_type === "naver_news" ? "검색 키워드(이전)" : "검색 키워드") : (TYPE_LABEL[s.source_type] ?? s.source_type)}
+                    </span>
+                    <span className="text-xs truncate" style={{ color: "var(--on-surface-variant)" }} title={categoryLabel(s.default_category)}>{s.default_category === MIXED ? "섞여 있음" : s.default_category}</span>
+                    <span className="text-xs font-semibold" style={{ color: !isKeyword(s) && s.weight >= 7 ? "var(--primary)" : "var(--on-surface-variant)" }}>{isKeyword(s) ? "-" : weightLabel(s.weight)}</span>
+                    <StatusChip s={s} />
+                    <div className="flex items-center justify-end gap-0.5 relative">
+                      <button onClick={() => toggleActive(s)} title={s.is_active ? "끄기" : "켜기"} aria-label={s.is_active ? "끄기" : "켜기"} style={{ background: "transparent", border: "none", cursor: "pointer" }}>
+                        {s.is_active ? <ToggleRight size={20} style={{ color: "var(--primary)" }} /> : <ToggleLeft size={20} style={{ color: "var(--on-surface-variant)" }} />}
+                      </button>
+                      <button onClick={() => { setAddMenuOpen(false); setMenuId(menuId === s.id ? null : s.id); }} aria-label="더보기" aria-expanded={menuId === s.id} className="p-1.5 rounded" style={{ background: "transparent", border: "none", cursor: "pointer" }}>
+                        <MoreHorizontal size={16} style={{ color: "var(--on-surface-variant)" }} />
+                      </button>
+                      {menuId === s.id && (
+                        <>
+                          <div className="fixed inset-0 z-10" onClick={closeMenus} />
+                          <div className="absolute right-0 top-full z-20 mt-1 rounded-lg py-1" style={{ ...boxStyle, boxShadow: "0 8px 24px color-mix(in srgb, var(--on-surface) 12%, transparent)" }}>
+                            <button style={menuItem} onClick={() => editRow(s)}>수정</button>
+                            <button style={{ ...menuItem, color: TONE.bad.fg }} onClick={() => { closeMenus(); void remove(s); }}>삭제</button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </section>
 
           {/* ── 이전 방식 (정리 예정) ── */}
@@ -643,29 +676,22 @@ export default function SourceManager() {
           )}
 
           {/* ── 기본 관심 키워드 ── */}
-          <div className="mb-6">
-            <button onClick={() => setKeywordsOpen((o) => !o)} className="flex items-center gap-1.5 text-xs" style={{ background: "none", border: "none", cursor: "pointer", color: "var(--on-surface-variant)" }}>
-              {keywordsOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}기본 관심 키워드 ({focusKeywords.length})
-            </button>
-            {keywordsOpen && (
-              <div className="mt-2 p-4 rounded-lg" style={boxStyle}>
-                <p className="text-xs mb-3 mt-0" style={{ color: "var(--on-surface-variant)", lineHeight: 1.6 }}>지정 소스에서 &quot;가져올 기사&quot;를 <b>기본 키워드가 들어간 기사</b>로 정한 소스는 제목에 아래 키워드가 하나라도 있는 기사만 수집합니다. 배포 없이 바로 반영돼요.</p>
-                <div className="flex gap-2 mb-3">
-                  <input value={newKeyword} onChange={(e) => setNewKeyword(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addFocusKeyword()} placeholder="예: MICE, 스마트관광, AX" className="flex-1 h-8 px-3 rounded-md text-sm outline-none" style={inputStyle} />
-                  <button onClick={addFocusKeyword} disabled={!newKeyword.trim() || savingKeywords} className="h-8 px-4 rounded-md text-sm font-semibold disabled:opacity-40" style={{ background: "var(--primary)", color: "var(--color-on-fill)", border: "none", cursor: "pointer" }}>추가</button>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {focusKeywords.length === 0 && <span className="text-xs" style={{ color: "var(--on-surface-variant)" }}>등록된 키워드가 없습니다.</span>}
-                  {focusKeywords.map((kw) => (
-                    <span key={kw} className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium" style={{ background: "var(--surface-container-highest)", color: "var(--on-surface)" }}>
-                      {kw}
-                      <button onClick={() => saveFocusKeywords(focusKeywords.filter((k) => k !== kw))} className="flex items-center justify-center" style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--on-surface-variant)" }}><XIcon size={11} /></button>
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+          <SettingsCard title="기본 관심 키워드" summary={`${focusKeywords.length}개`}>
+            <p className="text-xs mb-3 mt-0" style={{ color: "var(--on-surface-variant)", lineHeight: 1.6 }}>지정 소스에서 &quot;가져올 기사&quot;를 <b>기본 키워드가 들어간 기사</b>로 정한 소스는 제목에 아래 키워드가 하나라도 있는 기사만 수집합니다. 배포 없이 바로 반영돼요.</p>
+            <div className="flex gap-2 mb-3">
+              <input value={newKeyword} onChange={(e) => setNewKeyword(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addFocusKeyword()} placeholder="예: MICE, 스마트관광, AX" className="flex-1 h-8 px-3 rounded-md text-sm outline-none" style={inputStyle} />
+              <button onClick={addFocusKeyword} disabled={!newKeyword.trim() || savingKeywords} className="h-8 px-4 rounded-md text-sm font-semibold disabled:opacity-40" style={{ background: "var(--primary)", color: "var(--color-on-fill)", border: "none", cursor: "pointer" }}>추가</button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {focusKeywords.length === 0 && <span className="text-xs" style={{ color: "var(--on-surface-variant)" }}>등록된 키워드가 없습니다.</span>}
+              {focusKeywords.map((kw) => (
+                <span key={kw} className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium" style={{ background: "var(--surface-container-highest)", color: "var(--on-surface)" }}>
+                  {kw}
+                  <button onClick={() => saveFocusKeywords(focusKeywords.filter((k) => k !== kw))} aria-label={`${kw} 삭제`} className="flex items-center justify-center" style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--on-surface-variant)" }}><XIcon size={11} /></button>
+                </span>
+              ))}
+            </div>
+          </SettingsCard>
         </>
       )}
 
