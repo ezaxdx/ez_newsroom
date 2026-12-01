@@ -425,3 +425,9 @@
   .adm-preset button.adm-preset__x { display: flex; align-items: center; padding: 0 10px 0 2px; opacity: 0.6; }
   .adm-tag__x:disabled { opacity: 0.25; cursor: default; }
 }
+
+@layer components {
+  .adm-seg--fill { display: flex; width: 100%; }
+  .adm-seg--fill > button { flex: 1; }
+  .adm-hint--tight { margin: 0; }
+}

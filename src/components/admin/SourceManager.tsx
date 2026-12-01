@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  AlertTriangle, Check, ChevronDown, ChevronRight, Loader2, MoreHorizontal, Plus, Search, Trash2, ToggleLeft, ToggleRight, X as XIcon,
+  AlertTriangle, Check, ChevronDown, ChevronRight, Loader2, Plus, Search, Trash2, X as XIcon,
 } from "lucide-react";
+import { Button, Chip, Badge, Switch, RowMenu, Modal as AdmModal, PageHeader, EmptyState } from "@/components/admin/ui";
 import HelpPanel, { HelpTrigger, Section, Item, Def } from "@/components/admin/HelpPanel";
 import SettingsCard from "@/components/admin/SettingsCard";
 import type { FetchConfig, KeywordMode, RssSource, SourceType } from "@/lib/types";
@@ -68,14 +69,12 @@ function StatusChip({ s }: { s: RssSource }) {
   const st = statusOf(s);
   return (
     <div className="flex items-center gap-2 min-w-0" title={st.title}>
-      <span className="text-[0.7rem] font-semibold px-2 py-0.5 rounded whitespace-nowrap" style={{ background: TONE[st.tone].bg, color: TONE[st.tone].fg }}>{st.label}</span>
-      {st.sub && <span className="text-[0.7rem] truncate" style={{ color: "var(--on-surface-variant)" }}>{st.sub}</span>}
+      <Badge tone={st.tone === "ok" ? "success" : st.tone === "warn" ? "warning" : st.tone === "bad" ? "danger" : "neutral"}>{st.label}</Badge>
+      {st.sub && <span className="truncate" style={{ fontSize: "var(--adm-fs-xs)", color: "var(--on-surface-variant)" }}>{st.sub}</span>}
     </div>
   );
 }
 
-const inputStyle: React.CSSProperties = { background: "var(--surface-container-low)", border: "1px solid transparent", color: "var(--on-surface)" };
-const labelCls = "text-[0.7rem] font-semibold tracking-wide";
 const labelStyle: React.CSSProperties = { color: "var(--on-surface-variant)" };
 
 /* ───────── 미리보기 타입·호출 ───────── */
@@ -97,29 +96,17 @@ async function runPreview(body: Record<string, unknown>): Promise<PreviewResult>
 /* ───────── 공통 UI 조각 ───────── */
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 sm:p-8" style={{ background: "rgba(26,28,29,0.45)" }} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="w-full max-w-2xl rounded-xl p-5 flex flex-col gap-4" style={{ background: "var(--surface-container-lowest)", boxShadow: "0 8px 32px rgba(26,28,29,0.18)" }}>
-        <div className="flex items-center justify-between">
-          <h3 className="text-base font-bold m-0">{title}</h3>
-          <button onClick={onClose} aria-label="닫기" style={{ background: "none", border: "none", cursor: "pointer", color: "var(--on-surface-variant)" }}><XIcon size={18} /></button>
-        </div>
-        {children}
-      </div>
-    </div>
+    <AdmModal title={title} onClose={onClose} width={680}>
+      <div className="flex flex-col gap-4 py-4">{children}</div>
+    </AdmModal>
   );
 }
 function Segmented<T extends string | number>({ value, options, onChange }: { value: T; options: { label: string; value: T }[]; onChange: (v: T) => void }) {
   return (
-    <div className="flex gap-1.5">
-      {options.map((o) => {
-        const on = o.value === value;
-        return (
-          <button key={String(o.value)} type="button" onClick={() => onChange(o.value)} className="flex-1 h-8 rounded-md text-xs font-semibold transition-colors"
-            style={{ background: on ? "var(--primary)" : "var(--surface-container-low)", color: on ? "var(--surface-container-lowest)" : "var(--on-surface-variant)", border: "none", cursor: "pointer" }}>
-            {o.label}
-          </button>
-        );
-      })}
+    <div className="adm-seg adm-seg--fill" role="group">
+      {options.map((o) => (
+        <button key={String(o.value)} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>{o.label}</button>
+      ))}
     </div>
   );
 }
@@ -187,37 +174,34 @@ function KeywordDialog({ initial, categories, onClose, onSaved }: { initial?: Rs
   return (
     <Modal title={initial ? "검색 키워드 수정" : "검색 키워드 추가"} onClose={onClose}>
       <div className="flex flex-col gap-1">
-        <label className={labelCls} style={labelStyle}>키워드</label>
-        <input value={keyword} onChange={(e) => { setKeyword(e.target.value); setPreview(null); }} placeholder="예: 스마트관광" className="h-9 px-3 rounded-md text-sm outline-none" style={inputStyle} autoFocus />
-        <p className="text-[0.7rem] m-0" style={labelStyle}>따옴표로 감싸면(예: &quot;글로컬 관광&quot;) 그 문구가 그대로 들어간 기사만 찾아요. 다른 뜻으로 쓰이는 단어가 섞일 때 유용합니다.</p>
+        <label className="adm-field__label">키워드</label>
+        <input value={keyword} onChange={(e) => { setKeyword(e.target.value); setPreview(null); }} placeholder="예: 스마트관광" className="adm-input" autoFocus />
+        <p className="adm-hint adm-hint--tight">따옴표로 감싸면(예: &quot;글로컬 관광&quot;) 그 문구가 그대로 들어간 기사만 찾아요. 다른 뜻으로 쓰이는 단어가 섞일 때 유용합니다.</p>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="flex flex-col gap-1">
-          <label className={labelCls} style={labelStyle}>검색 대상</label>
+          <label className="adm-field__label">검색 대상</label>
           <div className="flex gap-1.5">
             {([["네이버", naver, setNaver], ["구글", google, setGoogle]] as const).map(([label, on, set]) => (
-              <button key={label} type="button" onClick={() => { set(!on); setPreview(null); }} className="flex-1 h-8 rounded-md text-xs font-semibold flex items-center justify-center gap-1"
-                style={{ background: on ? "var(--primary)" : "var(--surface-container-low)", color: on ? "var(--surface-container-lowest)" : "var(--on-surface-variant)", border: "none", cursor: "pointer" }}>
-                {on && <Check size={12} />}{label}
-              </button>
+              <Chip key={label} active={on} onClick={() => { set(!on); setPreview(null); }}>{on && <Check size={12} />}{label}</Chip>
             ))}
           </div>
         </div>
         <div className="flex flex-col gap-1">
-          <label className={labelCls} style={labelStyle}>카테고리</label>
-          <select value={category} onChange={(e) => setCategory(e.target.value)} className="h-8 px-3 rounded-md text-sm outline-none" style={inputStyle}>
+          <label className="adm-field__label">카테고리</label>
+          <select value={category} onChange={(e) => setCategory(e.target.value)} className="adm-input">
             {categories.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
         <div className="flex flex-col gap-1">
-          <label className={labelCls} style={labelStyle}>1회 최대 건수</label>
-          <select value={maxItems} onChange={(e) => setMaxItems(Number(e.target.value))} className="h-8 px-3 rounded-md text-sm outline-none" style={inputStyle}>
+          <label className="adm-field__label">1회 최대 건수</label>
+          <select value={maxItems} onChange={(e) => setMaxItems(Number(e.target.value))} className="adm-input">
             {MAX_ITEM_CHOICES.map((n) => <option key={n} value={n}>{n}건</option>)}
           </select>
         </div>
       </div>
       <div className="flex flex-col gap-1">
-        <label className={labelCls} style={labelStyle}>중요도</label>
+        <label className="adm-field__label">중요도</label>
         <Segmented value={weightLabel(weight)} options={WEIGHT_TIERS.map((t) => ({ label: t.label, value: t.label }))} onChange={(l) => setWeight(WEIGHT_TIERS.find((t) => t.label === l)!.value)} />
       </div>
 
@@ -245,10 +229,10 @@ function KeywordDialog({ initial, categories, onClose, onSaved }: { initial?: Rs
 
       {err && <p className="text-xs m-0" style={{ color: TONE.bad.fg }}>{err}</p>}
       <div className="flex justify-end gap-2">
-        <button onClick={onClose} className="h-9 px-4 rounded-md text-sm font-medium" style={{ background: "var(--surface-container-highest)", color: "var(--on-surface)", border: "none", cursor: "pointer" }}>취소</button>
-        <button onClick={save} disabled={saving || !keyword.trim() || !engines.length} className="h-9 px-4 rounded-md text-sm font-semibold flex items-center gap-2 disabled:opacity-40" style={{ background: "var(--primary)", color: "var(--color-on-fill)", border: "none", cursor: "pointer" }}>
+        <Button onClick={onClose}>취소</Button>
+        <Button variant="primary" onClick={save} disabled={saving || !keyword.trim() || !engines.length}>
           {saving && <Loader2 size={13} className="animate-spin" />}{initial ? "저장" : "추가"}
-        </button>
+        </Button>
       </div>
     </Modal>
   );
@@ -325,21 +309,21 @@ function SourceDialog({ initial, categories, focusKeywords, onClose, onSaved }: 
   return (
     <Modal title={initial ? "지정 소스 수정" : "지정 소스 추가"} onClose={onClose}>
       <div className="flex flex-col gap-1">
-        <label className={labelCls} style={labelStyle}>카테고리</label>
-        <select value={category} onChange={(e) => setCategory(e.target.value)} className="h-9 px-3 rounded-md text-sm outline-none" style={inputStyle}>
+        <label className="adm-field__label">카테고리</label>
+        <select value={category} onChange={(e) => setCategory(e.target.value)} className="adm-input">
           {[...catOptions, MIXED].map((c) => <option key={c} value={c}>{categoryLabel(c)}</option>)}
         </select>
-        <p className="text-[0.7rem] m-0" style={labelStyle}>이 소스의 기사가 들어갈 카테고리입니다. MICE·관광 기사가 섞여 올라오는 매체는 &quot;섞여 있음&quot;을 고르면 AI가 기사별로 판단해요.</p>
+        <p className="adm-hint adm-hint--tight">이 소스의 기사가 들어갈 카테고리입니다. MICE·관광 기사가 섞여 올라오는 매체는 &quot;섞여 있음&quot;을 고르면 AI가 기사별로 판단해요.</p>
       </div>
       <div className="flex flex-col gap-1">
-        <label className={labelCls} style={labelStyle}>매체·블로그·게시판 목록 페이지 주소</label>
+        <label className="adm-field__label">매체·블로그·게시판 목록 페이지 주소</label>
         <div className="flex gap-2">
-          <input value={url} onChange={(e) => { setUrl(e.target.value); setPreview(null); setStale(true); }} onKeyDown={(e) => e.key === "Enter" && doPreview()} placeholder="https://..." className="flex-1 h-9 px-3 rounded-md text-sm outline-none" style={inputStyle} autoFocus={!initial} />
-          <button type="button" onClick={doPreview} disabled={loading || !url.trim()} className="h-9 px-4 rounded-md text-sm font-semibold flex items-center gap-1.5 disabled:opacity-40" style={{ background: "var(--surface-container-highest)", color: "var(--on-surface)", border: "none", cursor: "pointer" }}>
+          <input value={url} onChange={(e) => { setUrl(e.target.value); setPreview(null); setStale(true); }} onKeyDown={(e) => e.key === "Enter" && doPreview()} placeholder="https://..." className="adm-input flex-1" autoFocus={!initial} />
+          <Button onClick={doPreview} disabled={loading || !url.trim()}>
             {loading ? <Loader2 size={13} className="animate-spin" /> : <Search size={13} />}확인
-          </button>
+          </Button>
         </div>
-        <p className="text-[0.7rem] m-0" style={labelStyle}>RSS 주소, 기사 목록 페이지, 게시판 주소 무엇이든 붙여넣으면 수집 방식을 자동으로 찾습니다.</p>
+        <p className="adm-hint adm-hint--tight">RSS 주소, 기사 목록 페이지, 게시판 주소 무엇이든 붙여넣으면 수집 방식을 자동으로 찾습니다.</p>
       </div>
 
       {/* 판별·미리보기 결과 */}
@@ -362,50 +346,50 @@ function SourceDialog({ initial, categories, focusKeywords, onClose, onSaved }: 
       <div className="flex flex-col gap-3" style={{ opacity: preview?.ok || initial ? 1 : 0.5 }}>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="flex flex-col gap-1">
-            <label className={labelCls} style={labelStyle}>소스명 (페이지 제목에서 자동 입력)</label>
-            <input value={name} onChange={(e) => setName(e.target.value)} className="h-9 px-3 rounded-md text-sm outline-none" style={inputStyle} />
+            <label className="adm-field__label">소스명 (페이지 제목에서 자동 입력)</label>
+            <input value={name} onChange={(e) => setName(e.target.value)} className="adm-input" />
           </div>
           <div className="flex flex-col gap-1">
-            <label className={labelCls} style={labelStyle}>중요도</label>
+            <label className="adm-field__label">중요도</label>
             <Segmented value={weightLabel(weight)} options={WEIGHT_TIERS.map((t) => ({ label: t.label, value: t.label }))} onChange={(l) => setWeight(WEIGHT_TIERS.find((t) => t.label === l)!.value)} />
           </div>
         </div>
         <div className="flex flex-col gap-1">
-          <label className={labelCls} style={labelStyle}>가져올 기사</label>
+          <label className="adm-field__label">가져올 기사</label>
           <Segmented<KeywordMode> value={mode} options={[{ label: "전체", value: "none" }, { label: "기본 키워드가 들어간 기사", value: "default" }, { label: "지정 키워드가 들어간 기사", value: "custom" }]} onChange={setMode} />
           {mode === "custom" && (
-            <input value={customText} onChange={(e) => setCustomText(e.target.value)} placeholder="쉼표로 구분: 관광, 여행, 축제" className="h-9 px-3 rounded-md text-sm outline-none mt-1" style={inputStyle} />
+            <input value={customText} onChange={(e) => setCustomText(e.target.value)} placeholder="쉼표로 구분: 관광, 여행, 축제" className="adm-input mt-1" />
           )}
-          <p className="text-[0.7rem] m-0" style={labelStyle}>기사 제목에 키워드가 있는지로 걸러요. 위 미리보기에 바로 반영됩니다.{mode === "default" && ` (기본 키워드 ${focusKeywords.length}개)`}</p>
+          <p className="adm-hint adm-hint--tight">기사 제목에 키워드가 있는지로 걸러요. 위 미리보기에 바로 반영됩니다.{mode === "default" && ` (기본 키워드 ${focusKeywords.length}개)`}</p>
         </div>
         <div className="flex flex-col gap-1 sm:w-48">
-          <label className={labelCls} style={labelStyle}>1회 최대 건수</label>
-          <select value={maxItems} onChange={(e) => setMaxItems(Number(e.target.value))} className="h-8 px-3 rounded-md text-sm outline-none" style={inputStyle}>
+          <label className="adm-field__label">1회 최대 건수</label>
+          <select value={maxItems} onChange={(e) => setMaxItems(Number(e.target.value))} className="adm-input">
             {MAX_ITEM_CHOICES.map((n) => <option key={n} value={n}>{n}건</option>)}
           </select>
         </div>
         <div>
-          <button type="button" onClick={() => setAdvOpen((o) => !o)} className="flex items-center gap-1 text-xs" style={{ background: "none", border: "none", cursor: "pointer", color: "var(--on-surface-variant)" }}>
+          <button type="button" onClick={() => setAdvOpen((o) => !o)} className="adm-textlink flex items-center gap-1" style={{ textDecoration: "none", fontSize: "var(--adm-fs-sm)" }}>
             {advOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}고급 설정 (요청 방식, 목록 영역, 데이터 주소 직접 지정)
           </button>
           {advOpen && (
             <div className="flex flex-col gap-1 mt-2">
               <textarea value={cfgText} onChange={(e) => { setCfgText(e.target.value); setStale(true); }} rows={8} spellCheck={false} placeholder={'{\n  "region": { "start": "class=\\"list\\"", "end": "</section>" },\n  "link_template": "https://사이트/view?no={id}"\n}'}
-                className="px-3 py-2 rounded-md text-xs font-mono outline-none" style={{ ...inputStyle, resize: "vertical" }} />
+                className="adm-input font-mono" />
               {!parsedCfg.ok && <p className="text-[0.7rem] m-0" style={{ color: TONE.bad.fg }}>JSON 형식이 올바르지 않습니다</p>}
-              <p className="text-[0.7rem] m-0" style={labelStyle}>수정한 뒤에는 위 [확인]으로 다시 가져와야 저장할 수 있어요.</p>
+              <p className="adm-hint adm-hint--tight">수정한 뒤에는 위 [확인]으로 다시 가져와야 저장할 수 있어요.</p>
             </div>
           )}
         </div>
       </div>
 
       {err && <p className="text-xs m-0" style={{ color: TONE.bad.fg }}>{err}</p>}
-      {stale && !loading && <p className="text-[0.7rem] m-0" style={labelStyle}>주소나 고급 설정을 바꿨다면 [확인]으로 기사를 다시 가져와야 저장할 수 있어요.</p>}
+      {stale && !loading && <p className="adm-hint adm-hint--tight">주소나 고급 설정을 바꿨다면 [확인]으로 기사를 다시 가져와야 저장할 수 있어요.</p>}
       <div className="flex justify-end gap-2">
-        <button onClick={onClose} className="h-9 px-4 rounded-md text-sm font-medium" style={{ background: "var(--surface-container-highest)", color: "var(--on-surface)", border: "none", cursor: "pointer" }}>취소</button>
-        <button onClick={save} disabled={!canSave} className="h-9 px-4 rounded-md text-sm font-semibold flex items-center gap-2 disabled:opacity-40" style={{ background: "var(--primary)", color: "var(--color-on-fill)", border: "none", cursor: "pointer" }}>
+        <Button onClick={onClose}>취소</Button>
+        <Button variant="primary" onClick={save} disabled={!canSave}>
           {saving && <Loader2 size={13} className="animate-spin" />}{initial ? "저장" : "추가"}
-        </button>
+        </Button>
       </div>
     </Modal>
   );
@@ -428,8 +412,6 @@ export default function SourceManager() {
   const [savingKeywords, setSavingKeywords] = useState(false);
   const [listFilter, setListFilter] = useState<"all" | "keyword" | "source" | "problem" | "off">("all");
   const [query, setQuery] = useState("");
-  const [menuId, setMenuId] = useState<string | null>(null);        // 행의 ⋯ 메뉴
-  const [addMenuOpen, setAddMenuOpen] = useState(false);            // + 추가 메뉴
   const [catFilter, setCatFilter] = useState<string | null>(null); // 카테고리 카드를 누르면 아래 목록을 그 카테고리로 좁힘
 
   const load = async () => {
@@ -503,36 +485,22 @@ export default function SourceManager() {
     .filter((s) => !q || s.source_name.toLowerCase().includes(q) || s.url.toLowerCase().includes(q) || s.default_category.toLowerCase().includes(q))
     .sort((a, b) => Number(isProblem(b)) - Number(isProblem(a)) || byActiveThenWeight(a, b));
 
-  const closeMenus = () => { setMenuId(null); setAddMenuOpen(false); };
-  const editRow = (s: RssSource) => { closeMenus(); if (isKeyword(s)) setKwDialog({ open: true, initial: s }); else setSrcDialog({ open: true, initial: s }); };
+  const editRow = (s: RssSource) => { if (isKeyword(s)) setKwDialog({ open: true, initial: s }); else setSrcDialog({ open: true, initial: s }); };
 
   const boxStyle: React.CSSProperties = { background: "var(--surface-container-lowest)", border: "1px solid var(--surface-container-highest)" };
   const headCell = "text-[0.65rem] font-semibold tracking-wide";
   const grid = "minmax(0,1.8fr) 110px 100px 64px minmax(0,1.3fr) 96px";
   const chip = (key: typeof listFilter, label: string, n: number, danger = false) => (
-    <button key={key} type="button" onClick={() => setListFilter(key)}
-      style={{
-        padding: "3px 11px", borderRadius: 20, fontSize: 12, cursor: "pointer",
-        border: `1px solid ${listFilter === key ? "var(--on-surface)" : "var(--surface-container-highest)"}`,
-        background: listFilter === key ? "var(--on-surface)" : "var(--surface-container-lowest)",
-        color: listFilter === key ? "var(--surface-container-lowest)" : danger && n > 0 ? TONE.bad.fg : "var(--on-surface)",
-      }}>
-      {label} {n}
-    </button>
+    <Chip key={key} active={listFilter === key} count={n} onClick={() => setListFilter(key)}
+      style={listFilter !== key && danger && n > 0 ? { color: TONE.bad.fg } : undefined}>{label}</Chip>
   );
-  const menuItem: React.CSSProperties = { display: "block", width: "100%", textAlign: "left", padding: "7px 14px", fontSize: 13, background: "none", border: "none", cursor: "pointer", color: "var(--on-surface)", whiteSpace: "nowrap" };
 
   return (
     <div className="p-4 sm:p-8" style={{ maxWidth: 1280 }}>
-      <div className="flex items-start justify-between mb-4 gap-3">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight m-0 flex items-center gap-2">수집 소스 <HelpTrigger onClick={() => setHelpOpen(true)} /></h2>
-          <p className="text-sm m-0 mt-0.5" style={{ color: "var(--on-surface-variant)" }}>뉴스 큐레이션이 기사를 가져오는 곳을 관리합니다</p>
-        </div>
-      </div>
+      <PageHeader title="수집 소스" desc="뉴스 큐레이션이 기사를 가져오는 곳을 관리합니다" help={<HelpTrigger onClick={() => setHelpOpen(true)} />} />
 
       {/* 실행 요약 한 줄 */}
-      <div className="rounded-lg px-4 py-2.5 mb-3 flex items-center gap-x-5 gap-y-1 flex-wrap text-xs" style={boxStyle}>
+      <div className="adm-card px-4 py-2.5 mb-3 flex items-center gap-x-5 gap-y-1 flex-wrap" style={{ fontSize: "var(--adm-fs-sm)" }}>
         <span className="font-semibold">마지막 정기 실행</span>
         <span>{lastRun ? `${fmtDateTime(lastRun.run_at)} · ${Math.round(lastRun.duration_ms / 1000)}초` : "기록 없음"}</span>
         {lastRun && <span style={{ color: "var(--on-surface-variant)" }}>발행 {lastRun.published} · 대기 {lastRun.staged} · 실패 {lastRun.failed}</span>}
@@ -546,13 +514,11 @@ export default function SourceManager() {
             {catStats.map((c) => {
               const on = catFilter === c.key;
               return (
-                <button key={c.key} type="button" onClick={() => setCatFilter(on ? null : c.key)} aria-pressed={on}
-                  className="rounded-lg px-4 py-3 text-left"
-                  style={{ background: "var(--surface-container-lowest)", border: `1px solid ${on ? "var(--on-surface)" : "var(--surface-container-highest)"}`, cursor: "pointer", color: "var(--on-surface)" }}>
-                  <p className="text-[0.7rem] m-0 font-semibold" style={{ color: "var(--on-surface-variant)" }}>{categoryLabel(c.key)}</p>
-                  <p className="text-lg font-bold m-0 mt-0.5">{c.active}개 <span className="text-xs font-normal" style={{ color: "var(--on-surface-variant)" }}>활성{c.total > c.active ? ` · 꺼짐 ${c.total - c.active}` : ""}</span></p>
-                  <p className="text-[0.7rem] m-0" style={{ color: "var(--on-surface-variant)" }}>키워드 {c.keywords} · 지정 소스 {c.pinned}</p>
-                  <p className="text-[0.7rem] m-0 mt-0.5 font-semibold" style={{ color: c.problems > 0 ? TONE.bad.fg : "var(--on-surface-variant)" }}>
+                <button key={c.key} type="button" onClick={() => setCatFilter(on ? null : c.key)} aria-pressed={on} className="adm-kpi">
+                  <p className="adm-kpi__label">{categoryLabel(c.key)}</p>
+                  <p className="adm-kpi__value">{c.active}개 <span style={{ fontSize: "var(--adm-fs-sm)", fontWeight: 400, color: "var(--on-surface-variant)" }}>활성{c.total > c.active ? ` · 꺼짐 ${c.total - c.active}` : ""}</span></p>
+                  <p className="adm-kpi__sub">키워드 {c.keywords} · 지정 소스 {c.pinned}</p>
+                  <p className="adm-kpi__sub" style={{ fontWeight: 600, color: c.problems > 0 ? TONE.bad.fg : undefined }}>
                     {c.problems > 0 ? `점검 필요 ${c.problems}개` : c.active === 0 ? "활성 소스 없음" : "문제 없음"}
                   </p>
                 </button>
@@ -560,9 +526,7 @@ export default function SourceManager() {
             })}
           </div>
           {catFilter !== null && (
-            <button onClick={() => setCatFilter(null)} className="text-xs mt-2" style={{ background: "none", border: "none", cursor: "pointer", color: "var(--on-surface-variant)", textDecoration: "underline" }}>
-              {categoryLabel(catFilter)} 필터 해제
-            </button>
+            <button type="button" onClick={() => setCatFilter(null)} className="adm-textlink mt-2" style={{ fontSize: "var(--adm-fs-sm)" }}>{categoryLabel(catFilter)} 필터 해제</button>
           )}
         </div>
       )}
@@ -572,7 +536,7 @@ export default function SourceManager() {
         <div className="rounded-lg px-4 py-2.5 mb-3 flex items-center gap-3 text-xs" style={{ background: TONE.bad.bg, color: TONE.bad.fg }}>
           <AlertTriangle size={14} />
           <span>점검이 필요한 소스 {problemCount}개가 있어요 (오류이거나 3회 이상 연속 0건)</span>
-          <button onClick={() => { setCatFilter(null); setListFilter("problem"); }} className="ml-auto" style={{ background: "none", border: "none", cursor: "pointer", color: "inherit", textDecoration: "underline", fontWeight: 600 }}>점검 필요만 보기</button>
+          <button type="button" onClick={() => { setCatFilter(null); setListFilter("problem"); }} className="adm-textlink ml-auto" style={{ color: "inherit", fontWeight: 600 }}>점검 필요만 보기</button>
         </div>
       )}
 
@@ -588,21 +552,18 @@ export default function SourceManager() {
               {chip("source", "지정 소스", chipCounts.source)}
               {chip("problem", "점검 필요", chipCounts.problem, true)}
               {chip("off", "꺼짐", chipCounts.off)}
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="소스·키워드 검색" className="ml-auto h-8 px-3 rounded-md text-sm outline-none w-48" style={{ background: "var(--surface-container-low)", border: "1px solid var(--surface-container-highest)", color: "var(--on-surface)" }} />
-              <div className="relative">
-                <button onClick={() => { setMenuId(null); setAddMenuOpen((o) => !o); }} aria-expanded={addMenuOpen} className="flex items-center gap-1.5 h-8 px-3 rounded-md text-sm font-semibold" style={{ background: "var(--primary)", color: "var(--color-on-fill)", border: "none", cursor: "pointer" }}>
-                  <Plus size={14} />추가 <ChevronDown size={13} />
-                </button>
-                {addMenuOpen && (
-                  <>
-                    <div className="fixed inset-0 z-10" onClick={closeMenus} />
-                    <div className="absolute right-0 z-20 mt-1 rounded-lg py-1" style={{ ...boxStyle, boxShadow: "0 8px 24px color-mix(in srgb, var(--on-surface) 12%, transparent)" }}>
-                      <button style={menuItem} onClick={() => { closeMenus(); setKwDialog({ open: true }); }}>검색 키워드</button>
-                      <button style={menuItem} onClick={() => { closeMenus(); setSrcDialog({ open: true }); }}>지정 소스 (RSS·웹페이지)</button>
-                    </div>
-                  </>
-                )}
+              <div className="adm-search ml-auto">
+                <Search size={14} />
+                <input className="adm-input" style={{ width: 200 }} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="소스·키워드 검색" aria-label="소스·키워드 검색" />
               </div>
+              <RowMenu
+                trigger={<><Plus size={14} />추가 <ChevronDown size={13} /></>}
+                triggerVariant="primary"
+                items={[
+                  { label: "검색 키워드", onClick: () => setKwDialog({ open: true }) },
+                  { label: "지정 소스 (RSS·웹페이지)", onClick: () => setSrcDialog({ open: true }) },
+                ]}
+              />
             </div>
 
             <div className="rounded-lg overflow-x-auto" style={{ border: "1px solid var(--surface-container-highest)" }}>
@@ -611,9 +572,7 @@ export default function SourceManager() {
                   {["이름", "종류", "카테고리", "중요도", "최근 수집", ""].map((h, i) => <span key={i} className={headCell} style={labelStyle}>{h}</span>)}
                 </div>
                 {listRows.length === 0 && (
-                  <p className="text-sm px-4 py-6 m-0 text-center" style={{ color: "var(--on-surface-variant)" }}>
-                    {countable.length === 0 ? "등록된 소스가 없습니다." : "조건에 맞는 소스가 없습니다."}
-                  </p>
+                  <EmptyState title={countable.length === 0 ? "등록된 소스가 없습니다" : "조건에 맞는 소스가 없습니다"} />
                 )}
                 {listRows.map((s) => (
                   <div key={s.id} className="grid items-center gap-3 px-4 py-2.5 text-sm" style={{ gridTemplateColumns: grid, borderTop: "1px solid var(--surface-container-highest)", opacity: s.is_active ? 1 : 0.5 }}>
@@ -627,28 +586,16 @@ export default function SourceManager() {
                         </>
                       )}
                     </div>
-                    <span className="text-[0.7rem] font-semibold px-2 py-0.5 rounded w-fit whitespace-nowrap" style={{ background: "var(--surface-container-high)", color: "var(--on-surface-variant)" }}>
-                      {isKeyword(s) ? (s.source_type === "naver_news" ? "검색 키워드(이전)" : "검색 키워드") : (TYPE_LABEL[s.source_type] ?? s.source_type)}
-                    </span>
+                    <Badge className="w-fit">{isKeyword(s) ? (s.source_type === "naver_news" ? "검색 키워드(이전)" : "검색 키워드") : (TYPE_LABEL[s.source_type] ?? s.source_type)}</Badge>
                     <span className="text-xs truncate" style={{ color: "var(--on-surface-variant)" }} title={categoryLabel(s.default_category)}>{s.default_category === MIXED ? "섞여 있음" : s.default_category}</span>
                     <span className="text-xs font-semibold" style={{ color: !isKeyword(s) && s.weight >= 7 ? "var(--primary)" : "var(--on-surface-variant)" }}>{isKeyword(s) ? "-" : weightLabel(s.weight)}</span>
                     <StatusChip s={s} />
-                    <div className="flex items-center justify-end gap-0.5 relative">
-                      <button onClick={() => toggleActive(s)} title={s.is_active ? "끄기" : "켜기"} aria-label={s.is_active ? "끄기" : "켜기"} style={{ background: "transparent", border: "none", cursor: "pointer" }}>
-                        {s.is_active ? <ToggleRight size={20} style={{ color: "var(--primary)" }} /> : <ToggleLeft size={20} style={{ color: "var(--on-surface-variant)" }} />}
-                      </button>
-                      <button onClick={() => { setAddMenuOpen(false); setMenuId(menuId === s.id ? null : s.id); }} aria-label="더보기" aria-expanded={menuId === s.id} className="p-1.5 rounded" style={{ background: "transparent", border: "none", cursor: "pointer" }}>
-                        <MoreHorizontal size={16} style={{ color: "var(--on-surface-variant)" }} />
-                      </button>
-                      {menuId === s.id && (
-                        <>
-                          <div className="fixed inset-0 z-10" onClick={closeMenus} />
-                          <div className="absolute right-0 top-full z-20 mt-1 rounded-lg py-1" style={{ ...boxStyle, boxShadow: "0 8px 24px color-mix(in srgb, var(--on-surface) 12%, transparent)" }}>
-                            <button style={menuItem} onClick={() => editRow(s)}>수정</button>
-                            <button style={{ ...menuItem, color: TONE.bad.fg }} onClick={() => { closeMenus(); void remove(s); }}>삭제</button>
-                          </div>
-                        </>
-                      )}
+                    <div className="flex items-center justify-end gap-2">
+                      <Switch checked={s.is_active} label={`${s.source_name} ${s.is_active ? "끄기" : "켜기"}`} onChange={() => toggleActive(s)} />
+                      <RowMenu items={[
+                        { label: "수정", onClick: () => editRow(s) },
+                        { label: "삭제", danger: true, onClick: () => void remove(s) },
+                      ]} />
                     </div>
                   </div>
                 ))}
@@ -659,7 +606,7 @@ export default function SourceManager() {
           {/* ── 이전 방식 (정리 예정) ── */}
           {legacyRows.length > 0 && (
             <section className="mb-5">
-              <button onClick={() => setLegacyOpen((o) => !o)} className="flex items-center gap-1.5 text-xs" style={{ background: "none", border: "none", cursor: "pointer", color: "var(--on-surface-variant)" }}>
+              <button type="button" onClick={() => setLegacyOpen((o) => !o)} className="adm-textlink flex items-center gap-1.5" style={{ textDecoration: "none", fontSize: "var(--adm-fs-sm)" }}>
                 {legacyOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}지원이 끝난 수집 방식 {legacyRows.length}개 (Gmail·공공 API) — 더 이상 수집하지 않아요
               </button>
               {legacyOpen && (
@@ -667,7 +614,7 @@ export default function SourceManager() {
                   {legacyRows.map((s, i) => (
                     <div key={s.id} className="flex items-center justify-between gap-3 px-4 py-2 text-sm" style={{ borderTop: i ? "1px solid var(--surface-container-highest)" : "none", opacity: 0.7 }}>
                       <span className="truncate">{s.source_name} <span className="text-xs" style={{ color: "var(--on-surface-variant)" }}>· {TYPE_LABEL[s.source_type] ?? s.source_type}</span></span>
-                      <button onClick={() => remove(s)} title="삭제" className="p-1.5 rounded" style={{ background: "transparent", border: "none", cursor: "pointer" }}><Trash2 size={14} style={{ color: "var(--color-danger)" }} /></button>
+                      <Button variant="ghost" icon title="삭제" aria-label="삭제" onClick={() => remove(s)}><Trash2 size={14} style={{ color: "var(--color-danger)" }} /></Button>
                     </div>
                   ))}
                 </div>
@@ -677,17 +624,17 @@ export default function SourceManager() {
 
           {/* ── 기본 관심 키워드 ── */}
           <SettingsCard title="기본 관심 키워드" summary={`${focusKeywords.length}개`}>
-            <p className="text-xs mb-3 mt-0" style={{ color: "var(--on-surface-variant)", lineHeight: 1.6 }}>지정 소스에서 &quot;가져올 기사&quot;를 <b>기본 키워드가 들어간 기사</b>로 정한 소스는 제목에 아래 키워드가 하나라도 있는 기사만 수집합니다. 배포 없이 바로 반영돼요.</p>
+            <p className="adm-hint" style={{ lineHeight: 1.6 }}>지정 소스에서 &quot;가져올 기사&quot;를 <b>기본 키워드가 들어간 기사</b>로 정한 소스는 제목에 아래 키워드가 하나라도 있는 기사만 수집합니다. 배포 없이 바로 반영돼요.</p>
             <div className="flex gap-2 mb-3">
-              <input value={newKeyword} onChange={(e) => setNewKeyword(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addFocusKeyword()} placeholder="예: MICE, 스마트관광, AX" className="flex-1 h-8 px-3 rounded-md text-sm outline-none" style={inputStyle} />
-              <button onClick={addFocusKeyword} disabled={!newKeyword.trim() || savingKeywords} className="h-8 px-4 rounded-md text-sm font-semibold disabled:opacity-40" style={{ background: "var(--primary)", color: "var(--color-on-fill)", border: "none", cursor: "pointer" }}>추가</button>
+              <input value={newKeyword} onChange={(e) => setNewKeyword(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addFocusKeyword()} placeholder="예: MICE, 스마트관광, AX" className="adm-input flex-1" />
+              <Button variant="primary" onClick={addFocusKeyword} disabled={!newKeyword.trim() || savingKeywords}>추가</Button>
             </div>
             <div className="flex flex-wrap gap-2">
-              {focusKeywords.length === 0 && <span className="text-xs" style={{ color: "var(--on-surface-variant)" }}>등록된 키워드가 없습니다.</span>}
+              {focusKeywords.length === 0 && <p className="adm-hint adm-hint--tight">등록된 키워드가 없습니다.</p>}
               {focusKeywords.map((kw) => (
-                <span key={kw} className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium" style={{ background: "var(--surface-container-highest)", color: "var(--on-surface)" }}>
+                <span key={kw} className="adm-tag">
                   {kw}
-                  <button onClick={() => saveFocusKeywords(focusKeywords.filter((k) => k !== kw))} aria-label={`${kw} 삭제`} className="flex items-center justify-center" style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--on-surface-variant)" }}><XIcon size={11} /></button>
+                  <button type="button" className="adm-tag__x" style={{ color: "var(--on-surface-variant)" }} onClick={() => saveFocusKeywords(focusKeywords.filter((k) => k !== kw))} aria-label={`${kw} 삭제`}><XIcon size={11} /></button>
                 </span>
               ))}
             </div>

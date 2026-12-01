@@ -123,12 +123,12 @@ export function Field({ label, hint, children }: { label: ReactNode; hint?: Reac
 
 /* ── 행 끝의 ⋯ 메뉴 ── */
 export type RowMenuItem = { label: string; onClick: () => void; danger?: boolean; disabled?: boolean; title?: string };
-export function RowMenu({ items, label = "더보기", trigger }: { items: RowMenuItem[]; label?: string; trigger?: ReactNode }) {
+export function RowMenu({ items, label = "더보기", trigger, triggerVariant = "secondary" }: { items: RowMenuItem[]; label?: string; trigger?: ReactNode; triggerVariant?: "primary" | "secondary" }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="adm-menu-wrap">
       {trigger ? (
-        <Button aria-expanded={open} onClick={() => setOpen((o) => !o)}>{trigger}</Button>
+        <Button variant={triggerVariant} aria-expanded={open} onClick={() => setOpen((o) => !o)}>{trigger}</Button>
       ) : (
         <Button variant="ghost" icon aria-label={label} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           <MoreHorizontal size={16} />
@@ -153,7 +153,7 @@ export function RowMenu({ items, label = "더보기", trigger }: { items: RowMen
 
 /* ── 모달 — 제목 + 스크롤되는 본문 + 아래 고정 버튼줄. 오류 문구는 error 로 ── */
 export function Modal({ title, onClose, footer, error, width, children }: {
-  title: string; onClose: () => void; footer: ReactNode; error?: string | null; width?: number; children: ReactNode;
+  title: string; onClose: () => void; footer?: ReactNode; error?: string | null; width?: number; children: ReactNode;
 }) {
   return (
     <div className="adm-modal-backdrop">
@@ -163,10 +163,12 @@ export function Modal({ title, onClose, footer, error, width, children }: {
           <Button variant="ghost" icon aria-label="닫기" onClick={onClose}><X size={18} /></Button>
         </div>
         <div className="adm-modal__body">{children}</div>
-        <div className="adm-modal__foot">
-          {error && <p className="adm-modal__error">{error}</p>}
-          {footer}
-        </div>
+        {(footer || error) && (
+          <div className="adm-modal__foot">
+            {error && <p className="adm-modal__error">{error}</p>}
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );
