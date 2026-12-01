@@ -180,9 +180,7 @@ export default function NewsletterSchedule({ html, vol, subject, editorial, feat
           </button>
         ))}
       </div>
-      <p style={{ margin: "0 0 14px", fontSize: 12, color: "var(--on-surface-variant)" }}>발송 방법 : 1분 간격으로 {BATCH}명씩 끊어서 발송</p>
-
-      <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 10, marginBottom: 8 }}>
+      <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 10, marginTop: 14, marginBottom: 14 }}>
         {blockReason && <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>{blockReason}</span>}
         <button type="button" disabled={busy || !!blockReason} onClick={() => void act()}
           style={{ height: 34, padding: "0 18px", borderRadius: 6, border: "none", fontSize: 13, fontWeight: 600, background: "var(--primary)", color: "var(--color-on-fill)",
@@ -190,8 +188,13 @@ export default function NewsletterSchedule({ html, vol, subject, editorial, feat
           예약 확정
         </button>
       </div>
-      <p style={{ margin: "0 0 14px", fontSize: 12, color: "var(--on-surface-variant)" }}>창을 닫아도 진행돼요. 예약 후 편집은 반영되지 않으니, 바꾸려면 취소하고 다시 예약해 주세요.</p>
       {error && <p role="alert" style={{ margin: "0 0 12px", fontSize: 12, color: "var(--color-danger-fg)" }}>{error}</p>}
+
+      <ul style={{ margin: "0 0 14px", paddingLeft: 18, fontSize: 12, lineHeight: 1.8, color: "var(--on-surface-variant)" }}>
+        <li>1분 간격으로 {BATCH}명씩 끊어서 발송해요.</li>
+        <li>창을 닫아도 진행돼요.</li>
+        <li>예약 후 편집은 반영되지 않으니, 바꾸려면 취소하고 다시 예약해 주세요.</li>
+      </ul>
 
       <div style={{ borderTop: "1px solid var(--surface-container-high)", paddingTop: 12 }}>
         <p style={{ margin: "0 0 8px", fontSize: 12, fontWeight: 600 }}>예약 현황</p>
