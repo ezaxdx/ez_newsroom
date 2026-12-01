@@ -150,7 +150,23 @@ export default function NewsletterSchedule({ html, vol, subject, editorial, feat
         padding: "18px 20px", border: "1px solid var(--surface-container-highest)", borderRadius: 12,
         background: "var(--surface-container-lowest)", color: "var(--on-surface)" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
-        <h3 id="newsletter-schedule-title" style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>예약 발송</h3>
+        <style>{`
+          .sched-tip { position: relative; display: inline-flex; }
+          .sched-tip-body { display: none; position: absolute; left: 0; top: calc(100% + 8px); width: 320px; max-width: calc(100vw - 80px); z-index: 30; padding: 10px 12px; border-radius: 8px; font-size: 12px; line-height: 1.8; font-weight: 400; background: var(--surface-container-lowest); color: var(--on-surface); border: 1px solid var(--surface-container-highest); box-shadow: 0 8px 24px color-mix(in srgb, var(--on-surface) 12%, transparent); }
+          .sched-tip:hover .sched-tip-body, .sched-tip:focus-within .sched-tip-body { display: block; }
+        `}</style>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <h3 id="newsletter-schedule-title" style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>예약 발송</h3>
+          <span className="sched-tip" tabIndex={0} aria-label="예약 발송 안내">
+            <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 20, height: 20, borderRadius: "50%", fontSize: 11, fontWeight: 700, lineHeight: 1, cursor: "help",
+              background: "var(--surface-container-high)", color: "var(--on-surface-variant)", border: "1px solid var(--surface-container-highest)" }}>?</span>
+            <span className="sched-tip-body" role="tooltip">
+              * 1분 간격으로 {BATCH}명씩 끊어서 발송해요.<br />
+              * 창을 닫아도 진행돼요.<br />
+              * 예약 후 편집은 반영되지 않으니, 바꾸려면 취소하고 다시 예약해 주세요.
+            </span>
+          </span>
+        </div>
         <button type="button" aria-label="예약 발송 닫기" onClick={() => dialogRef.current?.close()} style={{ cursor: "pointer", background: "none", border: "none", padding: 4, color: "var(--on-surface-variant)" }}><X size={18} /></button>
       </div>
 
@@ -190,11 +206,6 @@ export default function NewsletterSchedule({ html, vol, subject, editorial, feat
       </div>
       {error && <p role="alert" style={{ margin: "0 0 12px", fontSize: 12, color: "var(--color-danger-fg)" }}>{error}</p>}
 
-      <ul style={{ margin: "0 0 14px", padding: 0, listStyle: "none", fontSize: 12, lineHeight: 1.8, color: "var(--on-surface-variant)" }}>
-        <li>* 1분 간격으로 {BATCH}명씩 끊어서 발송해요.</li>
-        <li>* 창을 닫아도 진행돼요.</li>
-        <li>* 예약 후 편집은 반영되지 않으니, 바꾸려면 취소하고 다시 예약해 주세요.</li>
-      </ul>
 
       <div style={{ borderTop: "1px solid var(--surface-container-high)", paddingTop: 12 }}>
         <p style={{ margin: "0 0 8px", fontSize: 12, fontWeight: 600 }}>예약 현황</p>
