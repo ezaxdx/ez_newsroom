@@ -845,7 +845,7 @@ function NewsTab({ news, view }: { news: NewsItem[]; view: "overview" | "issues"
 // ── 행사 정보 가져오기 패널 ──────────────────────────────────────
 // ── 행사 출처 배지 ────────────────────────────────────────────────
 const SOURCE_NAME: Record<string, string> = { akei: "AKEI", keoa: "KEOA", showala: "쇼알라", manual: "수동" };
-const SOURCE_TONE: Record<string, string> = { akei: "#059669", keoa: "#7c3aed", showala: "#2563eb", manual: "#94a3b8" };
+const SOURCE_TONE: Record<string, string> = { akei: "var(--color-success-fg)", keoa: "var(--color-chart-1)", showala: "var(--color-info-fg)", manual: "var(--color-neutral)" };
 // 이 행사를 확인한 소스 전부 — seen_at 에 기록된 소스 + 처음 등록한 소스
 function sourceBadges(e: { source: string | null; seen_at?: Record<string, string> | null }): string[] {
   const set = new Set<string>(Object.keys(e.seen_at ?? {}));
@@ -882,6 +882,7 @@ function sourceBadges(e: { source: string | null; seen_at?: Record<string, strin
     if (isEditing) {
       return (
         <div><input
+          className="adm-input adm-input--sm"
           readOnly={isSaving}
           autoFocus
           type={type}
@@ -889,13 +890,8 @@ function sourceBadges(e: { source: string | null; seen_at?: Record<string, strin
           onChange={(e) => setEditValue(e.target.value)}
           onKeyDown={(e) => { if (e.nativeEvent.isComposing) return; if (e.key === "Enter") { e.preventDefault(); void saveEdit(); } if (e.key === "Escape") cancelEdit(); }}
           onBlur={saveEdit}
-          style={{
-            width: "100%", fontSize: "0.78rem", padding: "2px 6px", borderRadius: 4,
-            border: "1.5px solid var(--primary)", background: "var(--surface-container-lowest)",
-            color: "var(--on-surface)", outline: "none", boxSizing: "border-box",
-            opacity: isSaving ? 0.5 : 1,
-          }}
-        />{error && <span role="alert" style={{ color: "var(--color-danger)", fontSize: 11 }}>{error} · 입력 후 Enter로 재시도</span>}</div>
+          style={{ opacity: isSaving ? 0.5 : 1 }}
+        />{error && <span role="alert" style={{ color: "var(--color-danger)", fontSize: "var(--adm-fs-xs)" }}>{error} · 입력 후 Enter로 재시도</span>}</div>
       );
     }
     return (
@@ -903,7 +899,7 @@ function sourceBadges(e: { source: string | null; seen_at?: Record<string, strin
         onClick={() => { cancelled.current = false; setEditValue(value ?? ""); setEditing(true); }}
         title="클릭해서 편집"
         style={{
-          display: "block", fontSize: "0.78rem", cursor: "text",
+          display: "block", fontSize: field === "event_name" ? "var(--adm-fs-base)" : "var(--adm-fs-sm)", cursor: "text", fontWeight: field === "event_name" ? 600 : 400,
           color: value ? "var(--on-surface)" : "var(--color-danger)",
           overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
           padding: "2px 4px", borderRadius: 4,
@@ -1440,7 +1436,7 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
               paddingLeft: e.parent_event_id ? 28 : 14,
             }}>
               {/* No. */}
-              <span style={{ fontSize: "0.68rem", color: "var(--on-surface-variant)", textAlign: "center", display: "block" }}>
+              <span style={{ fontSize: "var(--adm-fs-xs)", color: "var(--on-surface-variant)", textAlign: "center", display: "block" }}>
                 {(page - 1) * 50 + idx + 1}
               </span>
 
@@ -1455,38 +1451,41 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
                     style={{ cursor: "help", flexShrink: 0, display: "inline-flex", color: "var(--color-warning-fg)" }}><AlertTriangle size={14} /></span>
                 )}
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  {e.parent_event_id && <span style={{ fontSize: "0.62rem", fontWeight: 700, color: "var(--on-surface-variant)", marginRight: 4 }}>↳ 동시개최</span>}
-                  {today && e.start_date <= today && overlapsEventPeriod(e, today, today) && <span style={{ marginRight: 6, padding: "1px 7px", borderRadius: 10, fontSize: "0.66rem", fontWeight: 700, background: "color-mix(in srgb, var(--color-success) 12%, transparent)", color: "var(--color-success)" }}>진행 중</span>}
+                  {e.parent_event_id && <span style={{ fontSize: "var(--adm-fs-xs)", fontWeight: 700, color: "var(--on-surface-variant)", marginRight: 4 }}>↳ 동시개최</span>}
+                  {today && e.start_date <= today && overlapsEventPeriod(e, today, today) && <Badge tone="success" className="mr-1.5">진행 중</Badge>}
                   <EditableCell onSaved={savedCell} id={e.id} field="event_name" value={e.event_name} />
                   {(childCount.get(e.id) ?? 0) > 0 && (
-                    <button
+                    <Chip
+                      className="adm-chip--sm"
+                      style={{ marginTop: 3 }}
+                      active={expandedParents.has(e.id)}
                       onClick={() => setExpandedParents((prev) => { const n = new Set(prev); if (n.has(e.id)) n.delete(e.id); else n.add(e.id); return n; })}
                       title="이 행사와 같은 주최가 같은 날짜·장소에서 함께 연 동시개최 행사"
-                      style={{ marginTop: 3, padding: "1px 8px", borderRadius: 10, border: "1px solid var(--surface-container-high)", background: "var(--surface-container)", color: "var(--on-surface-variant)", fontSize: "0.62rem", fontWeight: 700, cursor: "pointer" }}
                     >
                       동시개최 +{childCount.get(e.id)} {expandedParents.has(e.id) ? "▲" : "▼"}
-                    </button>
+                    </Chip>
                   )}
                   {e.is_ezpmp_pick && (
-                    <div style={{ marginTop: 3, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: "0.66rem", color: "var(--on-surface-variant)" }}>
+                    <div style={{ marginTop: 3, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: "var(--adm-fs-xs)", color: "var(--on-surface-variant)" }}>
                       <span title="이 행사를 다룬 기사 (자동 수집, 시작 30일 전 ~ 종료 30일 후)">
                         관련 기사 <b style={{ color: (e.news_count ?? 0) > 0 ? "var(--on-surface)" : "var(--color-danger)" }}>{e.news_count ?? 0}건</b>
                         {e.news_last ? ` · 최근 ${new Date(e.news_last).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric" })}` : ""}
                       </span>
                       {kwEdit?.id === e.id ? (
                         <input
+                          className="adm-input adm-input--sm"
                           autoFocus value={kwEdit.text}
                           onChange={(ev) => setKwEdit({ id: e.id, text: ev.target.value })}
                           onKeyDown={(ev) => { if (ev.key === "Enter") void saveNewsKeywords(e.id, kwEdit.text); if (ev.key === "Escape") setKwEdit(null); }}
                           onBlur={() => void saveNewsKeywords(e.id, kwEdit.text)}
                           placeholder="별칭을 쉼표로: KME, 코리아마이스엑스포"
-                          style={{ flex: 1, minWidth: 160, padding: "2px 6px", fontSize: "0.68rem", borderRadius: 4, border: "1px solid var(--primary)", outline: "none", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }}
+                          style={{ flex: 1, minWidth: 160, width: "auto" }}
                         />
                       ) : (
                         <button
                           onClick={() => setKwEdit({ id: e.id, text: (e.news_keywords ?? []).join(", ") })}
                           title="뉴스 검색어 편집 — 행사명은 자동으로 검색되고, 여기에는 약칭·영문명 등 별칭을 추가하세요"
-                          style={{ background: "none", border: "none", padding: 0, cursor: "pointer", color: "var(--on-surface-variant)", fontSize: "0.66rem" }}
+                          className="adm-textlink" style={{ fontSize: "var(--adm-fs-xs)", textDecoration: "none" }}
                         >
                           검색어: {(e.news_keywords ?? []).length ? (e.news_keywords ?? []).join(", ") : "행사명 자동"} ✎
                         </button>
@@ -1515,33 +1514,27 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
               {/* 출처 배지 — 이 행사를 확인한 소스를 모두 표시 (seen_at + 처음 등록한 소스) */}
               <span style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
                 {sourceBadges(e).map((s) => (
-                  <span key={s} style={{
-                    fontSize: "0.58rem", fontWeight: 700, padding: "0 5px", borderRadius: 4,
-                    background: `${SOURCE_TONE[s] ?? "#94a3b8"}18`, color: SOURCE_TONE[s] ?? "#94a3b8",
-                  }}>
+                  <span key={s} className="adm-badge" style={{ padding: "0 6px", background: `color-mix(in srgb, ${SOURCE_TONE[s] ?? "var(--color-neutral)"} 12%, transparent)`, color: SOURCE_TONE[s] ?? "var(--color-neutral)" }}>
                     {SOURCE_NAME[s] ?? s}
                   </span>
                 ))}
               </span>
 
               {/* EZPMP픽 토글 */}
-              <button
+              <Button
+                variant="ghost" icon
                 onClick={() => togglePick(e.id, e.is_ezpmp_pick)}
                 disabled={toggling === e.id}
+                aria-label={e.is_ezpmp_pick ? "EZPMP픽 해제" : "EZPMP픽 설정"}
                 title={e.is_ezpmp_pick ? "EZPMP픽 해제" : "EZPMP픽 설정"}
-                style={{
-                  fontSize: "1rem", lineHeight: 1, padding: "2px 4px",
-                  borderRadius: 6, border: "none", cursor: toggling === e.id ? "wait" : "pointer",
-                  background: e.is_ezpmp_pick ? "color-mix(in srgb, var(--color-warning) 9%, transparent)" : "transparent",
-                  opacity: toggling === e.id ? 0.5 : 1,
-                  transition: "all 0.15s",
-                }}
+                style={{ color: e.is_ezpmp_pick ? "var(--color-warning)" : undefined }}
               >
                 <Star size={15} fill={e.is_ezpmp_pick ? "currentColor" : "none"} />
-              </button>
+              </Button>
 
               {/* 공개 여부 토글 */}
               <button
+                type="button"
                 // 공개 → 비공개로 바꾸면 규칙 제안 줄이 열리고, 이미 비공개인 행의 배지를 누르면 같은 제안 줄이 다시 열림(거기서 다시 공개도 가능)
                 onClick={() => {
                   if (e.is_published) { void togglePublish(e.id, true, e.event_name); return; }
@@ -1551,14 +1544,8 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
                 }}
                 title={e.is_published ? "비공개로 전환" : "눌러서 비슷한 행사 규칙 만들기 / 다시 공개"}
                 disabled={toggling === e.id}
-                style={{
-                  padding: "3px 10px", borderRadius: 20, fontSize: "0.68rem",
-                  fontWeight: 700, cursor: toggling === e.id ? "wait" : "pointer",
-                  border: "none", opacity: toggling === e.id ? 0.5 : 1,
-                  background: e.is_published ? "color-mix(in srgb, var(--color-info) 9%, transparent)" : "color-mix(in srgb, var(--color-neutral) 9%, transparent)",
-                  color: e.is_published ? "var(--color-info)" : "var(--color-neutral)",
-                  transition: "all 0.15s",
-                }}
+                className={`adm-badge adm-badge--btn${e.is_published ? " adm-badge--info" : ""}`}
+                style={{ padding: "3px 10px" }}
               >
                 {e.is_published ? "공개" : "비공개"}
               </button>
@@ -1567,33 +1554,32 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
             {hideBar?.id === e.id && (() => {
               const catIm = hideBar.category ? impactOf("category", hideBar.category) : null;
               const kwIm = impactOf("name", promptKeyword);
-              const chipStyle = { padding: "3px 10px", borderRadius: 20, fontSize: "0.72rem", fontWeight: 600, cursor: "pointer", border: "1px solid var(--primary)", background: "transparent", color: "var(--primary)" } as const;
               return (
-                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", padding: "6px 14px", background: "var(--surface-container)", borderTop: "1px solid var(--surface-container-high)", fontSize: "0.74rem" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", padding: "8px 14px", background: "var(--surface-container)", borderTop: "1px solid var(--adm-line)", fontSize: "var(--adm-fs-sm)" }}>
                   <span style={{ color: "var(--primary)", fontWeight: 600 }}>비공개됨 · 비슷한 행사도 자동으로?</span>
                   {hideBar.category && (
-                    <button onClick={() => addRuleFromPrompt(hideBar.category!, "category")} style={chipStyle}>
+                    <Button size="sm" onClick={() => addRuleFromPrompt(hideBar.category!, "category")}>
                       분야 「{hideBar.category}」{catIm ? ` · 공개 ${catIm.published}건` : ""}
-                    </button>
+                    </Button>
                   )}
                   {hideBar.keywordOpen ? (
                     <>
                       <input
+                        className="adm-input adm-input--sm" style={{ width: 200 }}
                         autoFocus value={promptKeyword} onChange={(ev) => setPromptKeyword(ev.target.value)}
                         onKeyDown={(ev) => { if (ev.key === "Enter") void addRuleFromPrompt(promptKeyword, "name"); if (ev.key === "Escape") setHideBar(null); }}
                         placeholder="행사명 키워드 (예: 총회, 설명회)"
-                        style={{ height: 26, padding: "0 8px", borderRadius: 6, fontSize: "0.74rem", border: "1px solid var(--primary)", outline: "none", background: "var(--surface-container-lowest)", color: "var(--on-surface)", width: 200 }}
                       />
-                      <button onClick={() => addRuleFromPrompt(promptKeyword, "name")} disabled={!promptKeyword.trim()} style={{ ...chipStyle, background: "var(--primary)", color: "var(--color-on-fill)", opacity: promptKeyword.trim() ? 1 : 0.5 }}>
+                      <Button size="sm" variant="primary" onClick={() => addRuleFromPrompt(promptKeyword, "name")} disabled={!promptKeyword.trim()}>
                         추가{kwIm ? ` · 공개 ${kwIm.published}건` : ""}
-                      </button>
+                      </Button>
                     </>
                   ) : (
-                    <button onClick={() => setHideBar({ ...hideBar, keywordOpen: true })} style={chipStyle}>키워드 입력…</button>
+                    <Button size="sm" onClick={() => setHideBar({ ...hideBar, keywordOpen: true })}>키워드 입력…</Button>
                   )}
-                  <button onClick={deleteAsDuplicate} style={{ ...chipStyle, border: "1px solid var(--color-danger-bg)", color: "var(--color-danger)" }}>중복이라 삭제</button>
-                  <button onClick={undoHide} style={{ ...chipStyle, border: "1px solid var(--surface-container-highest)", color: "var(--on-surface-variant)" }}>다시 공개</button>
-                  <button onClick={() => setHideBar(null)} aria-label="닫기" style={{ marginLeft: "auto", background: "none", border: "none", cursor: "pointer", color: "var(--on-surface-variant)", fontSize: 14 }}>×</button>
+                  <Button size="sm" variant="danger" onClick={deleteAsDuplicate}>중복이라 삭제</Button>
+                  <Button size="sm" onClick={undoHide}>다시 공개</Button>
+                  <Button size="sm" variant="ghost" icon aria-label="닫기" style={{ marginLeft: "auto" }} onClick={() => setHideBar(null)}><X size={14} /></Button>
                 </div>
               );
             })()}

@@ -353,3 +353,12 @@
   .adm-group-title { margin: 0 0 6px; font-size: var(--adm-fs-sm); font-weight: 700; }
   .adm-group-title span { font-weight: 500; color: var(--on-surface-variant); }
 }
+
+@layer components {
+  /* ── 표 안에서 쓰는 작은 부품 ── */
+  .adm-chip--sm { height: 22px; padding: 0 8px; font-size: var(--adm-fs-xs); }
+  .adm-badge--btn { cursor: pointer; border: 0; transition: filter 0.12s; }
+  .adm-badge--btn:hover:not(:disabled) { filter: brightness(0.94); }
+  .adm-badge--btn:disabled { opacity: 0.5; cursor: wait; }
+  .adm-input--sm { height: var(--adm-h-sm); padding: 0 6px; font-size: var(--adm-fs-sm); }
+}
