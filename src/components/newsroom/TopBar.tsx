@@ -41,7 +41,7 @@ export default function TopBar({ navCategories, initialQuery = "" }: Props) {
           </p>
           <h1
             className="m-0 leading-[1.1] tracking-[-0.02em] transition-opacity hover:opacity-70"
-            style={{ fontSize: "clamp(1.4rem, 2.5vw, 1.9rem)", cursor: "pointer" }}
+            style={{ fontSize: "clamp(1.4rem, 2.5vw, 1.9rem)", cursor: "pointer", fontFamily: "var(--font-brand)", fontWeight: 600 }}
           >
             The Daily Monolith
           </h1>

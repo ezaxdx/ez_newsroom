@@ -32,6 +32,12 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="ko" className={`${inter.variable} ${rubik.variable} ${dmSans.variable} h-full antialiased`}>
+      <head>
+        {/* 브랜드 글씨체 Clash Display (Fontshare) — "The Daily Monolith" 제목에만 쓴다 */}
+        <link rel="preconnect" href="https://api.fontshare.com" />
+        <link rel="preconnect" href="https://cdn.fontshare.com" crossOrigin="anonymous" />
+        <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=clash-display@600&display=swap" />
+      </head>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );
