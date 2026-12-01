@@ -177,17 +177,15 @@ export default function NewsletterSchedule({ html, vol, subject, editorial, feat
           style={{ height: 34, padding: "0 10px", borderRadius: 6, fontSize: 13, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }}>
           {TIMES.map((t) => <option key={t} value={t}>{timeLabel(t)}</option>)}
         </select>
-      </div>
-      <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 10, marginTop: 14, marginBottom: 14 }}>
-        {blockReason && <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>{blockReason}</span>}
         <button type="button" disabled={busy || !!blockReason} onClick={() => void act()}
-          style={{ height: 34, padding: "0 18px", borderRadius: 6, border: "none", fontSize: 13, fontWeight: 600, background: "var(--primary)", color: "var(--color-on-fill)",
+          style={{ marginLeft: "auto", height: 34, padding: "0 18px", borderRadius: 6, border: "none", fontSize: 13, fontWeight: 600, background: "var(--primary)", color: "var(--color-on-fill)",
             cursor: busy || blockReason ? "not-allowed" : "pointer", opacity: busy || blockReason ? 0.4 : 1 }}>
           예약 확정
         </button>
       </div>
-      {error && <p role="alert" style={{ margin: "0 0 12px", fontSize: 12, color: "var(--color-danger-fg)" }}>{error}</p>}
-
+      {blockReason && <p style={{ margin: "8px 0 0", fontSize: 12, color: "var(--on-surface-variant)" }}>{blockReason}</p>}
+      {error && <p role="alert" style={{ margin: "8px 0 0", fontSize: 12, color: "var(--color-danger-fg)" }}>{error}</p>}
+      <div style={{ height: 14 }} />
 
       <div style={{ borderTop: "1px solid var(--surface-container-high)", paddingTop: 12 }}>
         <p style={{ margin: "0 0 8px", fontSize: 12, fontWeight: 600 }}>예약 현황</p>
