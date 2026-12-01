@@ -78,9 +78,7 @@ export default function SenderNoteCard() {
           DB 마이그레이션 전이라 {supported ? "켜기/끄기를" : "저장을"} 쓸 수 없어요. <code>supabase/migrations/20261201110000_sender_note_columns.sql</code>을 먼저 실행해 주세요.
         </p>
       )}
-      <input
-        type="text" value={text} onChange={(e) => setText(e.target.value)} disabled={loading || !supported} maxLength={200}
-        style={{ width: "100%", boxSizing: "border-box", height: 34, padding: "0 10px", borderRadius: 6, fontSize: 13, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-low)", color: "var(--on-surface)", opacity: enabled ? 1 : 0.6 }}
+      <input type="text" value={text} onChange={(e) => setText(e.target.value)} disabled={loading || !supported} maxLength={200} className="adm-input" style={{ width: "100%", opacity: enabled ? 1 : 0.6 }}
       />
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
         <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>{msg || (saved ? "직접 고친 문구를 쓰는 중이에요" : "기본 문구를 쓰는 중이에요")}</span>

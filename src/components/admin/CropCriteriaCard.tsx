@@ -2,6 +2,7 @@
 
 // 설정 탭 — 이미지 자르기 기준(AI에게 주는 문장). 응답 형식은 코드에 고정돼 있고 문장만 바꿀 수 있다.
 import { useEffect, useState } from "react";
+import { Button } from "@/components/admin/ui";
 
 export default function CropCriteriaCard({ embedded = false }: { embedded?: boolean }) {
   const [text, setText] = useState("");
@@ -53,21 +54,17 @@ export default function CropCriteriaCard({ embedded = false }: { embedded?: bool
           DB 마이그레이션 전이라 저장할 수 없어요. <code>supabase/migrations/20261130090000_add_event_image_crop.sql</code>을 먼저 실행해 주세요.
         </p>
       )}
-      <textarea
-        value={text} onChange={(e) => setText(e.target.value)} disabled={loading} rows={5} maxLength={2000}
-        style={{ width: "100%", boxSizing: "border-box", padding: 10, borderRadius: 6, fontSize: 12.5, lineHeight: 1.7, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)", resize: "vertical", fontFamily: "inherit" }}
+      <textarea value={text} onChange={(e) => setText(e.target.value)} disabled={loading} rows={5} maxLength={2000} className="adm-input" style={{ width: "100%" }}
       />
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
         <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>{msg || (saved ? "직접 수정한 기준을 쓰는 중이에요" : "기본 기준을 쓰는 중이에요")}</span>
         <span style={{ display: "inline-flex", gap: 6 }}>
-          <button type="button" disabled={saving || !saved} onClick={() => void save(null)}
-            style={{ height: 28, padding: "0 12px", borderRadius: 6, fontSize: 12, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)", cursor: saving || !saved ? "not-allowed" : "pointer" }}>
+          <Button size="sm" disabled={saving || !saved} onClick={() => void save(null)}>
             기본값으로 되돌리기
-          </button>
-          <button type="button" disabled={saving || !dirty || !text.trim()} onClick={() => void save(text)}
-            style={{ height: 28, padding: "0 14px", borderRadius: 6, fontSize: 12, fontWeight: 600, border: "none", background: "var(--primary)", color: "var(--color-on-fill)", cursor: saving || !dirty ? "not-allowed" : "pointer", opacity: saving || !dirty ? 0.5 : 1 }}>
+          </Button>
+          <Button variant="primary" size="sm" disabled={saving || !dirty || !text.trim()} onClick={() => void save(text)}>
             {saving ? "저장 중…" : "저장"}
-          </button>
+          </Button>
         </span>
       </div>
     </div>

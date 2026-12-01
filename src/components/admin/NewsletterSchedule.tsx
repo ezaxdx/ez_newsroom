@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { CalendarClock, X } from "lucide-react";
+import { Button } from "@/components/admin/ui";
 
 type Schedule = {
   id: string; scheduled_at: string; status: string; cursor: number; cancel_requested: boolean; error: string | null;
@@ -171,17 +172,13 @@ export default function NewsletterSchedule({ html, vol, subject, editorial, feat
 
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <span style={{ fontSize: 12, fontWeight: 600, marginRight: 4 }}>발송 시각 (한국시간)</span>
-        <input aria-label="예약 발송 날짜" type="date" value={date} onChange={(e) => setDate(e.target.value)}
-          style={{ height: 34, padding: "0 10px", borderRadius: 6, fontSize: 13, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }} />
-        <select aria-label="예약 발송 시각" value={time} onChange={(e) => setTime(e.target.value)}
-          style={{ height: 34, padding: "0 10px", borderRadius: 6, fontSize: 13, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }}>
+        <input aria-label="예약 발송 날짜" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="adm-input" />
+        <select aria-label="예약 발송 시각" value={time} onChange={(e) => setTime(e.target.value)} className="adm-input">
           {TIMES.map((t) => <option key={t} value={t}>{timeLabel(t)}</option>)}
         </select>
-        <button type="button" disabled={busy || !!blockReason} onClick={() => void act()}
-          style={{ marginLeft: "auto", height: 34, padding: "0 18px", borderRadius: 6, border: "none", fontSize: 13, fontWeight: 600, background: "var(--primary)", color: "var(--color-on-fill)",
-            cursor: busy || blockReason ? "not-allowed" : "pointer", opacity: busy || blockReason ? 0.4 : 1 }}>
+        <Button variant="primary" disabled={busy || !!blockReason} onClick={() => void act()} style={{ marginLeft: "auto" }}>
           예약 확정
-        </button>
+        </Button>
       </div>
       {blockReason && <p style={{ margin: "8px 0 0", fontSize: 12, color: "var(--on-surface-variant)" }}>{blockReason}</p>}
       {error && <p role="alert" style={{ margin: "8px 0 0", fontSize: 12, color: "var(--color-danger-fg)" }}>{error}</p>}

@@ -8,6 +8,7 @@ import {
   CARD_W, CARD_H, CARD_RATIO, judgeImage, effectiveCrop, yearWarning, axisOf,
   type ImageMeta, type ImageSource, type ImageJudgement,
 } from "@/lib/event-image-shared";
+import { Button } from "@/components/admin/ui";
 
 type Pick = {
   id: string; event_name: string; start_date: string; end_date: string | null; venue: string | null; website: string | null;
@@ -330,10 +331,8 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
               </label>
             </div>
             <div style={{ display: "flex", gap: 4, marginBottom: 8 }}>
-              <input
-                type="text" value={urlInput} onChange={(e) => setUrlInput(e.target.value)} placeholder="이미지 주소(.jpg/.png)"
-                onKeyDown={(e) => { if (e.key === "Enter" && urlInput.trim()) void loadImage(p, urlInput.trim(), "manual"); }}
-                style={{ flex: 1, minWidth: 0, height: 28, padding: "0 8px", borderRadius: 6, fontSize: 12, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)", outline: "none" }}
+              <input type="text" value={urlInput} onChange={(e) => setUrlInput(e.target.value)} placeholder="이미지 주소(.jpg/.png)"
+                onKeyDown={(e) => { if (e.key === "Enter" && urlInput.trim()) void loadImage(p, urlInput.trim(), "manual"); }} className="adm-input" style={{ flex: 1, minWidth: 0 }}
               />
               <button type="button" style={btn()} disabled={!urlInput.trim()} onClick={() => void loadImage(p, urlInput.trim(), "manual")}>불러오기</button>
             </div>
@@ -345,15 +344,14 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
                 {cands.items.length > 0 && (
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
                     {cands.items.map((c) => (
-                      <button key={c.url} type="button" onClick={() => void loadImage(p, c.url, c.source)}
-                        style={{ border: "1px solid var(--surface-container-highest)", borderRadius: 6, padding: 4, background: "var(--surface-container-lowest)", cursor: "pointer", textAlign: "left" }}>
+                      <Button key={c.url} onClick={() => void loadImage(p, c.url, c.source)} style={{ textAlign: "left" }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={thumbUrl(c.url, null)} alt="" style={{ width: "100%", aspectRatio: `${CARD_W} / ${CARD_H}`, objectFit: "cover", borderRadius: 3, display: "block", background: "var(--surface-container)" }} />
                         <span style={{ display: "block", marginTop: 3, fontSize: 10.5, color: "var(--on-surface-variant)", lineHeight: 1.4 }}>
                           {SOURCE_LABEL[c.source]} · {c.w}px
                           {c.source === "news" && <span style={{ color: "var(--color-warning-fg)" }}> · 출처 확인</span>}
                         </span>
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 )}

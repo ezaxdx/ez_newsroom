@@ -3,6 +3,7 @@
 // 이번 호 만들기 아래 바 — 지금 미리보기를 최대 5명에게만 먼저 보내 보는 테스트 발송
 import { useState } from "react";
 import { Send, X } from "lucide-react";
+import { Button } from "@/components/admin/ui";
 
 const STORAGE_KEY = "newsletter-test-send-to";
 const MAX = 5;
@@ -43,15 +44,13 @@ export default function NewsletterTestSend({ html, subject, disabled }: { html: 
 
   return (
     <div style={{ position: "relative" }}>
-      <button type="button" aria-expanded={open}
+      <Button aria-expanded={open}
         onClick={() => {
           if (!open && !to) { try { setTo(localStorage.getItem(STORAGE_KEY) ?? ""); } catch { /* 저장소를 못 써도 입력은 가능 */ } }
           setOpen((o) => !o); setResults(null); setError("");
-        }}
-        style={{ display: "flex", alignItems: "center", gap: 6, height: 34, padding: "0 14px", borderRadius: 6, fontSize: 13, fontWeight: 600, whiteSpace: "nowrap", cursor: "pointer",
-          border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }}>
+        }}>
         <Send size={13} /> 테스트 발송
-      </button>
+      </Button>
       {open && (
         <div style={{ position: "absolute", bottom: "calc(100% + 8px)", right: 0, width: 440, maxWidth: "85vw", zIndex: 30, padding: 14, borderRadius: 10,
           background: "var(--surface-container-lowest)", border: "1px solid var(--surface-container-highest)",
@@ -65,16 +64,12 @@ export default function NewsletterTestSend({ html, subject, disabled }: { html: 
           </div>
           <p style={{ margin: "0 0 10px", fontSize: 12, color: "var(--on-surface-variant)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>지금 미리보기를 입력한 주소로만 보내요. 발송 이력에는 남지 않아요.</p>
           <textarea value={to} onChange={(e) => setTo(e.target.value)} rows={2}
-            placeholder={`받을 이메일 주소 (여러 명은 쉼표나 줄바꿈으로 구분, 최대 ${MAX}명)`}
-            style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", borderRadius: 6, fontSize: 13, lineHeight: 1.5, resize: "vertical",
-              border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-low)", color: "var(--on-surface)", fontFamily: "inherit" }} />
+            placeholder={`받을 이메일 주소 (여러 명은 쉼표나 줄바꿈으로 구분, 최대 ${MAX}명)`} className="adm-input" style={{ width: "100%" }} />
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 8 }}>
             <span style={{ fontSize: 12, color: list.length > MAX ? "var(--color-danger-fg)" : "var(--on-surface-variant)" }}>{list.length}명</span>
-            <button type="button" onClick={() => void send()} disabled={cannot}
-              style={{ height: 32, padding: "0 14px", borderRadius: 6, border: "none", fontSize: 13, fontWeight: 600, background: "var(--primary)", color: "var(--color-on-fill)",
-                cursor: cannot ? "not-allowed" : "pointer", opacity: cannot ? 0.4 : 1 }}>
+            <Button variant="primary" onClick={() => void send()} disabled={cannot}>
               {busy ? "보내는 중…" : list.length > 1 ? `${list.length}명에게 보내기` : "보내기"}
-            </button>
+            </Button>
           </div>
           {reason && <p style={{ margin: "8px 0 0", fontSize: 12, color: "var(--on-surface-variant)" }}>{reason}</p>}
           {error && <p role="alert" style={{ margin: "8px 0 0", fontSize: 12, color: "var(--color-danger-fg)" }}>{error}</p>}
