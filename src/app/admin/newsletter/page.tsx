@@ -6,6 +6,7 @@ import NewsletterSchedule from "@/components/admin/NewsletterSchedule";
 import NewsletterTestSend from "@/components/admin/NewsletterTestSend";
 import HelpPanel, { HelpTrigger, Section, Item, Indent, Note } from "@/components/admin/HelpPanel";
 import SectionInfoModal from "@/components/admin/SectionInfoModal";
+import { Tabs } from "@/components/admin/ui";
 import PickImagePanel from "@/components/admin/PickImagePanel";
 import CropCriteriaCard from "@/components/admin/CropCriteriaCard";
 import SettingsCard from "@/components/admin/SettingsCard";
@@ -1200,20 +1201,6 @@ export default function NewsletterPage() {
     }
   }
 
-  const tabStyle = (t: Tab): React.CSSProperties => ({
-    padding: "8px 16px",
-    borderRadius: "6px 6px 0 0",
-    border: "none",
-    cursor: "pointer",
-    fontWeight: tab === t ? 700 : 400,
-    fontSize: "14px",
-    whiteSpace: "nowrap",
-    flexShrink: 0,
-    background: tab === t ? "var(--surface-container)" : "transparent",
-    color: tab === t ? "var(--on-surface)" : "var(--on-surface-variant)",
-    borderBottom: tab === t ? "2px solid var(--primary)" : "2px solid transparent",
-    transition: "all 0.15s",
-  });
 
   const cardStyle: React.CSSProperties = {
     background: "var(--surface-container-lowest)",
@@ -1231,17 +1218,21 @@ export default function NewsletterPage() {
       </h1>
 
       {/* Tabs (좁은 화면에서 가로 스크롤) */}
-      <div style={{ display: "flex", gap: 4, marginBottom: 0, borderBottom: "1px solid var(--surface-container-highest)", overflowX: "auto" }}>
-        <button style={tabStyle("send")} onClick={() => setTab("send")}>이번 호 만들기</button>
-        <button style={tabStyle("history")} onClick={() => setTab("history")}>이력</button>
-        <button style={tabStyle("subscribers")} onClick={() => setTab("subscribers")}>수신자</button>
-        <button style={tabStyle("settings")} onClick={() => setTab("settings")}>
-          설정
-          {(gmailStatus === "disconnected" || gmailStatus === "expired") && (
-            <span title="Gmail 연동이 필요해요" style={{ marginLeft: 5, display: "inline-block", width: 6, height: 6, borderRadius: "50%", background: "var(--color-danger)", verticalAlign: "middle" }} />
-          )}
-        </button>
-      </div>
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        items={[
+          { key: "send", label: "이번 호 만들기" },
+          { key: "history", label: "이력" },
+          { key: "subscribers", label: "수신자" },
+          {
+            key: "settings", label: "설정",
+            badge: (gmailStatus === "disconnected" || gmailStatus === "expired")
+              ? <span title="Gmail 연동이 필요해요" style={{ display: "inline-block", width: 6, height: 6, borderRadius: "50%", background: "var(--color-danger)" }} />
+              : undefined,
+          },
+        ]}
+      />
 
       <div style={{ paddingTop: 20 }}>
         {/* ── SEND TAB (이번 호 만들기) ── */}

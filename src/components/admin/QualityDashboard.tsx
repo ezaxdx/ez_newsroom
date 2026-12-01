@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ExternalLink, Check, X, AlertTriangle, Star, MoreHorizontal } from "lucide-react";
 import { NewsItem } from "@/lib/types";
 import HelpPanel, { HelpTrigger, Section, Step, Item, Indent, Note, Def } from "@/components/admin/HelpPanel";
+import { Tabs, Badge } from "@/components/admin/ui";
 import { useTabParam } from "@/lib/useTabParam";
 import EventChangesPanel from "@/components/admin/EventChangesPanel";
 import EventCollectBar from "@/components/admin/EventCollectBar";
@@ -1804,11 +1805,7 @@ export default function QualityDashboard({ news, events }: Props) {
   const tab = ["overview", "issues", "audit", "events"].includes(rawTab) ? rawTab : "overview";   // 예전 주소(tab=news)는 현황으로
   const issueCount = useMemo(() => news.filter((n) => issuesOf(n).length > 0).length, [news]);
   const auditSummary = useMemo(() => summarizeAudit(news), [news]);
-  const badge = (n: number, tone: "danger" | "warning" | "mute") => n > 0 && (
-    <span style={{ marginLeft: 6, padding: "0 7px", borderRadius: 10, fontSize: 11, fontWeight: 700,
-      background: tone === "danger" ? "var(--color-danger-bg)" : tone === "warning" ? "var(--color-warning-bg)" : "var(--surface-container-high)",
-      color: tone === "danger" ? "var(--color-danger-fg)" : tone === "warning" ? "var(--color-warning-fg)" : "var(--on-surface-variant)" }}>{n}</span>
-  );
+  const badge = (n: number, tone: "danger" | "warning" | "neutral") => n > 0 && <Badge tone={tone}>{n}</Badge>;
   return (
     <div style={{ padding: 32, maxWidth: 1280 }}>
       <div style={{ marginBottom: 20 }}>
@@ -1819,31 +1816,17 @@ export default function QualityDashboard({ news, events }: Props) {
       </div>
 
       {/* 탭 */}
-      <div style={{ display: "flex", gap: 4, marginBottom: 24, overflowX: "auto",
-        borderBottom: "1px solid var(--surface-container-high)", paddingBottom: 0 }}>
-        {([
-          { key: "overview", label: "뉴스 현황", extra: null as React.ReactNode },
-          { key: "issues", label: "뉴스 점검 필요", extra: badge(issueCount, "danger") },
-          { key: "audit", label: "콘텐츠 품질 감사", extra: auditSummary.byKind.fix.length > 0 ? badge(auditSummary.byKind.fix.length, "warning") : badge(auditSummary.unauditedCount, "mute") },
-          { key: "events", label: "행사 관리", extra: null as React.ReactNode },
-        ]).map(({ key, label, extra }) => (
-          <button
-            key={key}
-            onClick={() => setTab(key)}
-            style={{
-              padding: "8px 16px", border: "none", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0,
-              fontSize: "0.82rem", fontWeight: tab === key ? 700 : 500,
-              background: "transparent",
-              color: tab === key ? "var(--on-surface)" : "var(--on-surface-variant)",
-              borderBottom: `2px solid ${tab === key ? "var(--on-surface)" : "transparent"}`,
-              marginBottom: -1,
-              transition: "all 0.15s",
-            }}
-          >
-            {label}{extra}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        className="mb-6"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { key: "overview", label: "뉴스 현황" },
+          { key: "issues", label: "뉴스 점검 필요", badge: badge(issueCount, "danger") },
+          { key: "audit", label: "콘텐츠 품질 감사", badge: auditSummary.byKind.fix.length > 0 ? badge(auditSummary.byKind.fix.length, "warning") : badge(auditSummary.unauditedCount, "neutral") },
+          { key: "events", label: "행사 관리" },
+        ]}
+      />
 
       {tab === "events" ? <EventsTab initialEvents={events} /> : <NewsTab news={news} view={tab as "overview" | "issues" | "audit"} />}
 

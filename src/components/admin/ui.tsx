@@ -7,6 +7,16 @@ import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { MoreHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+/* ── 페이지 머리말 — 제목 + 한 줄 설명 + 제목 옆 ? 도움말(help 에 HelpTrigger 를 넘김) ── */
+export function PageHeader({ title, desc, help }: { title: string; desc?: ReactNode; help?: ReactNode }) {
+  return (
+    <div className="adm-page-head">
+      <h1 className="adm-page-title">{title}{help}</h1>
+      {desc && <p className="adm-page-desc">{desc}</p>}
+    </div>
+  );
+}
+
 /* ── 버튼 ── */
 export function Button({ variant = "secondary", size = "md", icon, className, type = "button", ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "secondary" | "ghost" | "danger";
@@ -40,6 +50,21 @@ export function Segmented<T extends string>({ value, options, onChange }: {
     <div className="adm-seg" role="group">
       {options.map(([key, label]) => (
         <button key={key} type="button" aria-pressed={value === key} onClick={() => onChange(key)}>{label}</button>
+      ))}
+    </div>
+  );
+}
+
+/* ── 탭 — 화면 상단 밑줄형. badge 에는 건수 Badge 나 점 같은 표시를 넘긴다 ── */
+export function Tabs<T extends string>({ value, onChange, items, className }: {
+  value: T; onChange: (v: T) => void; items: readonly { key: T; label: ReactNode; badge?: ReactNode }[]; className?: string;
+}) {
+  return (
+    <div className={cn("adm-tabs", className)} role="tablist">
+      {items.map(({ key, label, badge }) => (
+        <button key={key} type="button" role="tab" aria-selected={value === key} className="adm-tab" onClick={() => onChange(key)}>
+          {label}{badge}
+        </button>
       ))}
     </div>
   );

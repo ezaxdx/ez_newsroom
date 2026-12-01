@@ -417,13 +417,10 @@ export default function SettingsPage() {
       {/* ── 카테고리 ── */}
       <p style={{ ...label, margin: "20px 0 8px" }}>카테고리 — 뉴스룸 상단 메뉴에 이 순서로 보여요</p>
       <div style={{ background: "var(--surface-container-lowest)", border: "1px solid var(--surface-container-highest)", borderRadius: 10, marginBottom: 12 }}>
-        <div style={{ display: "flex", alignItems: "flex-end", gap: 2, padding: "8px 12px 0", borderBottom: "1px solid var(--surface-container-high)", overflowX: "auto" }}>
+        <div className="adm-tabs" role="tablist" style={{ alignItems: "flex-end", padding: "8px 12px 0" }}>
           {navCategories.map((cat) => (
-            <button key={cat} type="button"
-              onClick={() => { setActiveTab(cat); setNewKeyword(""); setAddingPreset(false); }}
-              style={{ flexShrink: 0, padding: "7px 14px", fontSize: 13, background: "none", border: "none", cursor: "pointer",
-                fontWeight: tab === cat ? 600 : 400, color: tab === cat ? "var(--on-surface)" : "var(--on-surface-variant)",
-                borderBottom: `2px solid ${tab === cat ? "var(--on-surface)" : "transparent"}` }}>
+            <button key={cat} type="button" role="tab" aria-selected={tab === cat} className="adm-tab"
+              onClick={() => { setActiveTab(cat); setNewKeyword(""); setAddingPreset(false); }}>
               {cat}
             </button>
           ))}

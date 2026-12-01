@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { Loader2, Sparkles, ExternalLink, CheckCircle2 } from "lucide-react";
 import HelpPanel, { HelpTrigger, Section, Item, Def } from "@/components/admin/HelpPanel";
+import { Tabs } from "@/components/admin/ui";
 import { useTabParam } from "@/lib/useTabParam";
 
 type Tab = "ai" | "manual";
@@ -207,16 +208,7 @@ export default function NewArticlePage() {
       <h1 className="text-xl font-bold tracking-tight m-0 flex items-center gap-2" style={{ marginBottom: 16 }}>기사 작성 <HelpTrigger onClick={() => setHelpOpen(true)} /></h1>
 
       {/* 탭 */}
-      <div style={{ display: "flex", gap: 4, borderBottom: "1px solid var(--surface-container-highest)", marginBottom: 16 }}>
-        {(["ai", "manual"] as const).map((t) => (
-          <button key={t} type="button" onClick={() => setTab(t)}
-            style={{ padding: "8px 14px", fontSize: 14, background: "none", border: "none", cursor: "pointer",
-              fontWeight: tab === t ? 600 : 400, color: tab === t ? "var(--on-surface)" : "var(--on-surface-variant)",
-              borderBottom: `2px solid ${tab === t ? "var(--on-surface)" : "transparent"}`, marginBottom: -1 }}>
-            {t === "ai" ? "AI로 만들기" : "직접 쓰기"}
-          </button>
-        ))}
-      </div>
+      <Tabs className="mb-4" value={tab} onChange={setTab} items={[{ key: "ai", label: "AI로 만들기" }, { key: "manual", label: "직접 쓰기" }]} />
 
       {/* 한 줄 설정 바 — 카테고리 · 독자 레벨 · (AI) 원문 URL */}
       <div style={{ ...cardBox, padding: "12px 14px", marginBottom: 16 }}>

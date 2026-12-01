@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import PopupManager from "@/components/admin/PopupManager";
+import { PageHeader } from "@/components/admin/ui";
 import HelpPanel, { HelpTrigger, Section, Def } from "@/components/admin/HelpPanel";
 
 const GUIDE: { term: string; body: string }[] = [
@@ -17,12 +18,11 @@ export default function PopupsPage() {
   const [helpOpen, setHelpOpen] = useState(false);
   return (
     <div className="p-8" style={{ maxWidth: 1280 }}>
-      <div className="mb-6">
-        <h1 className="text-xl font-bold tracking-tight m-0 flex items-center gap-2">팝업 관리 <HelpTrigger onClick={() => setHelpOpen(true)} /></h1>
-        <p className="text-sm m-0 mt-0.5" style={{ color: "var(--on-surface-variant)" }}>
-          뉴스룸에 노출되는 이벤트·공지 배너를 등록하고 노출 페이지·게시기간을 관리합니다
-        </p>
-      </div>
+      <PageHeader
+        title="팝업 관리"
+        desc="뉴스룸에 노출되는 이벤트·공지 배너를 등록하고 노출 페이지·게시기간을 관리합니다"
+        help={<HelpTrigger onClick={() => setHelpOpen(true)} />}
+      />
       <PopupManager />
 
       <HelpPanel title="팝업 관리 가이드" open={helpOpen} onOpenChange={setHelpOpen}>
