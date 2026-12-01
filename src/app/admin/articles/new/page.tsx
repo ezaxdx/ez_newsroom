@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { Loader2, Sparkles, ExternalLink, CheckCircle2 } from "lucide-react";
 import HelpPanel, { HelpTrigger, Section, Item, Def } from "@/components/admin/HelpPanel";
-import { Tabs } from "@/components/admin/ui";
+import { Tabs, Button, Chip, PageHeader } from "@/components/admin/ui";
 import { useTabParam } from "@/lib/useTabParam";
 
 type Tab = "ai" | "manual";
@@ -68,21 +68,6 @@ const LEVEL_META: Record<string, { audience: string; tone: string; tips: string[
     tips: ["산업 구조 변화와 경쟁 구도까지 분석", "인과관계와 데이터 중심으로 작성", "\"다음 스텝은 무엇인가\" 전략 시사점 필수"],
   },
 };
-
-const fieldStyle: React.CSSProperties = {
-  background: "var(--surface-container-lowest)",
-  border: "1px solid var(--surface-container-highest)",
-  borderRadius: 6,
-  color: "var(--on-surface)",
-  padding: "9px 12px",
-  fontSize: 14,
-  width: "100%",
-  outline: "none",
-  boxSizing: "border-box",
-  fontFamily: "inherit",
-};
-const labelStyle: React.CSSProperties = { fontSize: 12, fontWeight: 600, color: "var(--on-surface-variant)" };
-const cardBox: React.CSSProperties = { background: "var(--surface-container-lowest)", border: "1px solid var(--surface-container-highest)", borderRadius: 12 };
 
 /* ── Main page ── */
 export default function NewArticlePage() {
@@ -205,31 +190,22 @@ export default function NewArticlePage() {
         .level-tip:hover .level-tip-body, .level-tip:focus-within .level-tip-body { display: block; }
       `}</style>
 
-      <h1 className="text-xl font-bold tracking-tight m-0 flex items-center gap-2" style={{ marginBottom: 16 }}>기사 작성 <HelpTrigger onClick={() => setHelpOpen(true)} /></h1>
+      <PageHeader title="기사 작성" desc="AI로 만들거나 직접 써서 기사를 개별 등록합니다" help={<HelpTrigger onClick={() => setHelpOpen(true)} />} />
 
       {/* 탭 */}
       <Tabs className="mb-4" value={tab} onChange={setTab} items={[{ key: "ai", label: "AI로 만들기" }, { key: "manual", label: "직접 쓰기" }]} />
 
       {/* 한 줄 설정 바 — 카테고리 · 독자 레벨 · (AI) 원문 URL */}
-      <div style={{ ...cardBox, padding: "12px 14px", marginBottom: 16 }}>
+      <div className="adm-card" style={{ padding: "12px 14px", marginBottom: 16 }}>
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-          <select aria-label="카테고리" value={fields.category} onChange={(e) => update({ category: e.target.value })} style={{ ...fieldStyle, width: "auto", flexShrink: 0 }}>
+          <select aria-label="카테고리" value={fields.category} onChange={(e) => update({ category: e.target.value })} className="adm-input adm-input--auto" style={{ flexShrink: 0 }}>
             {categories.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
 
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-            {LEVELS.map((l) => (
-              <button key={l} type="button" onClick={() => update({ level: l })}
-                style={{ padding: "5px 12px", borderRadius: 20, fontSize: 12, cursor: "pointer",
-                  border: `1px solid ${fields.level === l ? "var(--on-surface)" : "var(--surface-container-highest)"}`,
-                  background: fields.level === l ? "var(--on-surface)" : "var(--surface-container-lowest)",
-                  color: fields.level === l ? "var(--surface-container-lowest)" : "var(--on-surface)" }}>
-                {l}
-              </button>
-            ))}
+            {LEVELS.map((l) => <Chip key={l} active={fields.level === l} onClick={() => update({ level: l })}>{l}</Chip>)}
             <span className="level-tip" tabIndex={0} aria-label="독자 레벨 안내">
-              <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 20, height: 20, borderRadius: "50%", fontSize: 11, fontWeight: 700, cursor: "help",
-                background: "var(--surface-container-high)", color: "var(--on-surface-variant)", border: "1px solid var(--surface-container-highest)" }}>?</span>
+              <span className="adm-help-trigger" style={{ cursor: "help" }}>?</span>
               <span className="level-tip-body" role="tooltip">
                 {LEVELS.map((l) => (
                   <span key={l} style={{ display: "block", marginBottom: 8, opacity: fields.level === l ? 1 : 0.65 }}>
@@ -246,13 +222,11 @@ export default function NewArticlePage() {
             <>
               <input type="url" value={aiUrl} onChange={(e) => setAiUrl(e.target.value)} onKeyDown={(e) => e.key === "Enter" && handleGenerate()}
                 placeholder="원문 URL (https://...) — 입력하면 AI가 원문을 분석해 이 레벨에 맞게 작성해요" aria-label="원문 URL"
-                style={{ ...fieldStyle, flex: 1, minWidth: 220, width: "auto" }} />
-              <button type="button" onClick={handleGenerate} disabled={aiLoading || !aiUrl.trim()}
-                style={{ display: "inline-flex", alignItems: "center", gap: 6, height: 38, padding: "0 16px", borderRadius: 6, border: "none", fontSize: 14, fontWeight: 600, flexShrink: 0,
-                  background: "var(--primary)", color: "var(--color-on-fill)", cursor: aiLoading || !aiUrl.trim() ? "not-allowed" : "pointer", opacity: aiLoading || !aiUrl.trim() ? 0.5 : 1 }}>
+                className="adm-input" style={{ flex: 1, minWidth: 220 }} />
+              <Button variant="primary" onClick={handleGenerate} disabled={aiLoading || !aiUrl.trim()} style={{ flexShrink: 0 }}>
                 {aiLoading ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
                 {aiLoading ? "생성 중..." : "AI 생성"}
-              </button>
+              </Button>
             </>
           )}
         </div>
@@ -263,7 +237,7 @@ export default function NewArticlePage() {
             <ExternalLink size={11} /> 원문 열어 보기
           </a>
         )}
-        {aiError && <p role="alert" style={{ margin: "8px 0 0", fontSize: 12, padding: "6px 10px", borderRadius: 6, background: "var(--color-danger-bg)", color: "var(--color-danger-fg)" }}>{aiError}</p>}
+        {aiError && <p role="alert" className="adm-notice" style={{ margin: "8px 0 0", background: "var(--color-danger-bg)", color: "var(--color-danger-fg)" }}>{aiError}</p>}
         {aiGenerated && (
           <p style={{ margin: "8px 0 0", fontSize: 12, display: "flex", alignItems: "center", gap: 6, color: "var(--color-success-fg)" }}>
             <CheckCircle2 size={13} /> AI 생성 완료 ({fields.level} 수준){fields.quality_score != null ? ` · 품질 점수 ${fields.quality_score}점` : ""} — 아래에서 내용을 검토·수정하세요.
@@ -274,45 +248,45 @@ export default function NewArticlePage() {
       {showForm && (
         <div className="article-grid">
           {/* 입력 폼 */}
-          <div style={{ ...cardBox, padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
-            <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <span style={labelStyle}>제목</span>
-              <input type="text" value={fields.title} onChange={(e) => update({ title: e.target.value })} placeholder="기사 제목" style={fieldStyle} />
+          <div className="adm-card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
+            <label className="adm-field">
+              <span className="adm-field__label">제목</span>
+              <input type="text" value={fields.title} onChange={(e) => update({ title: e.target.value })} placeholder="기사 제목" className="adm-input" />
             </label>
 
-            <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <span style={{ ...labelStyle, display: "flex" }}>
+            <label className="adm-field">
+              <span className="adm-field__label" style={{ display: "flex" }}>
                 요약
                 <span style={{ marginLeft: "auto", fontWeight: 400, color: summaryLen > SUMMARY_MAX ? "var(--color-danger-fg)" : "var(--on-surface-variant)" }}>{summaryLen} / {SUMMARY_MAX}자</span>
               </span>
-              <textarea rows={3} value={fields.summary_short} onChange={(e) => update({ summary_short: e.target.value })} placeholder="2~3문장 요약" style={{ ...fieldStyle, resize: "vertical" }} />
+              <textarea rows={3} value={fields.summary_short} onChange={(e) => update({ summary_short: e.target.value })} placeholder="2~3문장 요약" className="adm-input" />
             </label>
 
-            <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <span style={labelStyle}>상세 내용</span>
-              <textarea rows={9} value={fields.content_long} onChange={(e) => update({ content_long: e.target.value })} placeholder="상세 분석 내용" style={{ ...fieldStyle, resize: "vertical" }} />
+            <label className="adm-field">
+              <span className="adm-field__label">상세 내용</span>
+              <textarea rows={9} value={fields.content_long} onChange={(e) => update({ content_long: e.target.value })} placeholder="상세 분석 내용" className="adm-input" />
             </label>
 
-            <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <span style={labelStyle}>시사점</span>
-              <textarea rows={4} value={fields.implications} onChange={(e) => update({ implications: e.target.value })} placeholder="업계 담당자를 위한 실행 가능한 인사이트" style={{ ...fieldStyle, resize: "vertical" }} />
+            <label className="adm-field">
+              <span className="adm-field__label">시사점</span>
+              <textarea rows={4} value={fields.implications} onChange={(e) => update({ implications: e.target.value })} placeholder="업계 담당자를 위한 실행 가능한 인사이트" className="adm-input" />
             </label>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 12 }}>
-              <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <span style={labelStyle}>원문 URL</span>
-                <input type="url" value={fields.original_url} onChange={(e) => update({ original_url: e.target.value })} placeholder="https://..." style={fieldStyle} />
+              <label className="adm-field">
+                <span className="adm-field__label">원문 URL</span>
+                <input type="url" value={fields.original_url} onChange={(e) => update({ original_url: e.target.value })} placeholder="https://..." className="adm-input" />
               </label>
-              <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <span style={labelStyle}>이미지 URL (선택)</span>
-                <input type="url" value={fields.image_url} onChange={(e) => update({ image_url: e.target.value })} placeholder="https://..." style={fieldStyle} />
+              <label className="adm-field">
+                <span className="adm-field__label">이미지 URL (선택)</span>
+                <input type="url" value={fields.image_url} onChange={(e) => update({ image_url: e.target.value })} placeholder="https://..." className="adm-input" />
               </label>
             </div>
           </div>
 
           {/* 미리보기 — 뉴스룸에 이렇게 보여요 */}
           <div className="article-side">
-            <div style={{ ...cardBox, padding: 14 }}>
+            <div className="adm-card" style={{ padding: 14 }}>
               <p style={{ margin: "0 0 10px", fontSize: 13, fontWeight: 700 }}>
                 미리보기 <span style={{ fontWeight: 400, color: "var(--on-surface-variant)" }}>· 뉴스룸에 이렇게 보여요</span>
               </p>
@@ -329,9 +303,7 @@ export default function NewArticlePage() {
                   {fields.image_url.trim() ? "이미지를 불러오지 못했어요" : "이미지 URL을 넣으면 여기에 보여요"}
                 </div>
               )}
-              <span style={{ display: "inline-block", padding: "1px 8px", borderRadius: 4, fontSize: 11, fontWeight: 600, background: "var(--surface-container-high)", color: "var(--on-surface-variant)" }}>
-                {fields.category} · {fields.level}
-              </span>
+              <span className="adm-badge">{fields.category} · {fields.level}</span>
               <p style={{ margin: "8px 0 4px", fontSize: 15, fontWeight: 600, lineHeight: 1.4 }}>{fields.title.trim() || "제목이 여기에 보여요"}</p>
               <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: "var(--on-surface-variant)" }}>{fields.summary_short.trim() || "요약이 여기에 보여요."}</p>
               {meta && <p style={{ margin: "10px 0 0", fontSize: 11, color: "var(--on-surface-variant)" }}>독자: {meta.audience}</p>}
@@ -341,7 +313,7 @@ export default function NewArticlePage() {
       )}
 
       {collect && (
-        <div className="mt-4 p-4 rounded-lg text-sm" style={{ ...cardBox, borderRadius: 8, color: "var(--on-surface)" }}>
+        <div className="adm-card mt-4 p-4 text-sm">
           <p className="m-0 mb-1 font-semibold">{fields.category === "EZPMP" ? "저장됐습니다" : "이 기사는 좋은 기사 예시로 학습됐습니다"}</p>
           <p className="m-0 mb-3 text-xs" style={{ color: "var(--on-surface-variant)" }}>
             {collect.status === "discarded"
@@ -349,11 +321,9 @@ export default function NewArticlePage() {
               : `이 매체(${collect.host})를 직접 수집하는 소스가 없습니다. 키워드 검색으로 잡히지 않으면 비슷한 기사도 수집되지 않으니, 자주 쓰는 매체라면 소스 관리에서 추가해 주세요.`}
           </p>
           <div className="flex gap-2">
-            <button onClick={() => router.push("/admin")} className="h-9 px-4 rounded-md text-xs font-semibold"
-              style={{ background: "var(--primary)", color: "var(--color-on-fill)", border: "none", cursor: "pointer" }}>큐레이션 보드로</button>
+            <Button variant="primary" onClick={() => router.push("/admin")}>큐레이션 보드로</Button>
             {collect.status === "no_source" && (
-              <button onClick={() => router.push("/admin/rss")} className="h-9 px-4 rounded-md text-xs font-semibold"
-                style={{ background: "var(--surface-container-highest)", color: "var(--on-surface)", border: "none", cursor: "pointer" }}>소스 관리로</button>
+              <Button onClick={() => router.push("/admin/rss")}>소스 관리로</Button>
             )}
           </div>
         </div>
@@ -361,11 +331,10 @@ export default function NewArticlePage() {
 
       {/* 아래 고정 바 — 저장 전 확인 + 저장 */}
       {showForm && (
-        <div style={{ position: "sticky", bottom: 0, zIndex: 20, marginTop: 16, ...cardBox, borderRadius: 10, padding: "10px 14px", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <div className="adm-card" style={{ position: "sticky", bottom: 0, zIndex: 20, marginTop: 16, padding: "10px 14px", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <div style={{ position: "relative" }}>
-            <button type="button" onClick={() => setCheckOpen((o) => !o)} aria-expanded={checkOpen}
-              style={{ height: 32, padding: "0 12px", borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: "pointer", border: "1px solid var(--surface-container-highest)",
-                background: okCount === checks.length ? "var(--color-success-bg)" : "var(--color-warning-bg)",
+            <button type="button" className="adm-btn" onClick={() => setCheckOpen((o) => !o)} aria-expanded={checkOpen}
+              style={{ background: okCount === checks.length ? "var(--color-success-bg)" : "var(--color-warning-bg)", borderColor: "transparent",
                 color: okCount === checks.length ? "var(--color-success-fg)" : "var(--color-warning-fg)" }}>
               저장 전 확인 {okCount}/{checks.length} {checkOpen ? "▾" : "▴"}
             </button>
@@ -382,16 +351,8 @@ export default function NewArticlePage() {
           {saveError && <span role="alert" style={{ fontSize: 12, color: "var(--color-danger-fg)" }}>{saveError}</span>}
 
           <span style={{ marginLeft: "auto", display: "inline-flex", gap: 8 }}>
-            <button type="button" onClick={() => handleSave(false)} disabled={saving || saved}
-              style={{ height: 36, padding: "0 16px", borderRadius: 6, fontSize: 14, fontWeight: 600, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)",
-                cursor: saving || saved ? "not-allowed" : "pointer", opacity: saving || saved ? 0.5 : 1 }}>
-              대기열에 저장
-            </button>
-            <button type="button" onClick={handlePublish} disabled={saving || saved}
-              style={{ height: 36, padding: "0 18px", borderRadius: 6, fontSize: 14, fontWeight: 600, border: "none", background: "var(--primary)", color: "var(--color-on-fill)",
-                cursor: saving || saved ? "not-allowed" : "pointer", opacity: saving || saved ? 0.5 : 1 }}>
-              {saving ? "저장 중..." : saved ? "저장 완료 ✓" : "바로 발행"}
-            </button>
+            <Button size="lg" onClick={() => handleSave(false)} disabled={saving || saved}>대기열에 저장</Button>
+            <Button size="lg" variant="primary" onClick={handlePublish} disabled={saving || saved}>{saving ? "저장 중..." : saved ? "저장 완료 ✓" : "바로 발행"}</Button>
           </span>
         </div>
       )}
