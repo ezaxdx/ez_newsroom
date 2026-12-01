@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ExternalLink, Check, X, AlertTriangle, Star } from "lucide-react";
 import { NewsItem } from "@/lib/types";
 import HelpPanel, { HelpTrigger, Section, Step, Item, Indent, Note, Def } from "@/components/admin/HelpPanel";
-import { Tabs, Badge, Button, Chip, Segmented, RowMenu, EmptyState, SectionHeader, StatStrip, Callout } from "@/components/admin/ui";
+import { Tabs, Badge, Button, Chip, Segmented, RowMenu, EmptyState, SectionHeader, StatStrip, Callout, Modal, Field } from "@/components/admin/ui";
 import { useTabParam } from "@/lib/useTabParam";
 import EventChangesPanel from "@/components/admin/EventChangesPanel";
 import EventCollectBar from "@/components/admin/EventCollectBar";
@@ -134,45 +134,19 @@ function DomainTooltip({ articles, color, label, onShowAll }: { articles: NewsIt
 }
 
 // ── 도메인 전체 기사 목록 모달 (호버 미리보기의 "전체보기") ──────────────
-function DomainListModal({ label, color, articles, onClose }: { label: string; color: string; articles: NewsItem[]; onClose: () => void }) {
+function DomainListModal({ label, articles, onClose }: { label: string; color: string; articles: NewsItem[]; onClose: () => void }) {
   return (
-    <div
-      onClick={onClose}
-      style={{
-        position: "fixed", inset: 0, zIndex: 100,
-        background: "rgba(26,28,29,0.4)",
-        display: "flex", alignItems: "center", justifyContent: "center", padding: 24,
-      }}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          width: "min(560px, 100%)", maxHeight: "80vh",
-          display: "flex", flexDirection: "column",
-          background: "var(--surface-container-lowest)", borderRadius: 12,
-          boxShadow: "0 20px 60px rgba(26,28,29,0.25)", overflow: "hidden",
-        }}
-      >
-        <div style={{
-          display: "flex", justifyContent: "space-between", alignItems: "center",
-          padding: "14px 18px", borderBottom: "1px solid var(--surface-container-high)", flexShrink: 0,
-        }}>
-          <p style={{ margin: 0, fontWeight: 700, fontSize: "var(--adm-fs-md)", color }}>{label} · {articles.length}건</p>
-          <button onClick={onClose} style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--on-surface-variant)", display: "flex" }}>
-            <X size={16} />
-          </button>
-        </div>
-        <div style={{ overflowY: "auto", padding: "4px 18px" }}>
-          {articles.map((a) => (
-            <div key={a.id} style={{ padding: "10px 0", borderBottom: "1px solid var(--surface-container-high)" }}>
-              <p style={{ margin: 0, fontSize: "var(--adm-fs-base)", color: "var(--on-surface)", lineHeight: 1.4 }}>{a.title}</p>
-              <p style={{ margin: "2px 0 6px", fontSize: "var(--adm-fs-xs)", color: "var(--on-surface-variant)" }}>{a.category}</p>
-              <DomainEditor item={a} />
-            </div>
-          ))}
-        </div>
+    <Modal title={`${label} · ${articles.length}건`} width={600} onClose={onClose}>
+      <div style={{ padding: "4px 0" }}>
+        {articles.map((a) => (
+          <div key={a.id} style={{ padding: "10px 0", borderBottom: "1px solid var(--adm-line)" }}>
+            <p style={{ margin: 0, fontSize: "var(--adm-fs-base)", color: "var(--on-surface)", lineHeight: 1.4 }}>{a.title}</p>
+            <p className="adm-sub" style={{ margin: "2px 0 6px" }}>{a.category}</p>
+            <DomainEditor item={a} />
+          </div>
+        ))}
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -950,57 +924,38 @@ function AddEventModal({ onAdd, onClose }: { onAdd: (row: EventRow) => void; onC
 
 
   return (
-        <div style={{
-          position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", zIndex: 999,
-          display: "flex", alignItems: "center", justifyContent: "center",
-        }}>
-          <div style={{ background: "var(--surface-container-lowest)", borderRadius: 12, padding: 24, width: 440, maxHeight: "85vh", overflowY: "auto", boxShadow: "0 8px 32px rgba(0,0,0,0.18)" }}>
-            <p style={{ margin: "0 0 6px", fontWeight: 700, fontSize: "var(--adm-fs-md)" }}>행사 추가</p>
-            <p style={{ margin: "0 0 14px", fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
-              여기서 추가한 행사는 자동으로 <b>공개</b> 상태가 되어 뉴스룸 행사 목록과 다음 뉴스레터에 동일하게 반영됩니다.
-            </p>
-            {([
-              { key: "event_name", label: "행사명 *", type: "text" },
-              { key: "venue", label: "센터 *", type: "text" },
-              { key: "start_date", label: "시작일 *", type: "date" },
-              { key: "end_date", label: "종료일", type: "date" },
-              { key: "organizer", label: "주최기관", type: "text" },
-              { key: "category", label: "카테고리", type: "text" },
-              { key: "website", label: "홈페이지 URL", type: "text" },
-            ] as const).map(({ key, label, type }) => (
-              <div key={key} style={{ marginBottom: 10 }}>
-                <label style={{ display: "block", fontSize: "var(--adm-fs-xs)", fontWeight: 600, color: "var(--on-surface-variant)", marginBottom: 4 }}>{label}</label>
-                <input
-                  type={type}
-                  value={newEvent[key]}
-                  onChange={(e) => setNewEvent((prev) => ({ ...prev, [key]: e.target.value }))}
-                  style={{
-                    width: "100%", height: 32, padding: "0 10px", borderRadius: 6, fontSize: "var(--adm-fs-base)",
-                    border: "1px solid var(--surface-container-highest)",
-                    background: "var(--surface-container-low)",
-                    color: "var(--on-surface)", outline: "none", boxSizing: "border-box",
-                  }}
-                />
-              </div>
-            ))}
-            {addEventError && <p style={{ margin: "4px 0 10px", fontSize: "var(--adm-fs-sm)", color: "var(--color-danger)" }}>{addEventError}</p>}
-            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 8 }}>
-              <button
-                disabled={addingEvent} onClick={onClose}
-                style={{ padding: "7px 16px", borderRadius: 6, border: "none", background: "var(--surface-container-high)", color: "var(--on-surface)", cursor: "pointer", fontSize: "var(--adm-fs-base)" }}
-              >
-                취소
-              </button>
-              <button
-                onClick={addEvent}
-                disabled={addingEvent}
-                style={{ padding: "7px 16px", borderRadius: 6, border: "none", background: "var(--primary)", color: "var(--color-on-fill)", cursor: "pointer", fontSize: "var(--adm-fs-base)", fontWeight: 600, opacity: addingEvent ? 0.6 : 1 }}
-              >
-                {addingEvent ? "추가 중..." : "추가"}
-              </button>
-            </div>
-          </div>
-        </div>);
+    <Modal
+      title="행사 추가"
+      width={480}
+      onClose={onClose}
+      error={addEventError}
+      footer={<>
+        <Button disabled={addingEvent} onClick={onClose}>취소</Button>
+        <Button variant="primary" onClick={addEvent} disabled={addingEvent}>{addingEvent ? "추가 중..." : "추가"}</Button>
+      </>}
+    >
+      <div style={{ padding: "12px 0 8px" }}>
+        <p className="adm-hint" style={{ lineHeight: 1.6 }}>
+          여기서 추가한 행사는 자동으로 <b>공개</b> 상태가 되어 뉴스룸 행사 목록과 다음 뉴스레터에 동일하게 반영됩니다.
+        </p>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {([
+            { key: "event_name", label: "행사명 *", type: "text" },
+            { key: "venue", label: "센터 *", type: "text" },
+            { key: "start_date", label: "시작일 *", type: "date" },
+            { key: "end_date", label: "종료일", type: "date" },
+            { key: "organizer", label: "주최기관", type: "text" },
+            { key: "category", label: "카테고리", type: "text" },
+            { key: "website", label: "홈페이지 URL", type: "text" },
+          ] as const).map(({ key, label, type }) => (
+            <Field key={key} label={label}>
+              <input className="adm-input" type={type} value={newEvent[key]} onChange={(e) => setNewEvent((prev) => ({ ...prev, [key]: e.target.value }))} />
+            </Field>
+          ))}
+        </div>
+      </div>
+    </Modal>
+  );
 }
 
 function overlapsEventPeriod(event: Pick<EventRow, "start_date" | "end_date">, from: string, to: string) {

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Loader2, Pencil, X as XIcon } from "lucide-react";
 import type { NewsItem } from "@/lib/types";
-import { Button, Segmented } from "@/components/admin/ui";
+import { Button, Segmented, Modal } from "@/components/admin/ui";
 
 export const CATEGORY_OPTIONS = ["MICE", "TOURISM", "AI", "EZPMP"];
 // 보드의 레벨 배지(Beginner / Intermediate / Advanced)와 같은 용어를 씀
@@ -84,13 +84,9 @@ export function CategoryChangeDialog({ item, target, onPatch, onClose, embedded 
     finally { setBusy(""); }
   };
 
-  return (
-    <div className={embedded ? "h-full overflow-y-auto" : "fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 sm:p-8"} style={{ background: embedded ? "var(--surface-container-lowest)" : "rgba(26,28,29,0.45)", cursor: "default" }} onMouseDown={(e) => { if (!embedded && e.target === e.currentTarget && !busy) close(); }}>
-      <div className="w-full rounded-xl p-5 flex flex-col gap-4" style={{ maxWidth: embedded ? "100%" : draft ? 960 : 520, background: "var(--surface-container-lowest)", boxShadow: embedded ? "none" : "0 8px 32px rgba(26,28,29,0.18)", textTransform: "none", letterSpacing: "normal", fontWeight: 400 }}>
-        <div className="flex items-center justify-between">
-          <h3 className="text-base font-bold m-0">카테고리 변경 · {item.category} → {target}</h3>
-          <Button variant="ghost" icon aria-label="닫기" onClick={() => !busy && close()}><XIcon size={18} /></Button>
-        </div>
+  const titleText = `카테고리 변경 · ${item.category} → ${target}`;
+  const content = (
+    <>
         <p className="text-sm m-0" style={{ color: "var(--on-surface)" }}>{item.title}</p>
 
         {!draft ? (
@@ -138,7 +134,26 @@ export function CategoryChangeDialog({ item, target, onPatch, onClose, embedded 
             </div>
           </>
         )}
+    </>
+  );
+
+  // 편집 패널 안에 끼워 넣을 때는 틀 없이 본문만, 따로 열 때는 공통 모달
+  if (embedded) {
+    return (
+      <div className="h-full overflow-y-auto" style={{ background: "var(--surface-container-lowest)", cursor: "default" }}>
+        <div className="w-full p-5 flex flex-col gap-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-base font-bold m-0">{titleText}</h3>
+            <Button variant="ghost" icon aria-label="닫기" onClick={() => !busy && close()}><XIcon size={18} /></Button>
+          </div>
+          {content}
+        </div>
       </div>
-    </div>
+    );
+  }
+  return (
+    <Modal title={titleText} width={draft ? 960 : 560} onClose={() => !busy && close()}>
+      <div className="flex flex-col gap-4 py-4">{content}</div>
+    </Modal>
   );
 }

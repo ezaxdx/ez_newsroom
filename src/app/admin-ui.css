@@ -461,3 +461,13 @@
   .adm-banner--warning { background: var(--color-warning-bg); color: var(--color-warning-fg); }
   .adm-banner small { display: block; margin-top: 2px; font-size: var(--adm-fs-xs); font-weight: 400; }
 }
+
+@layer components {
+  /* ── 전체 화면 미리보기 위에 떠 있는 안내 줄 ── */
+  .adm-floatbar {
+    position: fixed; top: 16px; left: 16px; z-index: 2100; display: flex; align-items: center; gap: 10px; padding: 8px 14px;
+    border-radius: 8px; background: var(--surface-container-lowest); box-shadow: 0 4px 16px color-mix(in srgb, var(--on-surface) 30%, transparent);
+  }
+  .adm-floatbar__title { font-size: var(--adm-fs-base); font-weight: 700; }
+  .adm-floatbar__desc { font-size: var(--adm-fs-xs); color: var(--on-surface-variant); }
+}

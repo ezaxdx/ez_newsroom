@@ -640,25 +640,17 @@ export default function PopupManager() {
             />
             {/* 팝업형은 실제로도 배경을 어둡게 깔고 뜨므로 동일하게 재현 */}
             {!isFloatingPreview && (
-              <div style={{ position: "fixed", inset: 0, zIndex: 2001, background: "rgba(0,0,0,0.5)" }} />
+              <div style={{ position: "fixed", inset: 0, zIndex: 2001, background: "color-mix(in srgb, var(--on-surface) 50%, transparent)" }} />
             )}
 
-            <div style={{
-              position: "fixed", top: 16, left: 16, zIndex: 2100,
-              display: "flex", alignItems: "center", gap: 10,
-              padding: "8px 14px", borderRadius: 8, background: "var(--surface-container-lowest)",
-              boxShadow: "0 4px 16px rgba(0,0,0,0.3)",
-            }}>
-              <span style={{ fontSize: 13, fontWeight: 700 }}>미리보기</span>
-              <span style={{ fontSize: 11, color: "var(--on-surface-variant)" }}>
+            <div className="adm-floatbar">
+              <span className="adm-floatbar__title">미리보기</span>
+              <span className="adm-floatbar__desc">
                 {POPUP_PAGES.find((p) => p.key === form.pages[0])?.label ?? "홈"} 화면 기준
                 {form.position === "random" && " · 랜덤 위치는 가운데에 예시로 표시"}
                 {" · 끌어서 이동, 모서리로 크기 조절"}
               </span>
-              <button onClick={() => setPreviewOpen(false)}
-                style={{ padding: "5px 12px", borderRadius: 6, border: "none", background: "var(--primary)", color: "var(--color-on-fill)", cursor: "pointer", fontSize: 12, fontWeight: 600 }}>
-                닫기
-              </button>
+              <Button variant="primary" size="sm" onClick={() => setPreviewOpen(false)}>닫기</Button>
             </div>
 
             {isFloatingPreview ? (
@@ -667,7 +659,7 @@ export default function PopupManager() {
                 style={{
                   position: "fixed", ...place, zIndex: 2050,
                   width: `min(${form.size_px}px, 80vw)`,
-                  filter: "drop-shadow(0 4px 16px rgba(0,0,0,0.2))",
+                  filter: "drop-shadow(0 4px 16px color-mix(in srgb, var(--on-surface) 20%, transparent))",
                   cursor: dragState?.mode === "move" ? "grabbing" : "grab",
                 }}>
                 {previewEffect !== "none" && (
@@ -683,7 +675,7 @@ export default function PopupManager() {
                   style={{
                     position: "absolute", right: -6, bottom: -6, width: 18, height: 18,
                     borderRadius: "50%", background: "var(--primary)", border: "2px solid var(--surface-container-lowest)",
-                    cursor: "nwse-resize", boxShadow: "0 1px 4px rgba(0,0,0,0.4)",
+                    cursor: "nwse-resize", boxShadow: "0 1px 4px color-mix(in srgb, var(--on-surface) 40%, transparent)",
                   }}
                 />
               </div>
@@ -694,7 +686,7 @@ export default function PopupManager() {
                   style={{
                     background: "var(--surface-container-lowest)", borderRadius: 12, overflow: "hidden",
                     maxHeight: "90vh", overflowY: "auto",
-                    boxShadow: "0 12px 40px rgba(0,0,0,0.25)",
+                    boxShadow: "0 12px 40px color-mix(in srgb, var(--on-surface) 25%, transparent)",
                     cursor: dragState?.mode === "move" ? "grabbing" : "grab",
                   }}>
                   {previewEffect !== "none" && (
@@ -719,7 +711,7 @@ export default function PopupManager() {
                   style={{
                     position: "absolute", right: -6, bottom: -6, width: 18, height: 18,
                     borderRadius: "50%", background: "var(--primary)", border: "2px solid var(--surface-container-lowest)",
-                    cursor: "nwse-resize", boxShadow: "0 1px 4px rgba(0,0,0,0.4)",
+                    cursor: "nwse-resize", boxShadow: "0 1px 4px color-mix(in srgb, var(--on-surface) 40%, transparent)",
                   }}
                 />
               </div>
