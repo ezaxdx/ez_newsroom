@@ -4,7 +4,7 @@ import { useState } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/admin/ui";
 
-// 섹션 제목 옆 ? 를 누르면 뜨는 작은 설명 창 — 모양은 src/app/admin-ui.css 의 .adm-modal--info 등이 정한다.
+// 섹션 제목 옆 ? 를 누르면 뜨는 작은 설명 창 — 모양은 src/app/admin/admin-ui.css 의 .adm-modal--info 등이 정한다.
 export default function SectionInfoModal({ title, children, label }: { title: string; children: React.ReactNode; label?: string }) {
   const [open, setOpen] = useState(false);
 

@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { BookOpen, X } from "lucide-react";
 import { Button } from "@/components/admin/ui";
 
-// 모양은 src/app/admin-ui.css 의 .adm-help* 클래스가 정한다. 이 파일은 구조와 열림/닫힘만 맡는다.
+// 모양은 src/app/admin/admin-ui.css 의 .adm-help* 클래스가 정한다. 이 파일은 구조와 열림/닫힘만 맡는다.
 
 // 페이지(서버 컴포넌트 포함)가 제목 옆 트리거와 본문 팝업을 서로 다른 위치에 렌더링해도
 // 같은 열림/닫힘 상태를 공유할 수 있게 하는 헬퍼 — Provider로 감싸고 아래 두 컴포넌트를 원하는 위치에 배치

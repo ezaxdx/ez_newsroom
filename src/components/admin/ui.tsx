@@ -1,6 +1,6 @@
 "use client";
 
-// 관리자 화면 공통 부품 — 모양은 src/app/admin-ui.css 의 .adm-* 클래스가 정한다.
+// 관리자 화면 공통 부품 — 모양은 src/app/admin/admin-ui.css 의 .adm-* 클래스가 정한다.
 // 새 화면에서 버튼·칩·배지·스위치·메뉴·모달이 필요하면 인라인 style 로 만들지 말고 여기 것을 쓴다.
 
 import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
