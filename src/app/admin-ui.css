@@ -1,0 +1,199 @@
+/* ─── 관리자 화면 공통 디자인 ───────────────────────────────────────────
+   글자 크기·모서리·컨트롤 높이는 아래 토큰의 단계만 쓴다.
+   버튼·칩·배지·스위치·입력칸·메뉴·모달은 src/components/admin/ui.tsx 의 부품을 쓰고,
+   화면마다 인라인 style 로 새로 만들지 않는다. 색은 globals.css 의 토큰만 쓴다(hex 금지). */
+
+:root {
+  /* 글자 크기 5단계 + 제목 */
+  --adm-fs-xs: 11px;     /* 배지·보조 메타 */
+  --adm-fs-sm: 12px;     /* 설명·표 보조줄·칩 */
+  --adm-fs-base: 13px;   /* 본문·버튼·입력칸 */
+  --adm-fs-md: 14px;     /* 목록 제목·강조 */
+  --adm-fs-lg: 16px;     /* 카드·모달 제목 */
+  --adm-fs-xl: 20px;     /* 페이지 제목 */
+
+  /* 모서리 */
+  --adm-r-control: 6px;  /* 버튼·입력칸·메뉴 */
+  --adm-r-card: 10px;    /* 카드·표·모달 안쪽 박스 */
+  --adm-r-modal: 12px;
+  --adm-r-pill: 999px;   /* 칩·배지·스위치 */
+
+  /* 컨트롤 높이 */
+  --adm-h-sm: 28px;
+  --adm-h-md: 32px;
+  --adm-h-lg: 36px;
+
+  /* 뜨는 면 */
+  --adm-shadow-menu: 0 8px 24px color-mix(in srgb, var(--on-surface) 12%, transparent);
+  --adm-shadow-modal: 0 8px 32px color-mix(in srgb, var(--on-surface) 18%, transparent);
+  --adm-backdrop: color-mix(in srgb, var(--on-surface) 40%, transparent);
+
+  /* 선 */
+  --adm-line: var(--surface-container-high);
+  --adm-line-strong: var(--surface-container-highest);
+}
+
+@layer components {
+  /* ── 버튼 ── */
+  .adm-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    height: var(--adm-h-md); padding: 0 14px; border-radius: var(--adm-r-control);
+    font-size: var(--adm-fs-base); font-weight: 600; white-space: nowrap; cursor: pointer;
+    border: 1px solid var(--adm-line-strong); background: var(--surface-container-lowest); color: var(--on-surface);
+    transition: background 0.12s, border-color 0.12s, opacity 0.12s;
+  }
+  .adm-btn:hover:not(:disabled) { background: var(--surface-container-low); border-color: var(--outline-variant); }
+  .adm-btn:active:not(:disabled) { transform: translateY(1px); }
+  .adm-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .adm-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .adm-btn--sm { height: var(--adm-h-sm); padding: 0 10px; font-size: var(--adm-fs-sm); }
+  .adm-btn--lg { height: var(--adm-h-lg); padding: 0 18px; }
+  .adm-btn--primary { background: var(--primary); border-color: var(--primary); color: var(--color-on-fill); }
+  .adm-btn--primary:hover:not(:disabled) { background: var(--primary-container); border-color: var(--primary-container); }
+  .adm-btn--ghost { background: transparent; border-color: transparent; color: var(--on-surface-variant); }
+  .adm-btn--ghost:hover:not(:disabled) { background: var(--surface-container-high); border-color: transparent; }
+  .adm-btn--danger { color: var(--color-danger-fg); }
+  .adm-btn--danger:hover:not(:disabled) { background: var(--color-danger-bg); border-color: var(--color-danger-bg); }
+  .adm-btn--icon { width: var(--adm-h-sm); height: var(--adm-h-sm); padding: 0; }
+
+  /* ── 칩(필터) ── */
+  .adm-chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    height: var(--adm-h-sm); padding: 0 12px; border-radius: var(--adm-r-pill);
+    font-size: var(--adm-fs-sm); font-weight: 600; white-space: nowrap; cursor: pointer;
+    border: 1px solid var(--adm-line-strong); background: var(--surface-container-lowest); color: var(--on-surface);
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .adm-chip:hover { border-color: var(--outline-variant); background: var(--surface-container-low); }
+  .adm-chip:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .adm-chip[aria-pressed="true"] { background: var(--on-surface); border-color: var(--on-surface); color: var(--surface-container-lowest); }
+  .adm-chip__count { font-weight: 500; opacity: 0.75; }
+
+  /* ── 구간 선택(조회 기간 등) ── */
+  .adm-seg { display: inline-flex; border-radius: var(--adm-r-control); overflow: hidden; border: 1px solid var(--adm-line-strong); }
+  .adm-seg > button {
+    height: var(--adm-h-md); padding: 0 12px; font-size: var(--adm-fs-sm); font-weight: 500; cursor: pointer;
+    border: 0; border-left: 1px solid var(--adm-line-strong); background: var(--surface-container-lowest); color: var(--on-surface);
+  }
+  .adm-seg > button:first-child { border-left: 0; }
+  .adm-seg > button:hover { background: var(--surface-container-low); }
+  .adm-seg > button[aria-pressed="true"] { background: var(--on-surface); color: var(--surface-container-lowest); font-weight: 700; }
+
+  /* ── 배지 ── */
+  .adm-badge {
+    display: inline-flex; align-items: center; padding: 1px 8px; border-radius: var(--adm-r-pill);
+    font-size: var(--adm-fs-xs); font-weight: 700; white-space: nowrap;
+    background: color-mix(in srgb, var(--color-neutral) 12%, transparent); color: var(--color-neutral);
+  }
+  .adm-badge--success { background: color-mix(in srgb, var(--color-success) 12%, transparent); color: var(--color-success-fg); }
+  .adm-badge--warning { background: color-mix(in srgb, var(--color-warning) 12%, transparent); color: var(--color-warning-fg); }
+  .adm-badge--danger  { background: color-mix(in srgb, var(--color-danger) 10%, transparent);  color: var(--color-danger-fg); }
+  .adm-badge--info    { background: color-mix(in srgb, var(--color-info) 10%, transparent);    color: var(--color-info-fg); }
+
+  /* ── 스위치 ── */
+  .adm-switch {
+    position: relative; flex-shrink: 0; width: 34px; height: 20px; padding: 0; border: 0; border-radius: var(--adm-r-pill);
+    cursor: pointer; background: var(--adm-line-strong); transition: background 0.15s;
+  }
+  .adm-switch::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+    background: var(--surface-container-lowest); transition: transform 0.15s;
+  }
+  .adm-switch[aria-checked="true"] { background: var(--primary); }
+  .adm-switch[aria-checked="true"]::after { transform: translateX(14px); }
+  .adm-switch:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .adm-switch:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* ── 입력칸 ── */
+  .adm-input {
+    width: 100%; height: var(--adm-h-md); padding: 0 10px; border-radius: var(--adm-r-control);
+    font-size: var(--adm-fs-base); color: var(--on-surface); box-sizing: border-box;
+    border: 1px solid var(--adm-line-strong); background: var(--surface-container-lowest); outline: none;
+    transition: border-color 0.12s, box-shadow 0.12s;
+  }
+  .adm-input::placeholder { color: var(--outline-variant); }
+  .adm-input:hover { border-color: var(--outline-variant); }
+  .adm-input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 10%, transparent); }
+  .adm-input:disabled { background: var(--surface-container-low); cursor: not-allowed; }
+  textarea.adm-input { height: auto; padding: 8px 10px; resize: vertical; line-height: 1.55; font-family: inherit; }
+  select.adm-input { cursor: pointer; }
+  .adm-input--auto { width: auto; }
+
+  .adm-field { display: block; }
+  .adm-field__label { display: block; margin-bottom: 4px; font-size: var(--adm-fs-sm); font-weight: 600; color: var(--on-surface-variant); }
+  .adm-field__hint { font-weight: 400; color: var(--color-neutral); }
+
+  /* ── 카드·표 ── */
+  .adm-card { border: 1px solid var(--adm-line); border-radius: var(--adm-r-card); background: var(--surface-container-lowest); }
+  .adm-table-head {
+    display: grid; align-items: center; gap: 12px; padding: 8px 16px;
+    border-radius: var(--adm-r-card) var(--adm-r-card) 0 0; background: var(--surface-container);
+    font-size: var(--adm-fs-sm); font-weight: 600; color: var(--on-surface-variant);
+  }
+  .adm-table-row { display: grid; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--adm-line); }
+  .adm-sub { font-size: var(--adm-fs-sm); color: var(--on-surface-variant); margin-top: 2px; }
+
+  /* ── ⋯ 메뉴 ── */
+  .adm-menu-wrap { position: relative; display: inline-flex; }
+  .adm-menu-backdrop { position: fixed; inset: 0; z-index: 10; }
+  .adm-menu {
+    position: absolute; right: 0; top: 100%; z-index: 20; margin-top: 4px; min-width: 120px; padding: 4px 0;
+    border-radius: 8px; background: var(--surface-container-lowest); border: 1px solid var(--adm-line-strong); box-shadow: var(--adm-shadow-menu);
+  }
+  .adm-menu button {
+    display: block; width: 100%; padding: 7px 16px; text-align: left; white-space: nowrap; cursor: pointer;
+    font-size: var(--adm-fs-base); border: 0; background: none; color: var(--on-surface);
+  }
+  .adm-menu button:hover { background: var(--surface-container-low); }
+  .adm-menu button.adm-menu__danger { color: var(--color-danger-fg); border-top: 1px solid var(--adm-line); }
+
+  /* ── 모달 ── */
+  .adm-modal-backdrop { position: fixed; inset: 0; z-index: 999; display: flex; align-items: center; justify-content: center; background: var(--adm-backdrop); }
+  .adm-modal {
+    display: flex; flex-direction: column; width: 640px; max-width: calc(100vw - 32px); max-height: 90vh;
+    border-radius: var(--adm-r-modal); background: var(--surface-container-lowest); box-shadow: var(--adm-shadow-modal);
+  }
+  .adm-modal__head { display: flex; align-items: center; justify-content: space-between; padding: 16px 24px; border-bottom: 1px solid var(--adm-line); }
+  .adm-modal__title { margin: 0; font-size: var(--adm-fs-lg); font-weight: 700; }
+  .adm-modal__body { flex: 1; overflow-y: auto; padding: 4px 24px 8px; }
+  .adm-modal__foot {
+    display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 24px;
+    border-top: 1px solid var(--adm-line); background: var(--surface-container); border-radius: 0 0 var(--adm-r-modal) var(--adm-r-modal);
+  }
+  .adm-modal__error { margin: 0 auto 0 0; font-size: var(--adm-fs-sm); color: var(--color-danger); }
+  .adm-section { padding: 16px 0; border-top: 1px solid var(--adm-line); }
+  .adm-section:first-child { border-top: 0; }
+  .adm-section__title { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; font-size: var(--adm-fs-base); font-weight: 700; }
+  .adm-section__hint { font-size: var(--adm-fs-xs); font-weight: 400; color: var(--color-neutral); }
+
+  /* ── 빈 화면 ── */
+  .adm-empty { padding: 40px 16px; text-align: center; border: 1px solid var(--adm-line); border-radius: var(--adm-r-card); background: var(--surface-container-lowest); }
+  .adm-empty__title { margin: 0; font-size: var(--adm-fs-md); font-weight: 600; color: var(--on-surface); }
+  .adm-empty__body { margin: 4px 0 0; font-size: var(--adm-fs-sm); color: var(--on-surface-variant); }
+  .adm-empty__action { margin-top: 14px; }
+}
+
+@layer components {
+  /* ── 선택 카드(두 가지 중 하나 고르기) ── */
+  .adm-option {
+    flex: 1; padding: 8px 12px; text-align: left; cursor: pointer; border-radius: 8px;
+    border: 1px solid var(--adm-line-strong); background: var(--surface-container-lowest); color: var(--on-surface);
+  }
+  .adm-option:hover { border-color: var(--outline-variant); }
+  .adm-option[aria-pressed="true"] { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 6%, transparent); }
+  .adm-option__title { display: block; font-size: var(--adm-fs-base); font-weight: 700; }
+  .adm-option__desc { display: block; margin-top: 2px; font-size: var(--adm-fs-xs); color: var(--on-surface-variant); }
+
+  /* ── 점선 업로드 칸 ── */
+  .adm-drop {
+    display: flex; align-items: center; justify-content: center; min-height: 150px; padding: 12px; text-align: center; cursor: pointer;
+    border-radius: 8px; border: 1px dashed var(--adm-line-strong); background: var(--surface-container-low);
+    font-size: var(--adm-fs-sm); line-height: 1.6; color: var(--on-surface-variant);
+  }
+  .adm-drop:hover { border-color: var(--outline-variant); }
+  .adm-drop--filled { border-color: var(--primary); }
+
+  /* ── 글자만 있는 링크형 버튼 ── */
+  .adm-link { padding: 0; border: 0; background: none; cursor: pointer; font-size: var(--adm-fs-sm); color: var(--primary); text-decoration: underline; }
+  .adm-link--danger { color: var(--color-danger); }
+}
