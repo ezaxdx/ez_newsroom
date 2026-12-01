@@ -420,7 +420,7 @@ export default function NewsletterPage() {
         setSendResult({
           ok: true,
           message: remainingCount === 0
-            ? `✅ Vol.${vol_number} 발송 완료`
+            ? `Vol.${vol_number} 발송 완료`
             : `Vol.${vol_number} 발송 중 — ${totalSent}명 완료, 잔여 ${remainingCount}명. 버튼을 눌러 이어서 발송하세요.`,
         });
       }
@@ -795,9 +795,9 @@ export default function NewsletterPage() {
         setSendResult({
           ok: true,
           message: isDone && thisBatchSent === 0
-            ? `✅ Vol.${json.vol_number} 이미 전체 발송 완료된 호입니다.`
+            ? `Vol.${json.vol_number} 이미 전체 발송 완료된 호입니다.`
             : isDone
-            ? `✅ Vol.${json.vol_number} 발송 완료 (${thisBatchSent}명)${failedNote}`
+            ? `Vol.${json.vol_number} 발송 완료 (${thisBatchSent}명)${failedNote}`
             : `${round}회차 완료 (${thisBatchSent}명 발송, 잔여 ${remainingCount}명). 버튼을 눌러 다음 회차를 발송하세요.`,
         });
       } else {
@@ -1134,17 +1134,17 @@ export default function NewsletterPage() {
       if (res.ok) {
         setResendResult(prev => ({
           ...prev,
-          [issue.id]: `✅ 재발송 시작 (${json.target_count}명). 잠시 후 이력을 새로고침하세요.`,
+          [issue.id]: `재발송 시작 (${json.target_count}명). 잠시 후 이력을 새로고침하세요.`,
         }));
         // 패널 데이터 갱신
         setUnsentMap(prev => { const n = { ...prev }; delete n[issue.id]; return n; });
         setCheckedEmails(prev => { const n = { ...prev }; delete n[issue.id]; return n; });
         await fetchHistory();
       } else {
-        setResendResult(prev => ({ ...prev, [issue.id]: `❌ ${json.error ?? "재발송 실패"}` }));
+        setResendResult(prev => ({ ...prev, [issue.id]: json.error ? `재발송 실패: ${json.error}` : "재발송 실패" }));
       }
     } catch {
-      setResendResult(prev => ({ ...prev, [issue.id]: "❌ 네트워크 오류" }));
+      setResendResult(prev => ({ ...prev, [issue.id]: "재발송 실패: 네트워크 오류" }));
     } finally {
       setResendingId(null);
     }
@@ -1428,7 +1428,7 @@ export default function NewsletterPage() {
                   onClick={applyEditorialLink}
                   title="문구를 선택한 뒤 누르면 주소를 입력해 링크를 걸 수 있습니다"
                   style={{ padding: "4px 10px", borderRadius: 4, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", fontSize: 11, textDecoration: "underline", cursor: "pointer", color: "var(--on-surface)" }}
-                >🔗 링크</button>
+                >링크</button>
                 <input
                   type="color"
                   defaultValue={EDITORIAL_HIGHLIGHT_DEFAULT}
@@ -1817,7 +1817,7 @@ export default function NewsletterPage() {
                   background: "var(--surface-container-lowest)", cursor: "pointer",
                 }}>
                   <span style={{ fontSize: 13, fontWeight: 600, color: "var(--on-surface)" }}>
-                    📎 템플릿 이미지 {newHeaderFile ? `선택됨: ${newHeaderFile.name}` : "선택하기"}
+                    템플릿 이미지 {newHeaderFile ? `선택됨: ${newHeaderFile.name}` : "선택하기"}
                   </span>
                   <span style={{ display: "block", marginTop: 2, fontSize: 11, color: "var(--on-surface-variant)" }}>
                     PNG/JPG, 600×440px 권장 (뉴스레터 맨 위 배경 전체 — 로고 포함)
@@ -1834,7 +1834,7 @@ export default function NewsletterPage() {
                   background: "var(--surface-container-lowest)", cursor: "pointer",
                 }}>
                   <span style={{ fontSize: 13, fontWeight: 600, color: "var(--on-surface)" }}>
-                    📎 인사말 장식 이미지 {newHeaderFlapFile ? `선택됨: ${newHeaderFlapFile.name}` : "선택하기 (선택사항)"}
+                    인사말 장식 이미지 {newHeaderFlapFile ? `선택됨: ${newHeaderFlapFile.name}` : "선택하기 (선택사항)"}
                   </span>
                   <span style={{ display: "block", marginTop: 2, fontSize: 11, color: "var(--on-surface-variant)" }}>
                     투명 배경 PNG, 폭 560~600px 권장 (인사말 박스 위에 얹히는 장식 — 좌우 여백 최소화해서 내보내기)
@@ -1900,7 +1900,7 @@ export default function NewsletterPage() {
                     background: "var(--surface-container-lowest)", cursor: "pointer",
                   }}>
                     <span style={{ fontSize: 13, fontWeight: 600, color: "var(--on-surface)" }}>
-                      📎 배너 이미지 {bannerFile ? `선택됨: ${bannerFile.name}` : "교체하기"}
+                      배너 이미지 {bannerFile ? `선택됨: ${bannerFile.name}` : "교체하기"}
                     </span>
                     <input
                       type="file" accept="image/png,image/jpeg,image/webp"
@@ -2243,7 +2243,7 @@ export default function NewsletterPage() {
               <div style={{ marginTop: 10 }}>
                   {excelResult && (
                     <div style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>
-                      <span>✅ 추가 {excelResult.inserted}명 / 중복 스킵 {excelResult.skipped}명{excelResult.deactivated ? ` / 비활성화 ${excelResult.deactivated}명` : ""}</span>
+                      <span>추가 {excelResult.inserted}명 / 중복 스킵 {excelResult.skipped}명{excelResult.deactivated ? ` / 비활성화 ${excelResult.deactivated}명` : ""}</span>
                       {excelResult.duplicates.length > 0 && (
                         <div style={{ marginTop: 6, padding: "8px 10px", borderRadius: 6, background: "var(--color-warning-bg)", color: "var(--color-warning-fg)", lineHeight: 1.6 }}>
                           <strong>이미 등록된 이메일 ({excelResult.duplicates.length}명):</strong><br />
@@ -2652,8 +2652,8 @@ export default function NewsletterPage() {
 
                                     {resendResult[issue.id] && (
                                       <p style={{ margin: "0 0 10px", padding: "6px 12px", borderRadius: 6, fontSize: 12, fontWeight: 600,
-                                        background: resendResult[issue.id].startsWith("✅") ? "var(--color-success-bg)" : "var(--color-danger-bg)",
-                                        color: resendResult[issue.id].startsWith("✅") ? "var(--color-success-fg)" : "var(--color-danger-fg)" }}>
+                                        background: !resendResult[issue.id].startsWith("재발송 실패") ? "var(--color-success-bg)" : "var(--color-danger-bg)",
+                                        color: !resendResult[issue.id].startsWith("재발송 실패") ? "var(--color-success-fg)" : "var(--color-danger-fg)" }}>
                                         {resendResult[issue.id]}
                                       </p>
                                     )}
@@ -2712,7 +2712,7 @@ export default function NewsletterPage() {
                                     </div>
                                   ) : unsent.length === 0 ? (
                                     <div style={{ padding: "16px 14px", fontSize: 13, color: "var(--color-success-fg)", fontWeight: 600 }}>
-                                      ✅ 모든 활성 수신자가 이미 수신했습니다.
+                                      모든 활성 수신자가 이미 수신했습니다.
                                     </div>
                                   ) : (
                                     <div style={{ maxHeight: 320, overflowY: "auto" }}>
@@ -2930,7 +2930,7 @@ export default function NewsletterPage() {
             </Section>
 
             <Section title="STEP 2 · 행사 데이터 확인">
-              <Item text="EZ Letter Pick(4칸): 공개 행사 중 동시개최 부속 행사를 뺀 대표 행사, 시작일이 오늘~30일 이내인 행사만 후보입니다. 관리자 ⭐ 이즈픽을 가장 먼저(14일 이내 → 30일 이내 순) 넣고, 남는 자리는 행사 점수 순으로 채웁니다(14일 이내 우선). 최근 2개 호에 나온 행사는 제외합니다." />
+              <Item text="EZ Letter Pick(4칸): 공개 행사 중 동시개최 부속 행사를 뺀 대표 행사, 시작일이 오늘~30일 이내인 행사만 후보입니다. 관리자 이즈픽을 가장 먼저(14일 이내 → 30일 이내 순) 넣고, 남는 자리는 행사 점수 순으로 채웁니다(14일 이내 우선). 최근 2개 호에 나온 행사는 제외합니다." />
               <Item text="같은 장소·같은 날 행사는 점수 1위만 남기고, 같은 날 이미 발송된 호가 있으면 그 호의 추천 행사를 그대로 다시 씁니다." />
               <Indent><b>이미지 우선순위:</b> 직접 등록 이미지 → 네이버 이미지 자동 검색 → 웹사이트 og:image → EZ 로고</Indent>
               <Indent><b>설명 문구 우선순위:</b> DB description → Gemini AI 자동 생성 후 DB 저장</Indent>
@@ -2976,7 +2976,7 @@ export default function NewsletterPage() {
               </p>
             </div>
 
-            <Section title="📋 수신자 관리">
+            <Section title="수신자 관리">
               <Item text="개별 추가: 이메일 + 이름(선택) 입력 후 추가" />
               <Item text="엑셀 일괄 업로드: 사내 연락망을 그대로 올리면 직급(A·G열)·이름(B·H열)·이메일 아이디(E·K열)를 읽고, 이메일이 없거나 직급에 ^가 붙은 인원(정규직 외)은 제외합니다. 올리면 저장하기 전에 발송 대상을 미리보기로 보여주니 확인 후 반영하세요." />
               <Item text="연락망 형식이 아닌 엑셀은 시트·열 위치와 상관없이 이메일을 찾아 읽고, '템플릿 다운로드'의 email(필수)·name(선택) 양식도 그대로 쓸 수 있습니다." />
@@ -2984,29 +2984,29 @@ export default function NewsletterPage() {
               <Note>중복 이메일은 자동 스킵됩니다.</Note>
             </Section>
 
-            <Section title="⚙️ 자동 발송 (Cron) 설정">
+            <Section title="자동 발송 (Cron) 설정">
               <Item text="발송 요일을 체크박스로 다중 선택 — 해당 요일이 아닌 날은 자동 스킵" />
               <Item text="기본 인사말 설정 가능 (자동 발송 시 사용, 비워두면 빈 인사말)" />
             </Section>
 
-            <Section title="🤖 자동 큐레이션 (뉴스 수집)">
+            <Section title="자동 큐레이션 (뉴스 수집)">
               <Item text="Vercel 크론이 매일 09:00 KST에 호출하고, 큐레이션 설정의 자동 스케줄 요일(기본 화·목)일 때만 실제로 실행합니다" />
               <Item text="수집 소스(/admin/rss)에 등록된 활성 소스(지정 소스·검색 키워드)에서 기사를 수집하고, 조건을 통과한 기사만 자동 발행합니다" />
               <Item text="실패·경고 알림은 디스코드로 전송됩니다" />
               <Note>수동 실행: 큐레이션 보드의 [AI 큐레이션 실행] 버튼</Note>
             </Section>
 
-            <Section title="🗂️ 행사 데이터 관리">
+            <Section title="행사 데이터 관리">
               <Item text="정합성 관리 → 행사 관리 탭에서 행사명·센터·주최기관·기간 직접 편집 (셀 클릭)" />
               <Item text="비공개 처리 시 팝업 → 키워드 추가하면 다음 수집 때 동일 유형 자동 비공개" />
-              <Item text="🚫 자동 비공개 키워드 관리: 행사 탭 상단에서 키워드 추가/삭제" />
+              <Item text="자동 비공개 키워드 관리: 행사 탭 상단에서 키워드 추가/삭제" />
               <Item text="수집 변경 내역: 수집 후 신규·일정 변경 의심·동일 행사 의심·동시개최·값 변경·소스에서 사라진 행사를 검토 대기열에서 처리 (여러 건 선택해 한 번에 처리 가능)" />
               <Note>행사 데이터 수집: 정합성 관리 → 행사 관리 탭 → [행사 정보 가져오기] 버튼 (AKEI·KEOA·쇼알라). 분기마다 자동 수집도 돕니다.</Note>
             </Section>
 
-            <Section title="🖼️ 행사 이미지 직접 등록">
-              <Item text="발송 탭 → 🖼️ Pick 이미지 관리에서 직접 URL 입력 후 저장 → 저장된 이미지가 최우선 적용" />
-              <Item text="자동으로 찾으려면 🔄 자동 버튼 클릭 (네이버 이미지 자동 검색)" />
+            <Section title="행사 이미지 직접 등록">
+              <Item text="발송 탭 → Pick 이미지 관리에서 직접 URL 입력 후 저장 → 저장된 이미지가 최우선 적용" />
+              <Item text="자동으로 찾으려면 자동 버튼 클릭 (네이버 이미지 자동 검색)" />
               <Item text="목록에는 오늘 이후 행사 중 과거에 발송된 적 없는 행사만 표시됩니다. 이미 EZ Letter에 포함된 행사는 자동으로 제외됩니다." />
               <Note>이미지 우선순위: 직접 등록 URL → 네이버 검색 → 홈페이지 og:image → EZ 로고</Note>
             </Section>

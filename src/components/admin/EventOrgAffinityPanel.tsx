@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Star } from "lucide-react";
 
 // 행사 점수 — 주최사 가산 목록 관리 + 점수 미리보기
 //  동종 업계 / 장소 운영사 / PEO(후순위): 직접 추가·삭제
@@ -71,7 +72,7 @@ export default function EventOrgAffinityPanel() {
         onClick={() => setOpen((v) => !v)}
         style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 16px", background: "var(--surface-container)", border: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, color: "var(--on-surface)" }}
       >
-        <span>⭐ 행사 점수 — 주최사 가산 목록</span>
+        <span>행사 점수 — 주최사 가산 목록</span>
         <span style={{ fontSize: 11, color: "var(--on-surface-variant)" }}>{open ? "▲" : "▼"}</span>
       </button>
 
@@ -82,7 +83,7 @@ export default function EventOrgAffinityPanel() {
             공공·기관 주최, 동종 업계, 장소 운영사, PEO가 겹치면 가장 큰 쪽 하나만 적용되고, 수행실적 발주처는 별도로 더해집니다.
           </p>
           {unavailable && <p style={{ margin: "0 0 10px", fontSize: 12, color: "var(--color-warning)" }}>목록을 쓰려면 <b>08_event_scoring.sql</b>을 실행해야 합니다. (실행 전에는 기본 목록으로 점수가 계산됩니다)</p>}
-          {error && <p style={{ margin: "0 0 10px", fontSize: 12, color: "var(--color-danger)" }}>⚠️ {error}</p>}
+          {error && <p style={{ margin: "0 0 10px", fontSize: 12, color: "var(--color-danger)" }}>{error}</p>}
 
           {!unavailable && TIERS.map((t) => (
             <div key={t.key} style={{ marginBottom: 14 }}>
@@ -130,7 +131,7 @@ export default function EventOrgAffinityPanel() {
                   <div key={r.id} style={{ display: "grid", gridTemplateColumns: "26px 1fr auto", gap: 8, alignItems: "baseline", padding: "5px 0", borderTop: i ? "1px solid var(--surface-container-high)" : "none", fontSize: 12 }}>
                     <span style={{ color: "var(--on-surface-variant)" }}>{i + 1}</span>
                     <span style={{ minWidth: 0 }}>
-                      <b style={{ fontWeight: 600 }}>{r.pick ? "⭐ " : ""}{r.name}</b>
+                      <b style={{ fontWeight: 600 }}>{r.pick && <Star size={11} fill="currentColor" style={{ marginRight: 4, verticalAlign: "-1px" }} />}{r.name}</b>
                       <span style={{ display: "block", fontSize: 10.5, color: "var(--on-surface-variant)" }}>
                         {r.start_date.slice(5).replace("-", "/")} · 키워드 {r.keyword} · 주최 {r.org}{r.orgLabel ? `(${r.orgLabel})` : ""} · 발주처 {r.client} · 분류 {r.category} · 근접 {r.proximity}
                       </span>

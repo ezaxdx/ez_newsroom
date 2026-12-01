@@ -206,7 +206,7 @@ export default function EventChangesPanel({ onPatch, onAdd, onCount, refreshKey 
         style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 16px", background: "var(--surface-container)", border: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, color: "var(--on-surface)" }}
       >
         <span>
-          🔔 수집 변경 내역{" "}
+          수집 변경 내역{" "}
           {total > 0
             ? <span style={{ color: "var(--primary)" }}>검토 대기 {total}건</span>
             : <span style={{ color: "var(--on-surface-variant)", fontWeight: 500 }}>검토할 항목 없음</span>}
@@ -230,7 +230,7 @@ export default function EventChangesPanel({ onPatch, onAdd, onCount, refreshKey 
             })}
           </div>
 
-          {error && <p style={{ margin: "0 0 8px", fontSize: "0.73rem", color: "var(--color-danger)" }}>⚠️ {error}</p>}
+          {error && <p style={{ margin: "0 0 8px", fontSize: "0.73rem", color: "var(--color-danger)" }}>{error}</p>}
 
           {tab === "date_suspect" && note(<>이름이 거의 같은데 시작일이 다른 행사입니다. <b>일정 변경</b>은 기존 행사의 일정만 새 값으로 바꾸고(공개 여부·이즈픽·연결 기사 유지), <b>변경 안 함</b>은 기존 일정이 맞을 때 소스 값을 무시하며(같은 값은 다시 묻지 않음), <b>타 행사</b>는 새로 등록하며 다시 묻지 않습니다.</>)}
           {tab === "duplicate_suspect" && note(<>같은 날 같은 주최·장소에 이름이 비슷한 행사가 있습니다. <b>동일 행사</b>는 새로 등록하지 않고 기존 행사의 빈 항목만 채우고, <b>타 행사</b>는 새로 등록하며 다시 묻지 않습니다.</>)}

@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useRef, useEffect, useCallback, Fragment } from "react";
 import { useRouter } from "next/navigation";
-import { ExternalLink, Check, Sparkles, X, RefreshCw } from "lucide-react";
+import { ExternalLink, Check, Sparkles, X, RefreshCw, AlertTriangle, Star } from "lucide-react";
 import { NewsItem } from "@/lib/types";
 import HelpPanel, { HelpTrigger, Section, Step, Item, Indent, Note, Def } from "@/components/admin/HelpPanel";
 import { useTabParam } from "@/lib/useTabParam";
@@ -487,11 +487,11 @@ function NewsTab({ news }: { news: NewsItem[] }) {
       const res = await fetch("/api/admin/audit-content", { method: "POST" });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
-      if (json.message) setAuditResult(`⏳ ${json.message}`);
-      else setAuditResult(`✅ 감사 ${json.audited}건 / 원문접근불가 ${json.skipped}건 / 실패 ${json.failed}건${json.budget_exceeded ? " · ⚠️ 시간예산 초과, 재실행 시 이어서 처리" : ""}`);
+      if (json.message) setAuditResult(`${json.message}`);
+      else setAuditResult(`감사 ${json.audited}건 / 원문접근불가 ${json.skipped}건 / 실패 ${json.failed}건${json.budget_exceeded ? " · 시간예산 초과, 재실행 시 이어서 처리" : ""}`);
       router.refresh();
     } catch (e) {
-      setAuditResult(`❌ ${e instanceof Error ? e.message : "오류 발생"}`);
+      setAuditResult(`${e instanceof Error ? e.message : "오류 발생"}`);
     } finally {
       setAuditRunning(false);
     }
@@ -596,7 +596,7 @@ function NewsTab({ news }: { news: NewsItem[] }) {
           background: "var(--surface-container-lowest)",
           border: "1px solid var(--surface-container-high)" }}>
           <p style={{ margin: "0 0 16px", fontWeight: 700, fontSize: "0.88rem" }}>
-            📊 사업영역 커버리지
+            사업영역 커버리지
             <span style={{ marginLeft: 8, fontSize: "0.72rem", fontWeight: 400,
               color: "var(--on-surface-variant)" }}>
               발행 기사 {domainCoverage.total}건 기준
@@ -653,7 +653,7 @@ function NewsTab({ news }: { news: NewsItem[] }) {
                 }}
               >
                 <span style={{ fontSize: "0.72rem", color: "var(--on-surface-variant)" }}>
-                  ⚠️ 미분류 (사업영역 미매칭) {showUnclassified ? "▲" : "▼"}
+                  미분류 (사업영역 미매칭) {showUnclassified ? "▲" : "▼"}
                 </span>
                 <span style={{ fontSize: "0.72rem", color: "var(--color-danger)", fontWeight: 700 }}>
                   {domainCoverage.unclassifiedItems.length}건
@@ -706,7 +706,7 @@ function NewsTab({ news }: { news: NewsItem[] }) {
           background: "var(--surface-container-lowest)",
           border: "1px solid var(--surface-container-high)" }}>
           <p style={{ margin: "0 0 2px", fontWeight: 700, fontSize: "0.88rem" }}>
-            🔍 큐레이션 정확도 체크
+            큐레이션 정확도 체크
           </p>
           <p style={{ margin: "0 0 14px", fontSize: "0.72rem", color: "var(--on-surface-variant)" }}>
             발행 규칙(품질점수·적합성 기준)이 실제로 지켜졌는지, 필수 필드가 빠지지 않았는지 확인
@@ -813,7 +813,7 @@ function NewsTab({ news }: { news: NewsItem[] }) {
         border: "1px solid var(--surface-container-high)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, flexWrap: "wrap", gap: 8 }}>
           <div>
-            <p style={{ margin: 0, fontWeight: 700, fontSize: "0.88rem" }}>🔬 콘텐츠 품질 감사</p>
+            <p style={{ margin: 0, fontWeight: 700, fontSize: "0.88rem" }}>콘텐츠 품질 감사</p>
             <p style={{ margin: "2px 0 0", fontSize: "0.72rem", color: "var(--on-surface-variant)" }}>
               발행 기사가 원문 내용에 충실한지(할루시네이션·과장 여부) AI로 재검증
             </p>
@@ -1407,7 +1407,7 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
           onClick={() => { setFiltersOpen(o => !o); if (!filtersOpen && filters.length === 0) loadFilters(); }}
           style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 16px", background: "var(--surface-container)", border: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, color: "var(--on-surface)" }}
         >
-          <span>🚫 자동 비공개 규칙</span>
+          <span>자동 비공개 규칙</span>
           <span style={{ fontSize: 11, color: "var(--on-surface-variant)" }}>{filtersOpen ? "▲" : "▼"}</span>
         </button>
         {filtersOpen && (
@@ -1514,7 +1514,7 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
           { key: "all", label: "전체" },
           { key: "published", label: "공개" },
           { key: "hidden", label: "비공개" },
-          { key: "picks", label: "⭐ EZPMP픽" },
+          { key: "picks", label: "EZPMP픽" },
         ] as const).map(({ key, label }) => (
           <button key={key} onClick={() => setStatusFilter(key)} style={{
             padding: "5px 12px", borderRadius: 20, fontSize: "0.75rem",
@@ -1628,7 +1628,7 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
                     e.event_name.length <= 4 && "이름 짧음(짤림?)",
                     !e.category && "카테고리 없음",
                   ].filter(Boolean).join(", ")}
-                    style={{ cursor: "help", flexShrink: 0 }}>⚠️</span>
+                    style={{ cursor: "help", flexShrink: 0, display: "inline-flex", color: "var(--color-warning-fg)" }}><AlertTriangle size={14} /></span>
                 )}
                 <div style={{ minWidth: 0, flex: 1 }}>
                   {e.parent_event_id && <span style={{ fontSize: "0.62rem", fontWeight: 700, color: "var(--on-surface-variant)", marginRight: 4 }}>↳ 동시개최</span>}
@@ -1646,7 +1646,7 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
                   {e.is_ezpmp_pick && (
                     <div style={{ marginTop: 3, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: "0.66rem", color: "var(--on-surface-variant)" }}>
                       <span title="이 행사를 다룬 기사 (자동 수집, 시작 30일 전 ~ 종료 30일 후)">
-                        📰 관련 기사 <b style={{ color: (e.news_count ?? 0) > 0 ? "var(--on-surface)" : "var(--color-danger)" }}>{e.news_count ?? 0}건</b>
+                        관련 기사 <b style={{ color: (e.news_count ?? 0) > 0 ? "var(--on-surface)" : "var(--color-danger)" }}>{e.news_count ?? 0}건</b>
                         {e.news_last ? ` · 최근 ${new Date(e.news_last).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric" })}` : ""}
                       </span>
                       {kwEdit?.id === e.id ? (
@@ -1713,7 +1713,7 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
                   transition: "all 0.15s",
                 }}
               >
-                {e.is_ezpmp_pick ? "⭐" : "☆"}
+                <Star size={15} fill={e.is_ezpmp_pick ? "currentColor" : "none"} />
               </button>
 
               {/* 공개 여부 토글 */}
@@ -1800,8 +1800,8 @@ export default function QualityDashboard({ news, events }: Props) {
       <div style={{ display: "flex", gap: 4, marginBottom: 24,
         borderBottom: "1px solid var(--surface-container-high)", paddingBottom: 0 }}>
         {([
-          { key: "news" as const, label: "📰 뉴스 정합성" },
-          { key: "events" as const, label: "📅 행사 관리" },
+          { key: "news" as const, label: "뉴스 정합성" },
+          { key: "events" as const, label: "행사 관리" },
         ]).map(({ key, label }) => (
           <button
             key={key}
@@ -1828,7 +1828,7 @@ export default function QualityDashboard({ news, events }: Props) {
           뉴스 DB와 행사 데이터의 품질을 점검하고 관리합니다. 수치가 높을수록 콘텐츠 노출 품질에 직접 영향을 줍니다.
         </p>
 
-        <Section n={1} title="📰 뉴스 정합성 탭">
+        <Section n={1} title="뉴스 정합성 탭">
           <Def term="빠진 필드">
             카테고리 또는 요약(summary_short)이 없는 기사입니다. 뉴스룸 리스트·검색에서 빈 카드로 노출될 수 있습니다.
             (이미지 없음은 로고 자동 대체되므로 이슈 아님)
@@ -1841,7 +1841,7 @@ export default function QualityDashboard({ news, events }: Props) {
           <Item text="URL 중복은 news_original_url_unique 제약으로 DB 단에서 아예 발생하지 않아 별도 체크가 필요 없습니다." />
         </Section>
 
-        <Section n={2} title="📊 사업영역 커버리지">
+        <Section n={2} title="사업영역 커버리지">
           <Item text="발행 기사가 EZPMP 7개 사업영역(스마트립·글로컬 관광·AI 관광·MICE Tech·ATT·MEeT·AXDX) 중 어디에 해당하는지 비율로 표시합니다." />
           <Def term="분류 방식">
             키워드로 본문을 사후 스캔하지 않고, 큐레이션 시 AI가 기사 생성과 동시에 직접 판단해 저장한 값(business_domains)을
@@ -1855,8 +1855,8 @@ export default function QualityDashboard({ news, events }: Props) {
           <Item text="하나의 기사가 여러 도메인에 중복 카운트될 수 있습니다 (합계 100% 초과 가능)." />
         </Section>
 
-        <Section n={3} title="📅 행사 관리 탭">
-          <Item text="⚠️ 아이콘이 있는 행은 주최기관 없음·이름 짧음(데이터 짤림 의심)·카테고리 없음 중 하나 이상의 이슈가 있습니다." />
+        <Section n={3} title="행사 관리 탭">
+          <Item text="경고 아이콘(삼각형)이 있는 행은 주최기관 없음·이름 짧음(데이터 짤림 의심)·카테고리 없음 중 하나 이상의 이슈가 있습니다." />
           <Item text="공개/비공개 버튼으로 뉴스룸 행사 섹션 노출 여부를 즉시 전환합니다." />
           <Def term="인라인 편집">
             행사명·주최기관·시작일·종료일 셀을 클릭하면 바로 수정할 수 있습니다.
@@ -1864,7 +1864,7 @@ export default function QualityDashboard({ news, events }: Props) {
           </Def>
         </Section>
 
-        <Section n={4} title="🔬 콘텐츠 품질 감사">
+        <Section n={4} title="콘텐츠 품질 감사">
           <Item text="사업영역 분류가 '맞는 카테고리에 넣었는가'를 본다면, 이건 '글 자체가 원문에 충실한가'를 봅니다 — 서로 다른 검증입니다." />
           <Item text="원문(original_url)을 다시 가져와 생성된 제목·요약·본문과 대조, 할루시네이션(원문에 없는 내용)·과장·왜곡 여부를 AI로 재판단합니다." />
           <Item text="이미 감사한 기사는 건너뛰므로 여러 번 실행해도 비용이 중복되지 않고, 시간예산 초과로 다 못 돈 나머지는 다음 실행에서 이어서 처리됩니다." />
