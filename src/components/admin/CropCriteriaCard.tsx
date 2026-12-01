@@ -3,7 +3,7 @@
 // 설정 탭 — 이미지 자르기 기준(AI에게 주는 문장). 응답 형식은 코드에 고정돼 있고 문장만 바꿀 수 있다.
 import { useEffect, useState } from "react";
 
-export default function CropCriteriaCard() {
+export default function CropCriteriaCard({ embedded = false }: { embedded?: boolean }) {
   const [text, setText] = useState("");
   const [saved, setSaved] = useState("");
   const [defaultText, setDefaultText] = useState("");
@@ -42,7 +42,7 @@ export default function CropCriteriaCard() {
 
   const dirty = text.trim() !== (saved || defaultText).trim();
   return (
-    <div style={{ border: "1px solid var(--surface-container-highest)", borderRadius: 8, padding: 14, marginTop: 12, background: "var(--surface-container-lowest)" }}>
+    <div style={embedded ? undefined : { border: "1px solid var(--surface-container-highest)", borderRadius: 8, padding: 14, marginTop: 12, background: "var(--surface-container-lowest)" }}>
       <p style={{ margin: "0 0 4px", fontSize: 13, fontWeight: 700 }}>이미지 자르기 기준 <span style={{ fontWeight: 400, color: "var(--on-surface-variant)" }}>(AI)</span></p>
       <p style={{ margin: "0 0 10px", fontSize: 12, color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
         세로 포스터 등을 카드 모양으로 자를 때 AI가 따르는 기준이에요. 문장만 고치면 되고, 응답 형식은 시스템이 알아서 붙여요.

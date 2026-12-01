@@ -1,12 +1,13 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import { Trash2, ToggleLeft, ToggleRight, Plus, Loader2, Sparkles, CheckCircle, XCircle, ExternalLink, Download, Settings } from "lucide-react";
+import { Trash2, ToggleLeft, ToggleRight, Plus, Loader2, Sparkles, CheckCircle, XCircle, ExternalLink, Download } from "lucide-react";
 import NewsletterSchedule from "@/components/admin/NewsletterSchedule";
 import HelpPanel, { HelpTrigger, Section, Item, Indent, Note } from "@/components/admin/HelpPanel";
 import SectionInfoModal from "@/components/admin/SectionInfoModal";
 import PickImagePanel from "@/components/admin/PickImagePanel";
 import CropCriteriaCard from "@/components/admin/CropCriteriaCard";
+import SettingsCard from "@/components/admin/SettingsCard";
 import { useTabParam } from "@/lib/useTabParam";
 import { extractContacts, type ParsedContact } from "@/lib/subscriber-excel";
 import { DEFAULT_EDITORIAL_PROMPT } from "@/lib/editorial-prompt";
@@ -108,7 +109,6 @@ export default function NewsletterPage() {
   const [activeCount, setActiveCount] = useState<number | null>(null);
 
   // ── 하단 상시 배너 (발송마다 고르는 게 아니라 켜두면 계속 노출되는 단일 설정) ──
-  const [bannerOpen, setBannerOpen] = useState(false);
   const [bannerLoaded, setBannerLoaded] = useState(false);
   const [bannerEnabled, setBannerEnabled] = useState(false);
   const [bannerImageUrl, setBannerImageUrl] = useState("");
@@ -181,7 +181,6 @@ export default function NewsletterPage() {
   const [generatingEditorial, setGeneratingEditorial] = useState(false);
   const [editorialError, setEditorialError] = useState<string | null>(null);
   // AI 인사말 프롬프트 설정 (비어 있으면 기본값 사용)
-  const [promptOpen, setPromptOpen] = useState(false);
   const [promptText, setPromptText] = useState("");
   const [promptSaving, setPromptSaving] = useState(false);
   const [promptMsg, setPromptMsg] = useState<string | null>(null);
@@ -202,7 +201,6 @@ export default function NewsletterPage() {
   const [cronSettings, setCronSettings] = useState<CronSettings>({ enabled: false, send_days: [2, 4], send_hour: 10, default_editorial: "" });
   const [cronSaving, setCronSaving] = useState(false);
   const [cronSaved, setCronSaved] = useState(false);
-  const [cronOpen, setCronOpen] = useState(false);
 
   // ── Gmail 연동 상태 ──
   const [gmailStatus, setGmailStatus] = useState<"loading" | "connected" | "disconnected">("loading");
@@ -1412,35 +1410,8 @@ export default function NewsletterPage() {
                     : <Sparkles size={12} />}
                   {generatingEditorial ? "생성 중..." : "AI로 작성"}
                 </button>
-                <button
-                  onClick={() => { setPromptOpen((o) => !o); setPromptMsg(null); }}
-                  title="AI 인사말 프롬프트 설정"
-                  style={{ display: "flex", alignItems: "center", gap: 4, padding: "5px 10px", borderRadius: 6, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container)", color: "var(--on-surface-variant)", fontWeight: 600, fontSize: 12, cursor: "pointer" }}
-                >
-                  <Settings size={12} /> 설정
-                </button>
                 </div>
               </div>
-              {promptOpen && (
-                <div style={{ marginBottom: 10, padding: "12px 14px", borderRadius: 8, background: "var(--surface-container)", border: "1px solid var(--surface-container-highest)" }}>
-                  <p style={{ margin: "0 0 6px", fontSize: 12, color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
-                    AI가 인사말을 쓸 때 쓰는 지시문입니다. <code>{"{{월}}"}</code> <code>{"{{일}}"}</code> <code>{"{{뉴스}}"}</code>(이번 호 뉴스 제목) <code>{"{{행사}}"}</code>(주목할 행사, 없으면 빈칸)는 발송 시점에 자동으로 채워져요.
-                  </p>
-                  <textarea value={promptText} onChange={(e) => setPromptText(e.target.value)} rows={14}
-                    style={{ width: "100%", boxSizing: "border-box", padding: 10, borderRadius: 6, border: "1px solid var(--surface-container-highest)", fontSize: 12, lineHeight: 1.6, fontFamily: "inherit", resize: "vertical", background: "var(--surface)", color: "var(--on-surface)" }} />
-                  <div style={{ display: "flex", gap: 8, marginTop: 8, alignItems: "center", flexWrap: "wrap" }}>
-                    <button onClick={() => savePrompt(promptText === DEFAULT_EDITORIAL_PROMPT ? "" : promptText)} disabled={promptSaving}
-                      style={{ padding: "6px 14px", borderRadius: 6, border: "none", background: "var(--primary)", color: "var(--color-on-fill)", fontWeight: 600, fontSize: 12, cursor: "pointer", opacity: promptSaving ? 0.6 : 1 }}>
-                      {promptSaving ? "저장 중..." : "저장"}
-                    </button>
-                    <button onClick={() => { if (confirm("기본 프롬프트로 되돌릴까요?")) savePrompt(""); }} disabled={promptSaving}
-                      style={{ padding: "6px 12px", borderRadius: 6, border: "1px solid var(--surface-container-highest)", background: "transparent", color: "var(--on-surface-variant)", fontSize: 12, cursor: "pointer" }}>
-                      기본값으로 되돌리기
-                    </button>
-                    {promptMsg && <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>{promptMsg}</span>}
-                  </div>
-                </div>
-              )}
               {editorialError && (
                 <p style={{ margin: "0 0 8px", fontSize: 12, color: "var(--color-danger)" }}>{editorialError}</p>
               )}
@@ -1825,14 +1796,12 @@ export default function NewsletterPage() {
           </div>
         )}
 
-        {/* ── SETTINGS TAB (가끔 쓰는 설정 — 헤더/이벤트 이미지 추가, 하단 상시배너, 자동발송) ── */}
+        {/* ── SETTINGS TAB — 접이식 카드 5개: 템플릿 / 하단 배너 / 자동 발송 / AI 문구 기준 / Gmail 연동 ── */}
         {tab === "settings" && (
-          <div>
-            <div style={cardStyle}>
-              <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 12 }}>
-                <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "var(--on-surface)" }}>
-                  템플릿 추가
-                </p>
+          <div style={{ maxWidth: 760 }}>
+            <SettingsCard title="템플릿" summary={`${headerImages.length}개 등록`}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 10 }}>
+                <p style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>새 템플릿 추가</p>
                 <SectionInfoModal title="템플릿 안내">
                   <p style={{ margin: "0 0 10px" }}>
                     <b>제목</b> — 발송 이메일의 제목(subject). 비워두면 기본 제목([EZ Letter] Vol.N · 발송일) 그대로 발송됩니다.
@@ -1924,28 +1893,10 @@ export default function NewsletterPage() {
                   {addingHeaderImage ? "업로드 중..." : "추가"}
                 </button>
               </div>
-            </div>
+            </SettingsCard>
 
-            {/* ── 하단 상시 배너 아코디언 (발송마다 고르는 게 아니라 켜두면 계속 노출) ── */}
-            <div style={{ ...cardStyle, marginTop: 8 }}>
-              <button
-                onClick={() => {
-                  const next = !bannerOpen;
-                  setBannerOpen(next);
-                  if (next && !bannerLoaded) fetchFooterBanner();
-                }}
-                style={{
-                  display: "flex", alignItems: "center", gap: 6,
-                  width: "100%", background: "none", border: "none", cursor: "pointer",
-                  fontSize: 13, fontWeight: 600, color: "var(--on-surface)", padding: 0,
-                }}
-              >
-                <span style={{ display: "inline-block", transform: bannerOpen ? "rotate(90deg)" : "none", transition: "transform 0.15s" }}>▸</span>
-                <span>하단 상시 배너</span>
-              </button>
-
-              {bannerOpen && (
-                <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 10, maxWidth: 460 }}>
+            <SettingsCard title="하단 상시 배너" summary={bannerEnabled ? "노출 중" : "꺼짐"} onToggle={(o) => { if (o && !bannerLoaded) fetchFooterBanner(); }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 10, maxWidth: 460 }}>
                   <p style={{ margin: 0, fontSize: 12, color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
                     발송마다 고르는 게 아니라, 켜두면 다음 발송부터 계속 노출됩니다. 시즌마다 이미지만 교체하면 됩니다.
                     권장 사이즈: 가로 560px, 세로는 자유(보통 120~160px), PNG/JPG.
@@ -1997,28 +1948,13 @@ export default function NewsletterPage() {
                     {bannerUploading ? "업로드 중..." : bannerSaving ? "저장 중..." : bannerSaved ? "저장됨 ✓" : "저장"}
                   </button>
                 </div>
-              )}
-            </div>
+            </SettingsCard>
 
-            {/* ── 이미지 자르기 기준(AI) ── */}
-            <CropCriteriaCard />
-
-            {/* ── 자동 발송 설정 아코디언 ── */}
-            <div style={{ ...cardStyle, marginTop: 8 }}>
-              <button
-                onClick={() => setCronOpen(o => !o)}
-                style={{
-                  display: "flex", alignItems: "center", gap: 6,
-                  width: "100%", background: "none", border: "none", cursor: "pointer",
-                  fontSize: 13, fontWeight: 600, color: "var(--on-surface)", padding: 0,
-                }}
-              >
-                <span style={{ display: "inline-block", transform: cronOpen ? "rotate(90deg)" : "none", transition: "transform 0.15s" }}>▸</span>
-                <span>자동 발송 설정</span>
-              </button>
-
-              {cronOpen && (
-                <div style={{ marginTop: 16 }}>
+            <SettingsCard
+              title="자동 발송"
+              summary={cronSettings.enabled ? `켜짐 · ${cronSettings.send_days.map((d) => DAY_LABELS[d]).join("·")} ${String(cronSettings.send_hour).padStart(2, "0")}:00` : "꺼짐"}
+            >
+                <div>
                   {/* enabled 토글 */}
                   <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
                     <label style={{ fontSize: 13, fontWeight: 600, color: "var(--on-surface-variant)", minWidth: 80 }}>자동 발송</label>
@@ -2135,8 +2071,86 @@ export default function NewsletterPage() {
                     {cronSaving ? "저장 중..." : cronSaved ? "저장됨 ✓" : "설정 저장"}
                   </button>
                 </div>
-              )}
+            </SettingsCard>
+
+            <SettingsCard title="AI 문구 기준" summary="인사말 · 이미지 자르기">
+              <p style={{ margin: "0 0 8px", fontSize: 13, fontWeight: 700 }}>에디터 인사말 <span style={{ fontWeight: 400, color: "var(--on-surface-variant)" }}>(AI)</span></p>
+                <div>
+                  <p style={{ margin: "0 0 6px", fontSize: 12, color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
+                    AI가 인사말을 쓸 때 쓰는 지시문입니다. <code>{"{{월}}"}</code> <code>{"{{일}}"}</code> <code>{"{{뉴스}}"}</code>(이번 호 뉴스 제목) <code>{"{{행사}}"}</code>(주목할 행사, 없으면 빈칸)는 발송 시점에 자동으로 채워져요.
+                  </p>
+                  <textarea value={promptText} onChange={(e) => setPromptText(e.target.value)} rows={14}
+                    style={{ width: "100%", boxSizing: "border-box", padding: 10, borderRadius: 6, border: "1px solid var(--surface-container-highest)", fontSize: 12, lineHeight: 1.6, fontFamily: "inherit", resize: "vertical", background: "var(--surface)", color: "var(--on-surface)" }} />
+                  <div style={{ display: "flex", gap: 8, marginTop: 8, alignItems: "center", flexWrap: "wrap" }}>
+                    <button onClick={() => savePrompt(promptText === DEFAULT_EDITORIAL_PROMPT ? "" : promptText)} disabled={promptSaving}
+                      style={{ padding: "6px 14px", borderRadius: 6, border: "none", background: "var(--primary)", color: "var(--color-on-fill)", fontWeight: 600, fontSize: 12, cursor: "pointer", opacity: promptSaving ? 0.6 : 1 }}>
+                      {promptSaving ? "저장 중..." : "저장"}
+                    </button>
+                    <button onClick={() => { if (confirm("기본 프롬프트로 되돌릴까요?")) savePrompt(""); }} disabled={promptSaving}
+                      style={{ padding: "6px 12px", borderRadius: 6, border: "1px solid var(--surface-container-highest)", background: "transparent", color: "var(--on-surface-variant)", fontSize: 12, cursor: "pointer" }}>
+                      기본값으로 되돌리기
+                    </button>
+                    {promptMsg && <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>{promptMsg}</span>}
+                  </div>
+                </div>
+              <div style={{ borderTop: "1px solid var(--surface-container-high)", marginTop: 18, paddingTop: 16 }}>
+                <CropCriteriaCard embedded />
+              </div>
+            </SettingsCard>
+
+            <SettingsCard
+              title="Gmail 연동"
+              alert={gmailStatus === "disconnected"}
+              summary={gmailStatus === "loading" ? "확인 중…" : gmailStatus === "connected" ? "연동됨" : "연동 안 됨 — 다시 인증이 필요해요"}
+            >
+            {/* 상태 카드 */}
+            <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 14 }}>
+              {gmailStatus === "loading" && <Loader2 size={20} style={{ animation: "spin 1s linear infinite", color: "var(--on-surface-variant)" }} />}
+              {gmailStatus === "connected" && <CheckCircle size={20} style={{ color: "var(--color-success)" }} />}
+              {gmailStatus === "disconnected" && <XCircle size={20} style={{ color: "var(--color-danger)" }} />}
+              <div>
+                <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 2 }}>
+                  {gmailStatus === "loading" && "확인 중..."}
+                  {gmailStatus === "connected" && "Gmail 연동됨"}
+                  {gmailStatus === "disconnected" && "연동 안 됨"}
+                </div>
+                {gmailUpdatedAt && (
+                  <div style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>
+                    마지막 인증: {new Date(gmailUpdatedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}
+                  </div>
+                )}
+              </div>
             </div>
+
+            {/* 인증 버튼 */}
+            <a
+              href="/api/gmail/auth"
+              style={{
+                display: "inline-flex", alignItems: "center", gap: 8,
+                padding: "11px 22px", borderRadius: 8, fontSize: 14, fontWeight: 600,
+                background: gmailStatus === "connected" ? "var(--surface-container-high)" : "var(--on-surface)",
+                color: gmailStatus === "connected" ? "var(--on-surface)" : "var(--surface)",
+                textDecoration: "none", marginBottom: 20,
+              }}
+            >
+              <ExternalLink size={15} />
+              {gmailStatus === "connected" ? "다시 인증 (재연동)" : "Google 계정으로 인증"}
+            </a>
+
+            {/* 안내 */}
+            <div style={{ fontSize: 13, lineHeight: 1.75, color: "var(--on-surface-variant)" }}>
+              <p style={{ margin: "0 0 8px", fontWeight: 600, color: "var(--on-surface)", fontSize: 14 }}>연동 용도</p>
+              <ul style={{ margin: "0 0 16px", paddingLeft: 18 }}>
+                <li>뉴스레터 <strong>자동 발송</strong>에 사용 (ez.micedx1@gmail.com)</li>
+                <li>RSS 소스에서 <strong>Gmail 뉴스레터 수집</strong> 시에도 동일하게 사용</li>
+              </ul>
+              <p style={{ margin: "0 0 8px", fontWeight: 600, color: "var(--on-surface)", fontSize: 14 }}>토큰 만료 시</p>
+              <ul style={{ margin: 0, paddingLeft: 18 }}>
+                <li>발송 또는 수집 실패 → 이 화면에서 [다시 인증] 클릭</li>
+                <li>인증은 1회로 지속 유지됩니다.</li>
+              </ul>
+            </div>
+            </SettingsCard>
           </div>
         )}
 
@@ -3110,60 +3124,6 @@ export default function NewsletterPage() {
 
           </div>
         </HelpPanel>
-
-        {/* ── Gmail 연동 (설정 탭 맨 아래) ── */}
-        {tab === "settings" && (
-          <div style={{ maxWidth: 520, marginTop: 24 }}>
-            <p style={{ margin: "0 0 10px", fontSize: 14, fontWeight: 700 }}>Gmail 연동</p>
-            {/* 상태 카드 */}
-            <div style={{ ...cardStyle, display: "flex", alignItems: "center", gap: 16 }}>
-              {gmailStatus === "loading" && <Loader2 size={20} style={{ animation: "spin 1s linear infinite", color: "var(--on-surface-variant)" }} />}
-              {gmailStatus === "connected" && <CheckCircle size={20} style={{ color: "var(--color-success)" }} />}
-              {gmailStatus === "disconnected" && <XCircle size={20} style={{ color: "var(--color-danger)" }} />}
-              <div>
-                <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 2 }}>
-                  {gmailStatus === "loading" && "확인 중..."}
-                  {gmailStatus === "connected" && "Gmail 연동됨"}
-                  {gmailStatus === "disconnected" && "연동 안 됨"}
-                </div>
-                {gmailUpdatedAt && (
-                  <div style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>
-                    마지막 인증: {new Date(gmailUpdatedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* 인증 버튼 */}
-            <a
-              href="/api/gmail/auth"
-              style={{
-                display: "inline-flex", alignItems: "center", gap: 8,
-                padding: "11px 22px", borderRadius: 8, fontSize: 14, fontWeight: 600,
-                background: gmailStatus === "connected" ? "var(--surface-container-high)" : "var(--on-surface)",
-                color: gmailStatus === "connected" ? "var(--on-surface)" : "var(--surface)",
-                textDecoration: "none", marginBottom: 24,
-              }}
-            >
-              <ExternalLink size={15} />
-              {gmailStatus === "connected" ? "다시 인증 (재연동)" : "Google 계정으로 인증"}
-            </a>
-
-            {/* 안내 */}
-            <div style={{ ...cardStyle, fontSize: 13, lineHeight: 1.75, color: "var(--on-surface-variant)" }}>
-              <p style={{ margin: "0 0 8px", fontWeight: 600, color: "var(--on-surface)", fontSize: 14 }}>연동 용도</p>
-              <ul style={{ margin: "0 0 16px", paddingLeft: 18 }}>
-                <li>뉴스레터 <strong>자동 발송</strong>에 사용 (ez.micedx1@gmail.com)</li>
-                <li>RSS 소스에서 <strong>Gmail 뉴스레터 수집</strong> 시에도 동일하게 사용</li>
-              </ul>
-              <p style={{ margin: "0 0 8px", fontWeight: 600, color: "var(--on-surface)", fontSize: 14 }}>토큰 만료 시</p>
-              <ul style={{ margin: 0, paddingLeft: 18 }}>
-                <li>발송 또는 수집 실패 → 이 화면에서 [다시 인증] 클릭</li>
-                <li>인증은 1회로 지속 유지됩니다.</li>
-              </ul>
-            </div>
-          </div>
-        )}
 
       <style>{`
         @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
