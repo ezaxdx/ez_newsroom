@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useRef, useEffect, useCallback, Fragment } from "react";
 import { useRouter } from "next/navigation";
-import { ExternalLink, Check, Sparkles, X, RefreshCw, AlertTriangle, Star } from "lucide-react";
+import { ExternalLink, Check, X, AlertTriangle, Star, MoreHorizontal } from "lucide-react";
 import { NewsItem } from "@/lib/types";
 import HelpPanel, { HelpTrigger, Section, Step, Item, Indent, Note, Def } from "@/components/admin/HelpPanel";
 import { useTabParam } from "@/lib/useTabParam";
@@ -257,6 +257,7 @@ function AuditedItemRow({ item }: { item: NewsItem }) {
   const [aiFixing, setAiFixing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const startEdit = () => {
     setForm({ title: item.title, summary_short: item.summary_short, content_long: item.content_long, implications: item.implications ?? "" });
@@ -381,47 +382,30 @@ function AuditedItemRow({ item }: { item: NewsItem }) {
       )}
 
       {!editing ? (
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          {item.faithfulness_score == null && (
-            <button onClick={retry} disabled={retrying} title="직접 접속해 정상 확인했다면 같은 URL로 다시 검증" className="transition-transform active:scale-95" style={{
-              display: "flex", alignItems: "center", gap: 4,
-              padding: "3px 9px", borderRadius: 6, fontSize: "0.68rem", fontWeight: 600,
-              border: "1px solid var(--surface-container-high)", cursor: retrying ? "wait" : "pointer",
-              background: "transparent", color: "var(--on-surface-variant)", opacity: retrying ? 0.6 : 1,
-            }}>
-              <RefreshCw size={11} /> {retrying ? "재검증 중..." : "재검증"}
+        <div style={{ display: "flex", gap: 6, alignItems: "center", position: "relative" }}>
+          {item.faithfulness_score == null ? (
+            <button onClick={retry} disabled={retrying} title="직접 접속해 정상 확인했다면 같은 URL로 다시 검증" style={{ padding: "3px 10px", borderRadius: 6, fontSize: "0.72rem", fontWeight: 600, cursor: "pointer", border: "none", background: "var(--primary)", color: "var(--color-on-fill)", opacity: retrying ? 0.6 : 1 }}>
+              {retrying ? "재검증 중..." : "재검증"}
+            </button>
+          ) : (
+            <button onClick={aiFix} disabled={aiFixing} style={{ padding: "3px 10px", borderRadius: 6, fontSize: "0.72rem", fontWeight: 600, cursor: "pointer", border: "none", background: "var(--primary)", color: "var(--color-on-fill)", opacity: aiFixing ? 0.6 : 1 }}>
+              {aiFixing ? "생성 중..." : "수정 제안"}
             </button>
           )}
-          <button onClick={aiFix} disabled={aiFixing} className="transition-transform active:scale-95" style={{
-            display: "flex", alignItems: "center", gap: 4,
-            padding: "3px 9px", borderRadius: 6, fontSize: "0.68rem", fontWeight: 600,
-            border: "none", cursor: aiFixing ? "wait" : "pointer",
-            background: "var(--primary)", color: "var(--color-on-fill)", opacity: aiFixing ? 0.6 : 1,
-          }}>
-            <Sparkles size={11} /> {aiFixing ? "생성 중..." : "AI로 수정 제안"}
+          <button onClick={() => setMenuOpen((o) => !o)} aria-label="더보기" aria-expanded={menuOpen} style={{ background: "transparent", border: "none", cursor: "pointer", padding: 4, display: "flex" }}>
+            <MoreHorizontal size={16} style={{ color: "var(--on-surface-variant)" }} />
           </button>
-          <button onClick={startEdit} className="transition-transform active:scale-95" style={{
-            padding: "3px 9px", borderRadius: 6, fontSize: "0.68rem", fontWeight: 600,
-            border: "1px solid var(--surface-container-high)", cursor: "pointer",
-            background: "transparent", color: "var(--on-surface-variant)",
-          }}>
-            직접 수정
-          </button>
-          <button onClick={unpublish} className="transition-transform active:scale-95" style={{
-            padding: "3px 9px", borderRadius: 6, fontSize: "0.68rem", fontWeight: 600,
-            border: "1px solid color-mix(in srgb, var(--color-danger) 25%, transparent)", cursor: "pointer",
-            background: "transparent", color: "var(--color-danger)",
-          }}>
-            발행취소
-          </button>
-          <button onClick={dismiss} title="확인했으나 수정하지 않고 목록에서 제외" className="transition-transform active:scale-95" style={{
-            display: "flex", alignItems: "center", gap: 3,
-            padding: "3px 9px", borderRadius: 6, fontSize: "0.68rem", fontWeight: 600,
-            border: "1px solid var(--surface-container-high)", cursor: "pointer",
-            background: "transparent", color: "var(--on-surface-variant)",
-          }}>
-            <Check size={11} /> 완료처리
-          </button>
+          {menuOpen && (
+            <>
+              <div style={{ position: "fixed", inset: 0, zIndex: 10 }} onClick={() => setMenuOpen(false)} />
+              <div style={{ position: "absolute", left: 0, top: "100%", zIndex: 20, marginTop: 4, padding: "4px 0", borderRadius: 8, background: "var(--surface-container-lowest)", border: "1px solid var(--surface-container-highest)", boxShadow: "0 8px 24px color-mix(in srgb, var(--on-surface) 12%, transparent)" }}>
+                <button style={{ display: "block", width: "100%", textAlign: "left", padding: "7px 14px", fontSize: 13, background: "none", border: "none", cursor: "pointer", color: "var(--on-surface)", whiteSpace: "nowrap" }} onClick={() => { setMenuOpen(false); startEdit(); }}>직접 수정</button>
+                {item.faithfulness_score == null && <button style={{ display: "block", width: "100%", textAlign: "left", padding: "7px 14px", fontSize: 13, background: "none", border: "none", cursor: "pointer", color: "var(--on-surface)", whiteSpace: "nowrap" }} onClick={() => { setMenuOpen(false); void aiFix(); }}>AI로 수정 제안</button>}
+                <button style={{ display: "block", width: "100%", textAlign: "left", padding: "7px 14px", fontSize: 13, background: "none", border: "none", cursor: "pointer", color: "var(--on-surface)", whiteSpace: "nowrap" }} title="확인했으나 수정하지 않고 목록에서 제외" onClick={() => { setMenuOpen(false); void dismiss(); }}>완료처리</button>
+                <button style={{ display: "block", width: "100%", textAlign: "left", padding: "7px 14px", fontSize: 13, background: "none", border: "none", cursor: "pointer", color: "var(--color-danger-fg)", whiteSpace: "nowrap", borderTop: "1px solid var(--surface-container-high)" }} onClick={() => { setMenuOpen(false); void unpublish(); }}>발행취소</button>
+              </div>
+            </>
+          )}
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -458,27 +442,61 @@ function AuditedItemRow({ item }: { item: NewsItem }) {
 }
 
 // ── 뉴스 정합성 탭 ─────────────────────────────────────────────────
-function NewsTab({ news }: { news: NewsItem[] }) {
+// ── 뉴스 정합성 공통 계산 — 탭 배지와 각 화면이 같은 기준을 쓰도록 한 곳에 둔다 ──
+function issuesOf(n: NewsItem): string[] {
+  const issues: string[] = [];
+  // 이미지 없음은 제외 — ArticleImg 가 로고로 자동 대체
+  if (!n.category) issues.push("카테고리 없음");
+  if (!n.summary_short) issues.push("요약 없음");
+  if (n.is_published && (n.quality_score ?? 10) < 4) issues.push("저품질 발행");
+  // fit 게이트(회사 적합성) 위반 — fit<6이면 자동발행 안 되는 규칙인데 발행된 경우
+  if (n.is_published && n.quality_criteria?.fit != null && n.quality_criteria.fit < 6) issues.push("적합성 미달 발행");
+  return issues;
+}
+
+const AUDIT_KIND_HINT: Record<string, string> = {
+  fix: "충실도가 6점 이하예요. 원문과 다른 내용이 있을 수 있어서 가장 먼저 확인해요.",
+  review: "충실도는 7점 이상이지만 AI가 사소한 지적을 남긴 기사예요. 급하지 않아요.",
+  unverifiable: "원문 페이지를 읽지 못해 검증하지 못했어요(봇 차단·유료 기사 등). 직접 접속해서 정상이면 재검증을 눌러요.",
+};
+// 콘텐츠 품질 감사 결과 분류 — 수정 필요(6점 이하) / 확인 권장(7점 이상이지만 AI가 지적을 남김) / 검증 불가(원문을 못 읽음)
+type AuditKind = "fix" | "review" | "unverifiable";
+function auditKindOf(n: NewsItem): AuditKind | null {
+  if (!n.audited_at || n.audit_dismissed_at) return null;
+  if (n.faithfulness_score == null) return "unverifiable";
+  if (n.faithfulness_score <= 6) return "fix";
+  return (n.faithfulness_issues?.length ?? 0) > 0 ? "review" : null;
+}
+function summarizeAudit(news: NewsItem[]) {
+  const published = news.filter((n) => n.is_published);
+  const audited = published.filter((n) => n.audited_at);
+  const verified = audited.filter((n) => n.faithfulness_score != null);
+  const byKind: Record<AuditKind, NewsItem[]> = { fix: [], review: [], unverifiable: [] };
+  for (const n of audited) { const k = auditKindOf(n); if (k) byKind[k].push(n); }
+  byKind.fix.sort((a, b) => (a.faithfulness_score ?? 0) - (b.faithfulness_score ?? 0));
+  byKind.review.sort((a, b) => (a.faithfulness_score ?? 0) - (b.faithfulness_score ?? 0));
+  byKind.unverifiable.sort((a, b) => new Date(b.published_at).getTime() - new Date(a.published_at).getTime());
+  // 평균은 실제로 검증된 기사만 — 원문을 못 읽어 점수가 없는 기사를 0점으로 세면 평균이 깎인다
+  const avg = verified.length ? Math.round((verified.reduce((s, n) => s + (n.faithfulness_score ?? 0), 0) / verified.length) * 10) / 10 : null;
+  return {
+    auditedCount: audited.length, verifiedCount: verified.length, unauditedCount: published.length - audited.length,
+    dismissedCount: audited.filter((n) => n.audit_dismissed_at).length, avg, byKind,
+  };
+}
+
+function NewsTab({ news, view }: { news: NewsItem[]; view: "overview" | "issues" | "audit" }) {
   const router = useRouter();
   const [issueFilter, setIssueFilter] = useState<"all" | "missing" | "mismatch">("all");
   const [showUnclassified, setShowUnclassified] = useState(false);
   const [auditRunning, setAuditRunning] = useState(false);
   const [auditResult, setAuditResult] = useState<string | null>(null);
   const [showCriteria, setShowCriteria] = useState(false);
+  const [auditKind, setAuditKind] = useState<AuditKind>("fix");
+  const [auditShown, setAuditShown] = useState(20);
+  const [issueShown, setIssueShown] = useState(30);
 
   // 콘텐츠 품질 감사 — 발행 기사의 제목·요약·본문이 원문에 충실한지(할루시네이션·왜곡 여부) 재검증한 결과 집계
-  const contentAudit = useMemo(() => {
-    const published = news.filter((n) => n.is_published);
-    const audited = published.filter((n) => n.audited_at);
-    const flagged = audited
-      .filter((n) => !n.audit_dismissed_at && ((n.faithfulness_score ?? 10) <= 6 || (n.faithfulness_issues?.length ?? 0) > 0))
-      .sort((a, b) => (a.faithfulness_score ?? 0) - (b.faithfulness_score ?? 0));
-    const dismissedCount = audited.filter((n) => n.audit_dismissed_at).length;
-    const avg = audited.length
-      ? Math.round((audited.reduce((s, n) => s + (n.faithfulness_score ?? 0), 0) / audited.length) * 10) / 10
-      : null;
-    return { auditedCount: audited.length, unauditedCount: published.length - audited.length, flagged, dismissedCount, avg };
-  }, [news]);
+  const contentAudit = useMemo(() => summarizeAudit(news), [news]);
 
   const runAudit = async () => {
     setAuditRunning(true);
@@ -546,13 +564,7 @@ function NewsTab({ news }: { news: NewsItem[] }) {
   const issueItems = useMemo(() => {
     return news
       .map((n) => {
-        const issues: string[] = [];
-        // 이미지 없음은 제외 — ArticleImg 가 로고로 자동 대체
-        if (!n.category) issues.push("카테고리 없음");
-        if (!n.summary_short) issues.push("요약 없음");
-        if (n.is_published && (n.quality_score ?? 10) < 4) issues.push("저품질 발행");
-        // fit 게이트(회사 적합성) 위반 — fit<6이면 자동발행 안 되는 규칙인데 발행된 경우
-        if (n.is_published && n.quality_criteria?.fit != null && n.quality_criteria.fit < 6) issues.push("적합성 미달 발행");
+        const issues = issuesOf(n);
 
         const domains = n.business_domains ?? [];
 
@@ -575,7 +587,8 @@ function NewsTab({ news }: { news: NewsItem[] }) {
 
   return (
     <div>
-      {/* 통계 카드 */}
+      {view === "overview" && (
+        <div>
       <div className="grid grid-cols-2 sm:grid-cols-5" style={{ gap: 12, marginBottom: 28 }}>
         {statCards.map(({ label, value, color, desc }) => (
           <div key={label} style={{ padding: "14px 16px", borderRadius: 10,
@@ -589,8 +602,7 @@ function NewsTab({ news }: { news: NewsItem[] }) {
           </div>
         ))}
       </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2" style={{ gap: 24, marginBottom: 28 }}>
+          <div style={{ marginBottom: 12 }}>
         {/* 사업영역 커버리지 */}
         <div style={{ padding: 20, borderRadius: 12,
           background: "var(--surface-container-lowest)",
@@ -700,52 +712,29 @@ function NewsTab({ news }: { news: NewsItem[] }) {
             </div>
           )}
         </div>
-
-        {/* 이슈 요약 */}
-        <div style={{ padding: 20, borderRadius: 12,
-          background: "var(--surface-container-lowest)",
-          border: "1px solid var(--surface-container-high)" }}>
-          <p style={{ margin: "0 0 2px", fontWeight: 700, fontSize: "0.88rem" }}>
-            큐레이션 정확도 체크
-          </p>
-          <p style={{ margin: "0 0 14px", fontSize: "0.72rem", color: "var(--on-surface-variant)" }}>
-            발행 규칙(품질점수·적합성 기준)이 실제로 지켜졌는지, 필수 필드가 빠지지 않았는지 확인
-          </p>
-          {[
-            { key: "all" as const, label: "전체 이슈", count: issueItems.length, color: "var(--color-neutral)" },
-            { key: "missing" as const, label: "빠진 필드", count: news.filter(n => !n.category || !n.summary_short).length, color: "var(--color-danger)" },
-            { key: "mismatch" as const, label: "발행 기준 위반", count: stats.mismatch + stats.fitMismatch, color: "var(--color-chart-1)" },
-          ].map(({ key, label, count, color }) => (
-            <button
-              key={key}
-              onClick={() => setIssueFilter(issueFilter === key ? "all" : key)}
-              style={{
-                display: "flex", justifyContent: "space-between", alignItems: "center",
-                width: "100%", padding: "8px 12px", marginBottom: 6, borderRadius: 8,
-                border: `1px solid ${issueFilter === key ? color : "var(--surface-container-high)"}`,
-                background: issueFilter === key ? color + "12" : "transparent",
-                cursor: "pointer", textAlign: "left",
-              }}
-            >
-              <span style={{ fontSize: "0.78rem", color: issueFilter === key ? color : "var(--on-surface-variant)" }}>
-                {label}
-              </span>
-              <span style={{ fontSize: "0.85rem", fontWeight: 700, color }}>
-                {count}건
-              </span>
-            </button>
-          ))}
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* 이슈 기사 목록 */}
-      {issueItems.length > 0 && (
+      {view === "issues" && (
         <div>
-          <p style={{ margin: "0 0 12px", fontWeight: 700, fontSize: "0.88rem" }}>
-            이슈 기사 목록 ({issueItems.length}건)
-          </p>
+          <p style={{ margin: "0 0 4px", fontWeight: 700, fontSize: "0.95rem" }}>점검 필요 기사</p>
+          <p style={{ margin: "0 0 12px", fontSize: "0.78rem", color: "var(--on-surface-variant)" }}>발행 규칙(품질점수·적합성 기준)이 실제로 지켜졌는지, 필수 필드가 빠지지 않았는지 확인해요.</p>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
+            {([
+              { key: "all" as const, label: "전체 이슈", count: news.filter((n) => issuesOf(n).length > 0).length },
+              { key: "missing" as const, label: "빠진 필드", count: news.filter((n) => !n.category || !n.summary_short).length },
+              { key: "mismatch" as const, label: "발행 기준 위반", count: stats.mismatch + stats.fitMismatch },
+            ]).map(({ key, label, count }) => (
+              <button key={key} type="button" onClick={() => { setIssueFilter(key); setIssueShown(30); }}
+                style={{ padding: "3px 11px", borderRadius: 20, fontSize: 12, cursor: "pointer", border: `1px solid ${issueFilter === key ? "var(--on-surface)" : "var(--surface-container-highest)"}`, background: issueFilter === key ? "var(--on-surface)" : "var(--surface-container-lowest)", color: issueFilter === key ? "var(--surface-container-lowest)" : "var(--on-surface)" }}>
+                {label} {count}
+              </button>
+            ))}
+          </div>
+          {issueItems.length > 0 ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            {issueItems.slice(0, 50).map((n) => (
+            {issueItems.slice(0, issueShown).map((n) => (
               <div key={n.id} style={{
                 display: "flex", alignItems: "flex-start", gap: 12, padding: "10px 14px",
                 borderRadius: 8, background: "var(--surface-container-lowest)",
@@ -797,101 +786,94 @@ function NewsTab({ news }: { news: NewsItem[] }) {
                 </div>
               </div>
             ))}
-            {issueItems.length > 50 && (
-              <p style={{ textAlign: "center", fontSize: "0.75rem",
-                color: "var(--on-surface-variant)", margin: "8px 0 0" }}>
-                외 {issueItems.length - 50}건 더 있음
-              </p>
+            {issueItems.length > issueShown && (
+              <div style={{ textAlign: "center", marginTop: 8 }}>
+                <button type="button" onClick={() => setIssueShown((n) => n + 30)} style={{ height: 32, padding: "0 16px", borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: "pointer", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }}>
+                  더 보기 ({issueItems.length - issueShown}건 남음)
+                </button>
+              </div>
             )}
           </div>
+          ) : (
+            <p style={{ margin: 0, fontSize: "0.82rem", color: "var(--on-surface-variant)" }}>점검할 기사가 없어요.</p>
+          )}
         </div>
       )}
 
-      {/* 콘텐츠 품질 감사 — 원문 대비 제목·요약·본문 충실도 재검증 */}
-      <div style={{ marginTop: 32, padding: 20, borderRadius: 12,
-        background: "var(--surface-container-lowest)",
-        border: "1px solid var(--surface-container-high)" }}>
+      {view === "audit" && (
+      <div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, flexWrap: "wrap", gap: 8 }}>
           <div>
-            <p style={{ margin: 0, fontWeight: 700, fontSize: "0.88rem" }}>콘텐츠 품질 감사</p>
-            <p style={{ margin: "2px 0 0", fontSize: "0.72rem", color: "var(--on-surface-variant)" }}>
-              발행 기사가 원문 내용에 충실한지(할루시네이션·과장 여부) AI로 재검증
-            </p>
+            <p style={{ margin: 0, fontWeight: 700, fontSize: "0.95rem" }}>콘텐츠 품질 감사</p>
+            <p style={{ margin: "2px 0 0", fontSize: "0.78rem", color: "var(--on-surface-variant)" }}>발행 기사가 원문 내용에 충실한지(할루시네이션·과장 여부) AI로 재검증해요. 큐레이션이 끝나면 자동으로 새 기사만 검증해요.</p>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <button
-              onClick={() => setShowCriteria((v) => !v)}
-              className="transition-transform active:scale-95"
-              style={{
-                padding: "6px 10px", borderRadius: 8, fontSize: "0.72rem", fontWeight: 600,
-                border: "1px solid var(--surface-container-high)", cursor: "pointer",
-                background: "transparent", color: "var(--on-surface-variant)",
-              }}
-            >
+            <button onClick={() => setShowCriteria((v) => !v)} style={{ height: 32, padding: "0 12px", borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: "pointer", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }}>
               판단 기준 {showCriteria ? "▲" : "▼"}
             </button>
-            <button
-              onClick={runAudit}
-              disabled={auditRunning}
-              className="transition-transform active:scale-95"
-              style={{
-                padding: "6px 14px", borderRadius: 8, fontSize: "0.78rem", fontWeight: 600,
-                border: "none", cursor: auditRunning ? "wait" : "pointer",
-                background: "var(--primary)", color: "var(--color-on-fill)", opacity: auditRunning ? 0.6 : 1,
-              }}
-            >
+            <button onClick={runAudit} disabled={auditRunning} style={{ height: 32, padding: "0 16px", borderRadius: 6, fontSize: 12, fontWeight: 600, border: "none", cursor: auditRunning ? "wait" : "pointer", background: "var(--primary)", color: "var(--color-on-fill)", opacity: auditRunning ? 0.6 : 1 }}>
               {auditRunning ? "실행 중..." : "감사 실행"}
             </button>
           </div>
         </div>
 
         {showCriteria && (
-          <div style={{ marginBottom: 14, padding: "10px 14px", borderRadius: 8, fontSize: "0.72rem",
-            lineHeight: 1.7, color: "var(--on-surface-variant)", background: "var(--surface-container)" }}>
-            <strong style={{ color: "var(--on-surface)" }}>충실도(faithfulness_score, 1~10)는 아래 기준으로 AI가 판단합니다:</strong>
+          <div style={{ marginBottom: 14, padding: "10px 14px", borderRadius: 8, fontSize: "0.75rem", lineHeight: 1.7, color: "var(--on-surface-variant)", background: "var(--surface-container-low)", border: "1px solid var(--surface-container-high)" }}>
+            <strong style={{ color: "var(--on-surface)" }}>충실도(1~10)는 아래 기준으로 AI가 판단합니다:</strong>
             <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
               <li>원문에 없는 사실을 지어내지 않았는가 (할루시네이션)</li>
               <li>제목이 원문 내용을 과장·왜곡하지 않았는가</li>
               <li>요약·본문이 원문의 핵심(숫자·고유명사 포함)을 정확히 전달하는가</li>
             </ul>
-            <p style={{ margin: "6px 0 0" }}>10=완벽히 충실 · 5~6=사소한 과장/누락 · 1~3=원문에 없는 내용 포함 또는 심각한 왜곡. <strong style={{ color: "var(--on-surface)" }}>6점 이하 또는 문제점 발견 시</strong> 아래 목록에 표시됩니다.</p>
+            <p style={{ margin: "6px 0 0" }}>10=완벽히 충실 · 5~6=사소한 과장/누락 · 1~3=원문에 없는 내용 포함 또는 심각한 왜곡.</p>
           </div>
         )}
 
-        {auditResult && (
-          <p style={{ fontSize: "0.78rem", margin: "0 0 12px", color: "var(--on-surface-variant)" }}>{auditResult}</p>
-        )}
+        {auditResult && <p style={{ fontSize: "0.78rem", margin: "0 0 12px", color: "var(--on-surface-variant)" }}>{auditResult}</p>}
 
-        <div style={{ display: "flex", gap: 16, marginBottom: 14, fontSize: "0.75rem", color: "var(--on-surface-variant)" }}>
+        <div style={{ display: "flex", gap: 16, marginBottom: 14, fontSize: "0.78rem", color: "var(--on-surface-variant)", flexWrap: "wrap" }}>
           <span>감사 완료 <strong style={{ color: "var(--on-surface)" }}>{contentAudit.auditedCount}</strong>건</span>
           <span>미감사 <strong style={{ color: "var(--on-surface)" }}>{contentAudit.unauditedCount}</strong>건</span>
-          {contentAudit.avg != null && <span>평균 충실도 <strong style={{ color: "var(--on-surface)" }}>{contentAudit.avg}</strong>/10</span>}
+          {contentAudit.avg != null && <span title="원문을 읽어 실제로 검증한 기사만 평균을 냈어요">평균 충실도 <strong style={{ color: "var(--on-surface)" }}>{contentAudit.avg}</strong>/10 <span>(검증 {contentAudit.verifiedCount}건 기준)</span></span>}
           {contentAudit.dismissedCount > 0 && <span>완료처리 <strong style={{ color: "var(--on-surface)" }}>{contentAudit.dismissedCount}</strong>건</span>}
         </div>
 
-        {contentAudit.flagged.length > 0 ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 320, overflowY: "auto" }}>
-            {contentAudit.flagged.slice(0, 30).map((n) => (
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
+          {([
+            { key: "fix" as const, label: "수정 필요" },
+            { key: "review" as const, label: "확인 권장" },
+            { key: "unverifiable" as const, label: "검증 불가" },
+          ]).map(({ key, label }) => (
+            <button key={key} type="button" onClick={() => { setAuditKind(key); setAuditShown(20); }}
+              style={{ padding: "3px 11px", borderRadius: 20, fontSize: 12, cursor: "pointer", border: `1px solid ${auditKind === key ? "var(--on-surface)" : "var(--surface-container-highest)"}`, background: auditKind === key ? "var(--on-surface)" : "var(--surface-container-lowest)", color: auditKind === key ? "var(--surface-container-lowest)" : "var(--on-surface)" }}>
+              {label} {contentAudit.byKind[key].length}
+            </button>
+          ))}
+        </div>
+        <p style={{ margin: "0 0 12px", fontSize: "0.75rem", color: "var(--on-surface-variant)" }}>{AUDIT_KIND_HINT[auditKind]}</p>
+
+        {contentAudit.byKind[auditKind].length > 0 ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {contentAudit.byKind[auditKind].slice(0, auditShown).map((n) => (
               <AuditedItemRow key={n.id} item={n} />
             ))}
-            {contentAudit.flagged.length > 30 && (
-              <p style={{ textAlign: "center", fontSize: "0.72rem", color: "var(--on-surface-variant)", margin: 0 }}>
-                외 {contentAudit.flagged.length - 30}건 더 있음
-              </p>
+            {contentAudit.byKind[auditKind].length > auditShown && (
+              <div style={{ textAlign: "center", marginTop: 8 }}>
+                <button type="button" onClick={() => setAuditShown((n) => n + 20)} style={{ height: 32, padding: "0 16px", borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: "pointer", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }}>
+                  더 보기 ({contentAudit.byKind[auditKind].length - auditShown}건 남음)
+                </button>
+              </div>
             )}
           </div>
         ) : contentAudit.auditedCount > 0 ? (
-          <p style={{ fontSize: "0.75rem", color: "var(--on-surface-variant)", margin: 0 }}>
-            문제로 표시된 기사가 없습니다.
-          </p>
+          <p style={{ fontSize: "0.82rem", color: "var(--on-surface-variant)", margin: 0 }}>이 분류에 해당하는 기사가 없어요.</p>
         ) : (
-          <p style={{ fontSize: "0.75rem", color: "var(--on-surface-variant)", margin: 0 }}>
-            아직 감사를 실행하지 않았습니다. &ldquo;감사 실행&rdquo; 버튼을 눌러 시작하세요.
-          </p>
+          <p style={{ fontSize: "0.82rem", color: "var(--on-surface-variant)", margin: 0 }}>아직 감사를 실행하지 않았어요. 위의 &ldquo;감사 실행&rdquo; 버튼으로 시작해요.</p>
         )}
       </div>
+      )}
 
-      {modalDomain && (
+      {view === "overview" && modalDomain && (
         <DomainListModal
           label={modalDomain.label}
           color={modalDomain.color}
@@ -1784,9 +1766,16 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
 
 // ── 메인 컴포넌트 ──────────────────────────────────────────────────
 export default function QualityDashboard({ news, events }: Props) {
-  const [tab, setTab] = useTabParam<"news" | "events">("tab", "news");
+  const [rawTab, setTab] = useTabParam<string>("tab", "overview");
   const [helpOpen, setHelpOpen] = useState(false);
-
+  const tab = ["overview", "issues", "audit", "events"].includes(rawTab) ? rawTab : "overview";   // 예전 주소(tab=news)는 현황으로
+  const issueCount = useMemo(() => news.filter((n) => issuesOf(n).length > 0).length, [news]);
+  const auditSummary = useMemo(() => summarizeAudit(news), [news]);
+  const badge = (n: number, tone: "danger" | "warning" | "mute") => n > 0 && (
+    <span style={{ marginLeft: 6, padding: "0 7px", borderRadius: 10, fontSize: 11, fontWeight: 700,
+      background: tone === "danger" ? "var(--color-danger-bg)" : tone === "warning" ? "var(--color-warning-bg)" : "var(--surface-container-high)",
+      color: tone === "danger" ? "var(--color-danger-fg)" : tone === "warning" ? "var(--color-warning-fg)" : "var(--on-surface-variant)" }}>{n}</span>
+  );
   return (
     <div style={{ padding: 32, maxWidth: 1280 }}>
       <div style={{ marginBottom: 20 }}>
@@ -1797,17 +1786,19 @@ export default function QualityDashboard({ news, events }: Props) {
       </div>
 
       {/* 탭 */}
-      <div style={{ display: "flex", gap: 4, marginBottom: 24,
+      <div style={{ display: "flex", gap: 4, marginBottom: 24, overflowX: "auto",
         borderBottom: "1px solid var(--surface-container-high)", paddingBottom: 0 }}>
         {([
-          { key: "news" as const, label: "뉴스 정합성" },
-          { key: "events" as const, label: "행사 관리" },
-        ]).map(({ key, label }) => (
+          { key: "overview", label: "뉴스 현황", extra: null as React.ReactNode },
+          { key: "issues", label: "뉴스 점검 필요", extra: badge(issueCount, "danger") },
+          { key: "audit", label: "콘텐츠 품질 감사", extra: auditSummary.byKind.fix.length > 0 ? badge(auditSummary.byKind.fix.length, "warning") : badge(auditSummary.unauditedCount, "mute") },
+          { key: "events", label: "행사 관리", extra: null as React.ReactNode },
+        ]).map(({ key, label, extra }) => (
           <button
             key={key}
             onClick={() => setTab(key)}
             style={{
-              padding: "8px 16px", border: "none", cursor: "pointer",
+              padding: "8px 16px", border: "none", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0,
               fontSize: "0.82rem", fontWeight: tab === key ? 700 : 500,
               background: "transparent",
               color: tab === key ? "var(--on-surface)" : "var(--on-surface-variant)",
@@ -1816,19 +1807,19 @@ export default function QualityDashboard({ news, events }: Props) {
               transition: "all 0.15s",
             }}
           >
-            {label}
+            {label}{extra}
           </button>
         ))}
       </div>
 
-      {tab === "news" ? <NewsTab news={news} /> : <EventsTab initialEvents={events} />}
+      {tab === "events" ? <EventsTab initialEvents={events} /> : <NewsTab news={news} view={tab as "overview" | "issues" | "audit"} />}
 
       <HelpPanel title="정합성 관리 가이드" open={helpOpen} onOpenChange={setHelpOpen}>
         <p style={{ margin: "0 0 16px", fontSize: 13, color: "var(--on-surface-variant)" }}>
           뉴스 DB와 행사 데이터의 품질을 점검하고 관리합니다. 수치가 높을수록 콘텐츠 노출 품질에 직접 영향을 줍니다.
         </p>
 
-        <Section n={1} title="뉴스 정합성 탭">
+        <Section n={1} title="뉴스 현황 · 점검 필요 탭">
           <Def term="빠진 필드">
             카테고리 또는 요약(summary_short)이 없는 기사입니다. 뉴스룸 리스트·검색에서 빈 카드로 노출될 수 있습니다.
             (이미지 없음은 로고 자동 대체되므로 이슈 아님)
