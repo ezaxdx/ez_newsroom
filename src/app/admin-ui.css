@@ -439,3 +439,7 @@
   .adm-th { padding: 0 16px 12px 0; text-align: left; font-size: var(--adm-fs-sm); font-weight: 600; color: var(--on-surface-variant); }
   .adm-th .adm-card-title__sub { display: block; margin-left: 0; }
 }
+
+@layer components {
+  .adm-code { padding: 1px 6px; border-radius: 4px; background: var(--surface-container-highest); font-size: var(--adm-fs-sm); }
+}

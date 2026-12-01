@@ -5,6 +5,7 @@ import { calcLastScheduledRun } from "@/lib/schedule";
 import CurationBoard from "@/components/admin/CurationBoard";
 import SettingsCard from "@/components/admin/SettingsCard";
 import { HelpProvider, HelpPanelConnected, Section, Item, Def } from "@/components/admin/HelpPanel";
+import { EmptyState } from "@/components/admin/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -132,14 +133,14 @@ export default async function AdminPage() {
       <div className="mt-6 mb-8">
         <SettingsCard title="큐레이션 실행 로그" summary={curationLogs.length === 0 ? "기록 없음" : `최근 ${curationLogs.length}건`}>
         {curationLogs.length === 0 ? (
-          <p className="text-sm" style={{ color: "var(--on-surface-variant)" }}>아직 실행 기록이 없습니다.</p>
+          <EmptyState title="아직 실행 기록이 없습니다" />
         ) : (
-          <div className="rounded-lg overflow-x-auto" style={{ border: "1px solid var(--surface-container-highest)" }}>
+          <div className="adm-card overflow-x-auto">
             <table className="w-full text-sm" style={{ minWidth: 620 }}>
               <thead>
-                <tr style={{ background: "var(--surface-container-lowest)" }}>
+                <tr style={{ background: "var(--surface-container)" }}>
                   {["실행 시각", "구분", "가져옴", "발행", "대기", "스킵", "실패", "소요"].map((h) => (
-                    <th key={h} className="px-3 py-2 text-left text-[0.7rem] font-semibold" style={{ color: "var(--on-surface-variant)" }}>{h}</th>
+                    <th key={h} className="adm-th" style={{ padding: "8px 12px" }}>{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -188,7 +189,7 @@ export default async function AdminPage() {
                             <summary style={{ cursor: "pointer", fontWeight: 600, color: "var(--color-danger)" }}>
                               {log.failed || "확인"}
                             </summary>
-                            <div style={{ marginTop: 6, padding: "6px 8px", borderRadius: 4, background: "var(--surface-container-low)", fontSize: "0.68rem", lineHeight: 1.6, minWidth: 200 }}>
+                            <div style={{ marginTop: 6, padding: "6px 8px", borderRadius: 4, background: "var(--surface-container-low)", fontSize: "var(--adm-fs-xs)", lineHeight: 1.6, minWidth: 200 }}>
                               {log.errors.map((e, i) => (
                                 <div key={i} style={{ marginBottom: i < log.errors!.length - 1 ? 4 : 0 }}>
                                   <span style={{ fontWeight: 600 }}>{e.source}</span>
