@@ -1618,9 +1618,6 @@ export default function NewsletterPage() {
                           <option key={h.label} value={h.label}>{h.label}</option>
                         ))}
                       </select>
-                      <span style={{ fontSize: 11, color: "var(--on-surface-variant)" }}>
-                        새 템플릿은 &quot;설정&quot; 탭에서 등록해요.
-                      </span>
                     </div>
 
                     {/* 이번 호 Pick 이미지: 카드 모양 미리보기·판정·끌어서 자르기·후보 고르기 */}
