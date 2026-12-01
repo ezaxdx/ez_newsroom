@@ -1128,7 +1128,6 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
     return { from: "", to: "" };
   }, [period, dateFrom, dateTo, today]);
   const invalidRange = !!bounds.from && !!bounds.to && bounds.from > bounds.to;
-  const periodLabel = ({ upcoming: "진행 중·예정", month: "이번 달", next: "다음 달", custom: "직접 지정", all: "전체 기간" } as Record<string,string>)[period];
 
   const venues = useMemo(() => {
     const set = new Set(events.map((e) => e.venue));
