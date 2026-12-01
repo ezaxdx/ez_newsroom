@@ -6,6 +6,7 @@ import type { NewsCard, EventCard } from "@/lib/newsletter-template";
 import { scoreEvent, WEEKLY_LIST_MIN_SCORE, WEEKLY_EXCLUDE_KEYWORDS, type ScoringContext } from "@/lib/event-score";
 import { calcLastScheduledRun } from "@/lib/schedule";
 import { loadEventImageCrops } from "@/lib/event-image";
+import { activePickPinIds } from "@/lib/pick-pins";
 
 // ── 뉴스 ─────────────────────────────────────────────────────────────
 
@@ -103,6 +104,19 @@ export async function selectEvents(supabase: SupabaseClient, opts: {
     return { featuredRaw: await withCrops(supabase, featuredRaw), upcoming, debug: { reused: true } };
   }
 
+  // 운영팀이 직접 고른 Pick — 가장 먼저 자리를 차지하고, 남는 자리만 아래 자동 선정이 채운다(공개 상태인 행사만)
+  const pinIds = await activePickPinIds(supabase);
+  let pinnedRaw: FeaturedEventRaw[] = [];
+  if (pinIds.length > 0) {
+    const { data: pinnedRows } = await supabase.from("convention_events")
+      .select("id, event_name, start_date, end_date, venue, website, image_url, description, industry, category, organizer")
+      .in("id", pinIds).eq("is_published", true);
+    const byPinId = new Map((pinnedRows ?? []).map((e) => [e.id as string, e as FeaturedEventRaw]));
+    pinnedRaw = pinIds.map((id) => byPinId.get(id)).filter((e): e is FeaturedEventRaw => !!e).slice(0, FEATURED_SLOTS)
+      .map((e) => ({ ...e, event_name: e.event_name ?? "", start_date: e.start_date ?? todayStr }));
+  }
+  const pinnedIdSet = new Set(pinnedRaw.map((e) => e.id));
+
   // 후보 풀 — 공개 + 동시개최 제외(대표 행사만) + 30일 이내
   const { data: pool } = await supabase.from("convention_events")
     .select("id, event_name, event_name_en, start_date, end_date, venue, website, category, industry, organizer, image_url, description, is_ezpmp_pick")
@@ -133,14 +147,14 @@ export async function selectEvents(supabase: SupabaseClient, opts: {
   const d14 = addDays(today, 14), d30 = addDays(today, 30);
 
   // 어드민 ⭐ 이즈픽 최우선 (14일 → 30일 → 그 이후 근접도 순), 남는 자리는 점수 순으로 보충 (14일 → 30일 → 그 이후)
-  const manualCandidates = scored.filter((e) => e.is_ezpmp_pick && !recentlyFeatured.has(e.id));
+  const manualCandidates = scored.filter((e) => e.is_ezpmp_pick && !recentlyFeatured.has(e.id) && !pinnedIdSet.has(e.id));
   const manualPicks = [
     ...manualCandidates.filter((e) => e.start_date <= d14),
     ...manualCandidates.filter((e) => e.start_date > d14 && e.start_date <= d30),
     ...manualCandidates.filter((e) => e.start_date > d30),
-  ].slice(0, FEATURED_SLOTS);
-  const pickedIds = new Set(manualPicks.map((e) => e.id));
-  const autoSlots = Math.max(0, FEATURED_SLOTS - manualPicks.length);
+  ].slice(0, Math.max(0, FEATURED_SLOTS - pinnedRaw.length));
+  const pickedIds = new Set([...manualPicks.map((e) => e.id), ...pinnedIdSet]);
+  const autoSlots = Math.max(0, FEATURED_SLOTS - pinnedRaw.length - manualPicks.length);
 
   const candidatePool = scored.filter((e) => !pickedIds.has(e.id));
   const fresh = candidatePool.filter((e) => !recentlyFeatured.has(e.id));
@@ -155,18 +169,19 @@ export async function selectEvents(supabase: SupabaseClient, opts: {
     if (!seen.has(e.id)) { seen.add(e.id); autoPicks.push(e); }
   }
 
-  const featuredRaw: FeaturedEventRaw[] = [...manualPicks, ...autoPicks]
-    .sort((a, b) => a.start_date.localeCompare(b.start_date))
-    .map((e) => ({
+  const featuredRaw: FeaturedEventRaw[] = [
+    ...pinnedRaw,
+    ...[...manualPicks, ...autoPicks].map((e) => ({
       id: e.id, event_name: e.event_name ?? "", start_date: e.start_date ?? todayStr, end_date: e.end_date ?? null,
       venue: e.venue ?? null, website: e.website ?? null, image_url: e.image_url ?? null, description: e.description ?? null,
       industry: e.industry ?? null, category: e.category ?? null, organizer: e.organizer ?? null,
-    }));
+    })),
+  ].sort((a, b) => a.start_date.localeCompare(b.start_date));
 
   const upcoming = weeklyFromScored(scored, new Set(featuredRaw.map((e) => e.id)), endOfWeekStr);
   return {
     featuredRaw: await withCrops(supabase, featuredRaw), upcoming,
-    debug: { manual: manualPicks.map((e) => e.event_name), auto: autoPicks.map((e) => `${e.event_name}(${e._score})`), pool: scored.length },
+    debug: { pinned: pinnedRaw.map((e) => e.event_name), manual: manualPicks.map((e) => e.event_name), auto: autoPicks.map((e) => `${e.event_name}(${e._score})`), pool: scored.length },
   };
 }
 

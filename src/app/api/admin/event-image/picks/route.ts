@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/admin-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadScoringContext } from "@/lib/event-score-context";
 import { selectEvents } from "@/lib/newsletter-content";
+import { activePickPinIds, loadPickPins } from "@/lib/pick-pins";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -32,5 +33,8 @@ export async function GET() {
     image_crop: extra.get(e.id)?.image_crop ?? null,
     image_meta: extra.get(e.id)?.image_meta ?? null,
   }));
-  return NextResponse.json({ picks, supported });
+  // 운영팀이 직접 고른 행사 id — 화면에서 "직접 지정" 표시와 "자동으로 되돌리기"에 쓴다
+  const pinned = await activePickPinIds(supabase);
+  const pinSupported = (await loadPickPins(supabase)).supported;
+  return NextResponse.json({ picks, supported, pinned, pinSupported });
 }

@@ -18,6 +18,7 @@ type Assess = {
   pending: boolean; failed?: boolean; w?: number; h?: number; judgement?: ImageJudgement; reason?: string;
   years: number[]; aiOffset: number | null; aiReason: string | null; title: string | null; aiError?: string;
 };
+type SwapCand = { id: string; event_name: string; start_date: string; end_date: string | null; venue: string | null; organizer: string | null; has_image: boolean; is_pick: boolean; score: number };
 type Candidate = { url: string; source: ImageSource; host: string; w: number; h: number; ratio: number };
 type Draft = { url: string; pos: number; changed: boolean; keepManual: boolean; reason: string | null; source?: ImageSource; a: Assess; loading: boolean; error: string };
 
@@ -118,6 +119,13 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
   const [urlInput, setUrlInput] = useState("");
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState("");
+  // 직접 지정(행사 교체)
+  const [pinned, setPinned] = useState<string[]>([]);
+  const [pinSupported, setPinSupported] = useState(true);
+  const [swapFor, setSwapFor] = useState<Pick | null>(null);
+  const [swapQ, setSwapQ] = useState("");
+  const [swapList, setSwapList] = useState<{ loading: boolean; items: SwapCand[]; error: string }>({ loading: false, items: [], error: "" });
+  const [swapBusy, setSwapBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -127,6 +135,7 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
       if (!r.ok) { setError(j.error ?? "불러오지 못했어요"); setLoading(false); return; }
       const list: Pick[] = j.picks ?? [];
       setPicks(list); setSupported(j.supported !== false);
+      setPinned(Array.isArray(j.pinned) ? j.pinned : []); setPinSupported(j.pinSupported !== false);
       const next: Record<string, Assess> = {}; const todo: Pick[] = [];
       for (const p of list) {
         if (!p.image_url) continue;
@@ -158,8 +167,50 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
   const yearWarnings = picks.filter((p) => { const a = assess[p.id]; return !!a && !a.pending && !!yearWarning(a.years, yearOf(p.start_date)); }).length;
   useEffect(() => { onStatus?.({ loading, needsCheck, yearWarnings }); }, [loading, needsCheck, yearWarnings, onStatus]);
 
+  async function searchSwap(q: string) {
+    setSwapList((l) => ({ ...l, loading: true, error: "" }));
+    try {
+      const r = await fetch(`/api/admin/event-image/pick-candidates?q=${enc(q)}`);
+      const j = await r.json();
+      if (!r.ok) { setSwapList({ loading: false, items: [], error: j.error ?? "후보를 불러오지 못했어요" }); return; }
+      setSwapList({ loading: false, items: j.candidates ?? [], error: "" });
+    } catch { setSwapList({ loading: false, items: [], error: "후보를 불러오는 중 오류가 났어요" }); }
+  }
+  function openSwap(p: Pick) {
+    setOpenId(null); setDraft(null); setCands(null); setToast("");
+    setSwapFor(p); setSwapQ(""); setSwapList({ loading: true, items: [], error: "" });
+    void searchSwap("");
+  }
+  async function doSwap(withId: string) {
+    if (!swapFor) return;
+    setSwapBusy(withId); setToast("");
+    try {
+      const r = await fetch("/api/admin/event-image/pick-swap", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ replace_id: swapFor.id, with_id: withId }) });
+      const j = await r.json();
+      if (!r.ok) { setSwapList((l) => ({ ...l, error: j.error ?? "바꾸지 못했어요" })); setSwapBusy(null); return; }
+      setSwapFor(null);
+      setToast("Pick 행사를 바꿨어요. 미리보기에도 바로 반영돼요");
+      await load();
+      onChanged?.();
+    } catch { setSwapList((l) => ({ ...l, error: "바꾸는 중 오류가 났어요" })); }
+    setSwapBusy(null);
+  }
+  async function resetPins() {
+    if (!window.confirm("직접 지정한 Pick 을 풀고 자동 선정으로 되돌릴까요?")) return;
+    setToast("");
+    try {
+      const r = await fetch("/api/admin/event-image/pick-swap", { method: "DELETE" });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setToast(j.error ?? "되돌리지 못했어요"); return; }
+      setSwapFor(null); setToast("자동 선정으로 되돌렸어요");
+      await load();
+      onChanged?.();
+    } catch { setToast("되돌리는 중 오류가 났어요"); }
+  }
+
   function openCard(p: Pick) {
     if (openId === p.id) { setOpenId(null); setDraft(null); setCands(null); return; }
+    setSwapFor(null);
     const a: Assess = assess[p.id] ?? { pending: false, years: [], aiOffset: null, aiReason: null, title: null };
     const eff = effectiveCrop(p.image_url, p.image_crop, p.image_meta);
     setOpenId(p.id); setCands(null); setUrlInput(""); setToast("");
@@ -258,7 +309,10 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginTop: 6 }}>
             <span style={{ fontSize: "var(--adm-fs-sm)", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{p.event_name}</span>
-            {badge(p)}
+            <span style={{ display: "inline-flex", gap: 4, flexShrink: 0 }}>
+              {pinned.includes(p.id) && <Badge tone="info">직접 지정</Badge>}
+              {badge(p)}
+            </span>
           </div>
         </div>
       </div>
@@ -274,6 +328,9 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
     const dirtyAuto = autoPos != null && Math.round(draft.pos) !== Math.round(autoPos);
     return (
       <div className="adm-card" style={{ gridColumn: "1 / -1", border: "2px solid var(--primary)", padding: 12 }}>
+        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 4 }}>
+          <Button size="sm" onClick={() => openSwap(p)}>다른 행사로 교체</Button>
+        </div>
         <p style={{ margin: "0 0 8px", fontSize: "var(--adm-fs-base)", fontWeight: 700 }}>
           {p.event_name}
           <span style={{ marginLeft: 8, fontSize: "var(--adm-fs-xs)", fontWeight: 400, color: "var(--on-surface-variant)" }}>
@@ -371,6 +428,55 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
     );
   };
 
+  const renderSwap = (p: Pick) => (
+    <div className="adm-card" style={{ gridColumn: "1 / -1", border: "2px solid var(--primary)", padding: 12 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8 }}>
+        <p style={{ margin: 0, fontSize: "var(--adm-fs-base)", fontWeight: 700 }}>
+          &ldquo;{p.event_name}&rdquo; 대신 넣을 행사
+          <span style={{ marginLeft: 8, fontSize: "var(--adm-fs-xs)", fontWeight: 400, color: "var(--on-surface-variant)" }}>공개 중인 앞으로의 행사를 점수 순으로 보여줘요</span>
+        </p>
+        <Button size="sm" onClick={() => setSwapFor(null)}>닫기</Button>
+      </div>
+      {!pinSupported && (
+        <Banner tone="warning" className="mb-2.5">
+          <span>DB 마이그레이션 전이라 아직 바꿀 수 없어요. <code className="adm-code">supabase/migrations/20261202090000_add_newsletter_pick_pins.sql</code>을 먼저 실행해 주세요.</span>
+        </Banner>
+      )}
+      <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
+        <input className="adm-input" placeholder="행사명·장소·주최로 찾기" value={swapQ} onChange={(e) => setSwapQ(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") void searchSwap(swapQ); }} />
+        <Button onClick={() => void searchSwap(swapQ)} disabled={swapList.loading}>검색</Button>
+      </div>
+      {swapList.error && <p className="adm-error">{swapList.error}</p>}
+      {swapList.loading ? (
+        <p className="adm-hint" style={{ display: "flex", alignItems: "center", gap: 6 }}><Loader2 size={13} style={{ animation: "spin 1s linear infinite" }} />후보를 불러오는 중…</p>
+      ) : swapList.items.length === 0 ? (
+        <p className="adm-hint">조건에 맞는 행사가 없어요.</p>
+      ) : (
+        <div className="adm-rows" style={{ maxHeight: 320, overflowY: "auto" }}>
+          {swapList.items.map((c) => (
+            <div key={c.id} className="adm-row">
+              <div className="adm-row__main">
+                <div className="adm-row__name">
+                  <span>{c.event_name}</span>
+                  {c.is_pick && <Badge tone="warning">이즈픽</Badge>}
+                  {!c.has_image && <Badge>이미지 없음</Badge>}
+                </div>
+                <div className="adm-row__meta">
+                  {c.start_date.slice(5).replace("-", ".")}{c.end_date && c.end_date !== c.start_date ? ` ~ ${c.end_date.slice(5).replace("-", ".")}` : ""}
+                  {c.venue ? ` · ${c.venue}` : ""}{c.organizer ? ` · ${c.organizer}` : ""} · 점수 {c.score}
+                </div>
+              </div>
+              <div className="adm-row__actions">
+                <Button size="sm" variant="primary" disabled={!pinSupported || swapBusy !== null} onClick={() => void doSwap(c.id)}>{swapBusy === c.id ? "바꾸는 중…" : "이 행사로 교체"}</Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
   const rows: Pick[][] = [];
   for (let i = 0; i < picks.length; i += 2) rows.push(picks.slice(i, i + 2));
 
@@ -380,7 +486,10 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
         <p style={{ margin: 0, fontSize: "var(--adm-fs-base)", fontWeight: 700, color: "var(--on-surface)" }}>
           EZ Letter Pick 이미지 <span style={{ fontWeight: 400, color: "var(--on-surface-variant)" }}>— 이번 호에 나갈 {picks.length || 4}칸</span>
         </p>
-        <span style={{ fontSize: "var(--adm-fs-sm)", color: needsCheck > 0 ? "var(--color-warning-fg)" : "var(--on-surface-variant)" }}>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 10, fontSize: "var(--adm-fs-sm)", color: needsCheck > 0 ? "var(--color-warning-fg)" : "var(--on-surface-variant)" }}>
+          {pinned.length > 0 && (
+            <button type="button" className="adm-textlink" style={{ fontSize: "var(--adm-fs-sm)" }} onClick={() => void resetPins()} title="직접 지정한 Pick 을 풀고 점수 순 자동 선정으로 돌아갑니다">자동 선정으로 되돌리기</button>
+          )}
           {loading ? "" : needsCheck > 0 ? `확인할 것 ${needsCheck}` : "모두 적합"}
         </span>
       </div>
@@ -405,6 +514,7 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
             <div key={row.map((p) => p.id).join("-")} style={{ display: "contents" }}>
               {row.map(renderCard)}
               {row.some((p) => p.id === openId) && renderEditor(row.find((p) => p.id === openId)!)}
+              {swapFor && row.some((p) => p.id === swapFor.id) && renderSwap(swapFor)}
             </div>
           ))}
         </div>
