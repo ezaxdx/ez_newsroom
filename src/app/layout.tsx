@@ -31,7 +31,7 @@ const archivo = Archivo({
 });
 
 export const metadata: Metadata = {
-  title: "The Daily Monolith",
+  title: "The Monolith",
   description: "AI-curated newsroom for MICE & Tourism professionals",
 };
 
@@ -41,7 +41,7 @@ export default function RootLayout({
   return (
     <html lang="ko" className={`${inter.variable} ${rubik.variable} ${dmSans.variable} ${archivo.variable} h-full antialiased`}>
       <head>
-        {/* 브랜드 글씨체 Clash Display (Fontshare) — "The Daily Monolith" 제목에만 쓴다 */}
+        {/* 브랜드 글씨체 Clash Display (Fontshare) — "The Monolith" 제목(The Monolith)에만 쓴다 */}
         <link rel="preconnect" href="https://api.fontshare.com" />
         <link rel="preconnect" href="https://cdn.fontshare.com" crossOrigin="anonymous" />
         <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=clash-display@600&display=swap" />
