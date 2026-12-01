@@ -35,7 +35,7 @@ export default function TopBar({ navCategories, initialQuery = "" }: Props) {
         <Link href="/" style={{ textDecoration: "none", color: "inherit" }}>
           <p
             className="m-0 text-[0.75rem] font-semibold tracking-[0.05em] uppercase"
-            style={{ color: "var(--on-surface-variant)" }}
+            style={{ color: "var(--on-surface-variant)", fontFamily: "var(--font-archivo), var(--font-inter), sans-serif" }}
           >
             Daily Briefing
           </p>
@@ -43,7 +43,7 @@ export default function TopBar({ navCategories, initialQuery = "" }: Props) {
             className="m-0 leading-[1.1] tracking-[-0.02em] transition-opacity hover:opacity-70"
             style={{ fontSize: "clamp(1.4rem, 2.5vw, 1.9rem)", cursor: "pointer", fontFamily: "var(--font-brand)", fontWeight: 600 }}
           >
-            The Daily Monolith
+            The Monolith
           </h1>
         </Link>
 

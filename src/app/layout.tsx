@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Rubik, DM_Sans } from "next/font/google";
+import { Inter, Rubik, DM_Sans, Archivo } from "next/font/google";
 import "./globals.css";
 
 const inter = Inter({
@@ -22,6 +22,14 @@ const dmSans = DM_Sans({
   display: "swap",
 });
 
+// 상단 "DAILY BRIEFING" 라벨용
+const archivo = Archivo({
+  variable: "--font-archivo",
+  subsets: ["latin"],
+  weight: ["600"],
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "The Daily Monolith",
   description: "AI-curated newsroom for MICE & Tourism professionals",
@@ -31,7 +39,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="ko" className={`${inter.variable} ${rubik.variable} ${dmSans.variable} h-full antialiased`}>
+    <html lang="ko" className={`${inter.variable} ${rubik.variable} ${dmSans.variable} ${archivo.variable} h-full antialiased`}>
       <head>
         {/* 브랜드 글씨체 Clash Display (Fontshare) — "The Daily Monolith" 제목에만 쓴다 */}
         <link rel="preconnect" href="https://api.fontshare.com" />
