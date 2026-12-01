@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { Trash2, ToggleLeft, ToggleRight, Plus, Loader2, Sparkles, CheckCircle, XCircle, ExternalLink, Download } from "lucide-react";
 import NewsletterSchedule from "@/components/admin/NewsletterSchedule";
+import NewsletterTestSend from "@/components/admin/NewsletterTestSend";
 import HelpPanel, { HelpTrigger, Section, Item, Indent, Note } from "@/components/admin/HelpPanel";
 import SectionInfoModal from "@/components/admin/SectionInfoModal";
 import PickImagePanel from "@/components/admin/PickImagePanel";
@@ -1718,6 +1719,11 @@ export default function NewsletterPage() {
                   HTML 다운로드
                 </button>
               )}
+                    <NewsletterTestSend
+                      html={previewHtml}
+                      subject={subjectOverride.trim() || (previewMeta ? newsletterSubject(previewMeta.vol_number, previewMeta.send_date) : "")}
+                      disabled={blockedByPreview}
+                    />
                     <NewsletterSchedule
                       html={previewStale ? null : previewHtml}
                       vol={previewMeta?.vol_number}
