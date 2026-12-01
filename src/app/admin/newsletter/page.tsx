@@ -1620,9 +1620,6 @@ export default function NewsletterPage() {
                       {previewing ? <><Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} />미리보기를 만드는 중…</> : "미리보기가 아직 없어요"}
                     </div>
                   )}
-                  <p style={{ margin: "8px 0 0", fontSize: 11, color: "var(--on-surface-variant)" }}>
-                    인사말·템플릿·이미지를 바꾸면 자동으로 다시 만들어져요. 발송은 이 미리보기와 같은 내용으로 나가요.
-                  </p>
                 </div>
               </div>
             </div>
