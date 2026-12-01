@@ -203,7 +203,8 @@ export default function NewsletterPage() {
   const [cronSaved, setCronSaved] = useState(false);
 
   // ── Gmail 연동 상태 ──
-  const [gmailStatus, setGmailStatus] = useState<"loading" | "connected" | "disconnected">("loading");
+  const [gmailStatus, setGmailStatus] = useState<"loading" | "connected" | "expired" | "disconnected">("loading");
+  const [gmailEmail, setGmailEmail] = useState<string | null>(null);
   const [gmailUpdatedAt, setGmailUpdatedAt] = useState<string | null>(null);
 
   // ── 행사 이미지 관리 ──
@@ -378,7 +379,8 @@ export default function NewsletterPage() {
     try {
       const res = await fetch("/api/gmail/status");
       const data = await res.json();
-      setGmailStatus(data.connected ? "connected" : "disconnected");
+      setGmailStatus(data.connected ? (data.healthy ? "connected" : "expired") : "disconnected");
+      setGmailEmail(data.email ?? null);
       setGmailUpdatedAt(data.updated_at ?? null);
     } catch {
       setGmailStatus("disconnected");
@@ -1263,7 +1265,7 @@ export default function NewsletterPage() {
         <button style={tabStyle("subscribers")} onClick={() => setTab("subscribers")}>수신자</button>
         <button style={tabStyle("settings")} onClick={() => setTab("settings")}>
           설정
-          {gmailStatus === "disconnected" && (
+          {(gmailStatus === "disconnected" || gmailStatus === "expired") && (
             <span title="Gmail 연동이 필요해요" style={{ marginLeft: 5, display: "inline-block", width: 6, height: 6, borderRadius: "50%", background: "var(--color-danger)", verticalAlign: "middle" }} />
           )}
         </button>
@@ -1799,6 +1801,7 @@ export default function NewsletterPage() {
         {/* ── SETTINGS TAB — 접이식 카드 5개: 템플릿 / 하단 배너 / 자동 발송 / AI 문구 기준 / Gmail 연동 ── */}
         {tab === "settings" && (
           <div style={{ maxWidth: 760 }}>
+            <p style={{ margin: "0 0 8px", fontSize: 12, fontWeight: 600, color: "var(--on-surface-variant)" }}>메일 디자인</p>
             <SettingsCard title="템플릿" summary={`${headerImages.length}개 등록`}>
               <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 10 }}>
                 <p style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>새 템플릿 추가</p>
@@ -1950,6 +1953,7 @@ export default function NewsletterPage() {
                 </div>
             </SettingsCard>
 
+            <p style={{ margin: "20px 0 8px", fontSize: 12, fontWeight: 600, color: "var(--on-surface-variant)" }}>발송</p>
             <SettingsCard
               title="자동 발송"
               summary={cronSettings.enabled ? `켜짐 · ${cronSettings.send_days.map((d) => DAY_LABELS[d]).join("·")} ${String(cronSettings.send_hour).padStart(2, "0")}:00` : "꺼짐"}
@@ -2073,6 +2077,51 @@ export default function NewsletterPage() {
                 </div>
             </SettingsCard>
 
+            <SettingsCard
+              title="Gmail 연동"
+              alert={gmailStatus === "disconnected" || gmailStatus === "expired"}
+              summary={gmailStatus === "loading" ? "확인 중…" : gmailStatus === "connected" ? (gmailEmail ?? "연동됨") : gmailStatus === "expired" ? "인증이 끊겼어요 — 다시 인증해 주세요" : "연동 안 됨 — 인증해 주세요"}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 14 }}>
+                {gmailStatus === "loading" && <Loader2 size={20} style={{ animation: "spin 1s linear infinite", color: "var(--on-surface-variant)" }} />}
+                {gmailStatus === "connected" && <CheckCircle size={20} style={{ color: "var(--color-success)" }} />}
+                {(gmailStatus === "disconnected" || gmailStatus === "expired") && <XCircle size={20} style={{ color: "var(--color-danger)" }} />}
+                <div>
+                  <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 2 }}>
+                    {gmailStatus === "loading" ? "확인 중..." : gmailStatus === "connected" ? "Gmail 연동됨" : gmailStatus === "expired" ? "인증이 끊겼어요" : "연동 안 됨"}
+                  </div>
+                  {gmailEmail && (
+                    <div style={{ fontSize: 13, color: "var(--on-surface)" }}>발신 계정: <b>{gmailEmail}</b></div>
+                  )}
+                  {gmailUpdatedAt && (
+                    <div style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>
+                      마지막 인증: {new Date(gmailUpdatedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <a
+                href="/api/gmail/auth"
+                style={{
+                  display: "inline-flex", alignItems: "center", gap: 8,
+                  padding: "10px 20px", borderRadius: 8, fontSize: 13, fontWeight: 600,
+                  background: gmailStatus === "connected" ? "var(--surface-container-high)" : "var(--on-surface)",
+                  color: gmailStatus === "connected" ? "var(--on-surface)" : "var(--surface)",
+                  textDecoration: "none", marginBottom: 18,
+                }}
+              >
+                <ExternalLink size={15} />
+                {gmailStatus === "connected" ? "다시 인증 / 계정 바꾸기" : "Google 계정으로 인증"}
+              </a>
+
+              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, lineHeight: 1.8, color: "var(--on-surface-variant)" }}>
+                <li><b>인증한 구글 계정이 뉴스레터 발신 주소</b>가 돼요. 다른 계정으로 인증하면 이후 발송부터 그 주소로 나가요.</li>
+                <li>인증 창에서 발송에 쓸 계정을 고르고, 메일 보내기 권한을 허용해 주세요.</li>
+                <li>비밀번호 변경이나 권한 취소로 인증이 끊기면 발송이 실패해요. 이 화면에서 다시 인증하면 돼요.</li>
+              </ul>
+            </SettingsCard>
+            <p style={{ margin: "20px 0 8px", fontSize: 12, fontWeight: 600, color: "var(--on-surface-variant)" }}>고급 — 개발팀이 관리해요</p>
             <SettingsCard title="AI 문구 기준" summary="인사말 · 이미지 자르기">
               <p style={{ margin: "0 0 8px", fontSize: 13, fontWeight: 700 }}>에디터 인사말 <span style={{ fontWeight: 400, color: "var(--on-surface-variant)" }}>(AI)</span></p>
                 <div>
@@ -2096,60 +2145,6 @@ export default function NewsletterPage() {
               <div style={{ borderTop: "1px solid var(--surface-container-high)", marginTop: 18, paddingTop: 16 }}>
                 <CropCriteriaCard embedded />
               </div>
-            </SettingsCard>
-
-            <SettingsCard
-              title="Gmail 연동"
-              alert={gmailStatus === "disconnected"}
-              summary={gmailStatus === "loading" ? "확인 중…" : gmailStatus === "connected" ? "연동됨" : "연동 안 됨 — 다시 인증이 필요해요"}
-            >
-            {/* 상태 카드 */}
-            <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 14 }}>
-              {gmailStatus === "loading" && <Loader2 size={20} style={{ animation: "spin 1s linear infinite", color: "var(--on-surface-variant)" }} />}
-              {gmailStatus === "connected" && <CheckCircle size={20} style={{ color: "var(--color-success)" }} />}
-              {gmailStatus === "disconnected" && <XCircle size={20} style={{ color: "var(--color-danger)" }} />}
-              <div>
-                <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 2 }}>
-                  {gmailStatus === "loading" && "확인 중..."}
-                  {gmailStatus === "connected" && "Gmail 연동됨"}
-                  {gmailStatus === "disconnected" && "연동 안 됨"}
-                </div>
-                {gmailUpdatedAt && (
-                  <div style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>
-                    마지막 인증: {new Date(gmailUpdatedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* 인증 버튼 */}
-            <a
-              href="/api/gmail/auth"
-              style={{
-                display: "inline-flex", alignItems: "center", gap: 8,
-                padding: "11px 22px", borderRadius: 8, fontSize: 14, fontWeight: 600,
-                background: gmailStatus === "connected" ? "var(--surface-container-high)" : "var(--on-surface)",
-                color: gmailStatus === "connected" ? "var(--on-surface)" : "var(--surface)",
-                textDecoration: "none", marginBottom: 20,
-              }}
-            >
-              <ExternalLink size={15} />
-              {gmailStatus === "connected" ? "다시 인증 (재연동)" : "Google 계정으로 인증"}
-            </a>
-
-            {/* 안내 */}
-            <div style={{ fontSize: 13, lineHeight: 1.75, color: "var(--on-surface-variant)" }}>
-              <p style={{ margin: "0 0 8px", fontWeight: 600, color: "var(--on-surface)", fontSize: 14 }}>연동 용도</p>
-              <ul style={{ margin: "0 0 16px", paddingLeft: 18 }}>
-                <li>뉴스레터 <strong>자동 발송</strong>에 사용 (ez.micedx1@gmail.com)</li>
-                <li>RSS 소스에서 <strong>Gmail 뉴스레터 수집</strong> 시에도 동일하게 사용</li>
-              </ul>
-              <p style={{ margin: "0 0 8px", fontWeight: 600, color: "var(--on-surface)", fontSize: 14 }}>토큰 만료 시</p>
-              <ul style={{ margin: 0, paddingLeft: 18 }}>
-                <li>발송 또는 수집 실패 → 이 화면에서 [다시 인증] 클릭</li>
-                <li>인증은 1회로 지속 유지됩니다.</li>
-              </ul>
-            </div>
             </SettingsCard>
           </div>
         )}

@@ -8,7 +8,8 @@ import { decryptToken } from "@/lib/token-crypto";
 import { sendDiscordAlert } from "@/lib/discord-alert";
 import { getSenderEmail } from "@/lib/server-config";
 
-export async function getGmailClient() {
+// 저장된 토큰으로 OAuth 클라이언트를 만든다 (토큰이 갱신되면 DB에 다시 저장)
+async function buildOAuthClient() {
   const clientId = process.env.GMAIL_CLIENT_ID;
   const clientSecret = process.env.GMAIL_CLIENT_SECRET;
   const redirectUri = process.env.GMAIL_REDIRECT_URI;
@@ -48,13 +49,31 @@ export async function getGmailClient() {
     await supabase.from("gmail_tokens").update(updates).eq("id", "singleton");
   });
 
+  return oauth2Client;
+}
+
+/** 지금 연결된 Gmail 계정(발신 주소)과 토큰이 살아 있는지 확인한다. 알림은 보내지 않는다(화면 표시용). */
+export async function getGmailAccount(): Promise<{ email: string | null; healthy: boolean; message?: string }> {
+  try {
+    const gmail = google.gmail({ version: "v1", auth: await buildOAuthClient() });
+    const profile = await gmail.users.getProfile({ userId: "me" });
+    return { email: profile.data.emailAddress ?? null, healthy: true };
+  } catch (err) {
+    return { email: null, healthy: false, message: err instanceof Error ? err.message.slice(0, 200) : String(err) };
+  }
+}
+
+export async function getGmailClient() {
+  const oauth2Client = await buildOAuthClient();
   const gmail = google.gmail({ version: "v1", auth: oauth2Client });
 
   // 실제 발송을 시도하기 전에 토큰이 살아있는지 가볍게 먼저 확인 — 안 그러면 invalid_grant일
   // 때 수신자 전원이 각자 실패하고 나서야(로그를 직접 봐야만) 알아차리게 됨. 여기서 미리
   // 잡아서 디스코드로 알림 보내고 바로 실패시킴(같은 발송 작업 안에서 중복 알림 방지)
+  let email = "";
   try {
-    await gmail.users.getProfile({ userId: "me" });
+    const profile = await gmail.users.getProfile({ userId: "me" });
+    email = profile.data.emailAddress ?? "";
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     const isAuthError = /invalid_grant|invalid_token|unauthorized|401/i.test(message);
@@ -69,7 +88,7 @@ export async function getGmailClient() {
     throw err;
   }
 
-  return gmail;
+  return { gmail, email };
 }
 
 /** RFC2822 형식 이메일 메시지 생성 */
@@ -79,9 +98,11 @@ export function makeRawMessage(params: {
   subject: string;
   html: string;
   unsubscribeUrl?: string;
+  /** 실제로 연결된 Gmail 계정 주소 — 문의(mailto)·Message-ID 도메인에 쓴다. 없으면 설정값(getSenderEmail) */
+  senderEmail?: string;
 }): string {
   const boundary = `boundary_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-  const adminEmail = getSenderEmail();
+  const adminEmail = params.senderEmail || getSenderEmail();
   const unsubMailto = `mailto:${adminEmail}?subject=%EB%AC%B8%EC%9D%98%ED%95%98%EA%B8%B0`;
   // 메일 클라이언트가 헤더에 있는 링크를 스캔 단계에서 미리 열어보는 경우가 있어(보안 스캐너 프리페치),
   // GET만으로 즉시 수신거부되지 않고 확인 페이지를 거치도록 설계함 — 그래서 List-Unsubscribe-Post(원클릭)는 넣지 않음
@@ -164,7 +185,9 @@ export async function sendNewsletterViaGmail(params: {
   onBatchComplete?: (results: SendResult[]) => Promise<void>;
   beforeBatch?: () => Promise<boolean>;
 }): Promise<{ results: SendResult[]; total_sent: number; total_failed: number; processed: number }> {
-  const gmail = await getGmailClient();
+  // 발신 주소는 실제로 인증된 계정을 따른다 (운영팀이 다른 계정으로 재인증해도 문의 주소가 어긋나지 않게)
+  const { gmail, email: accountEmail } = await getGmailClient();
+  const senderEmail = accountEmail || params.fromEmail;
   const started = Date.now();
   const recipients = params.recipients.map(r => typeof r === "string" ? { email: r, id: null as string | null } : r);
 
@@ -189,11 +212,12 @@ export async function sendNewsletterViaGmail(params: {
           let personalizedHtml = id ? params.html.replaceAll("__EZ_UNSUB_ID__", id) : params.html;
           if (params.issueId) personalizedHtml = personalizedHtml.replaceAll("__EZ_ISSUE_ID__", params.issueId);
           const raw = makeRawMessage({
-            from: `"${params.fromName}" <${params.fromEmail}>`,
+            from: `"${params.fromName}" <${senderEmail}>`,
             to,
             subject: params.subject,
             html: personalizedHtml,
             unsubscribeUrl,
+            senderEmail,
           });
           await withTimeout(
             gmail.users.messages.send({ userId: "me", requestBody: { raw } }),

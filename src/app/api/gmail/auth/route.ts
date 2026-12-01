@@ -32,7 +32,7 @@ export async function GET() {
 
   const authUrl = oauth2Client.generateAuthUrl({
     access_type: "offline",
-    prompt: "consent", // refresh_token을 매번 발급받기 위해
+    prompt: "consent select_account", // refresh_token을 매번 발급받고, 발신 계정을 직접 고르게 함 (이미 로그인된 다른 계정으로 자동 인증되는 것 방지)
     scope: [
       "https://www.googleapis.com/auth/gmail.readonly",
       "https://www.googleapis.com/auth/gmail.send",

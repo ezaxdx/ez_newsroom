@@ -8,6 +8,7 @@ export default function GmailPage() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [status, setStatus] = useState<"loading" | "connected" | "disconnected">("loading");
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
+  const [email, setEmail] = useState<string | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -21,7 +22,8 @@ export default function GmailPage() {
     try {
       const res = await fetch("/api/gmail/status");
       const data = await res.json();
-      setStatus(data.connected ? "connected" : "disconnected");
+      setStatus(data.connected && data.healthy !== false ? "connected" : "disconnected");
+      setEmail(data.email ?? null);
       setUpdatedAt(data.updated_at ?? null);
     } catch {
       setStatus("disconnected");
@@ -54,6 +56,9 @@ export default function GmailPage() {
             {status === "connected" && "Gmail 연동됨"}
             {status === "disconnected" && "연동 안 됨"}
           </div>
+          {email && (
+            <div style={{ fontSize: 13, marginBottom: 2 }}>발신 계정: <b>{email}</b></div>
+          )}
           {updatedAt && (
             <div style={{ fontSize: 13, color: "var(--on-surface-variant, var(--on-surface-variant))" }}>
               마지막 인증: {new Date(updatedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}
