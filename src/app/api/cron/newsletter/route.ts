@@ -9,6 +9,7 @@ import { verifyCronAuth } from "@/lib/verify-cron";
 import { sendDiscordAlert } from "@/lib/discord-alert";
 import { SITE_URL, NEWSLETTER_NAME, newsletterSubject } from "@/lib/config";
 import { getSenderEmail } from "@/lib/server-config";
+import { insertIssue } from "@/lib/newsletter-issue";
 
 export const maxDuration = 60;
 
@@ -108,11 +109,11 @@ export async function GET(req: NextRequest) {
   });
 
   // ② 발송 전에 이슈를 먼저 기록
-  const { data: issue, error: issueErr } = await supabase.from("newsletter_issues").insert({
+  const { data: issue, error: issueErr } = await insertIssue(supabase, {
     vol_number, editorial_text: settings.default_editorial ?? "", status: "sending", html_content: html,
     target_count: subscribers.length, total_sent: 0, total_failed: 0,
     sent_at: new Date().toISOString(), featured_event_ids: featuredRaw.map((e) => e.id),
-  }).select("id").single();
+  }, "auto");
   if (issueErr || !issue) {
     await sendDiscordAlert({ title: `뉴스레터 Vol.${vol_number} 자동발송 중단`, description: `이슈 기록 실패: ${issueErr?.message ?? "알 수 없음"}`, level: "error" });
     return NextResponse.json({ error: issueErr?.message ?? "이슈 생성 실패" }, { status: 500 });

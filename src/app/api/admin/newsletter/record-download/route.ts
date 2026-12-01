@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { insertIssue } from "@/lib/newsletter-issue";
 
 // POST: HTML 다운로드 시 Vol 번호 + 발송일 기록 (스티비 발송용)
 export async function POST(req: NextRequest) {
@@ -29,19 +30,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, issue_id: existing.id, vol_number, already_exists: true });
   }
 
-  const { data: issue, error } = await supabase
-    .from("newsletter_issues")
-    .insert({
-      vol_number,
-      editorial_text: editorial_text ?? "",
-      status: "sent",
-      total_sent: 0,
-      total_failed: 0,
-      target_count: 0,
-      sent_at: new Date(`${send_date}T09:00:00+09:00`).toISOString(),
-    })
-    .select("id")
-    .single();
+  const { data: issue, error } = await insertIssue(supabase, {
+    vol_number,
+    editorial_text: editorial_text ?? "",
+    status: "sent",
+    total_sent: 0,
+    total_failed: 0,
+    target_count: 0,
+    sent_at: new Date(`${send_date}T09:00:00+09:00`).toISOString(),
+  }, "download");
 
   if (error)
     return NextResponse.json({ error: error.message }, { status: 500 });

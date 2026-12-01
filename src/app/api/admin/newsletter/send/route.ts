@@ -10,6 +10,7 @@ import { calcLastScheduledRun } from "@/lib/schedule";
 import { sendDiscordAlert } from "@/lib/discord-alert";
 import { SITE_URL, NEWSLETTER_NAME, newsletterSubject } from "@/lib/config";
 import { getSenderEmail } from "@/lib/server-config";
+import { insertIssue } from "@/lib/newsletter-issue";
 
 async function alertImageFallbacks(html: string, vol_number: number) {
   const matches = html.match(/<!--IMG_FALLBACK:([^>]*)-->/g);
@@ -97,17 +98,14 @@ export async function POST(req: NextRequest) {
       if (startError) return NextResponse.json({ error: startError.message }, { status: 409 });
     } else {
       await alertImageFallbacks(sendHtml, vol_number);
-      const { data: newIssue, error: issueErr } = await supabase
-        .from("newsletter_issues")
-        .insert({
-          vol_number, editorial_text, status: "sending",
-          html_content: sendHtml,
-          target_count: allRecipients.length,
-          total_sent: 0, total_failed: 0,
-          sent_at: new Date().toISOString(),
-          featured_event_ids: body.cached_featured_ids ?? [],
-        })
-        .select("id").single();
+      const { data: newIssue, error: issueErr } = await insertIssue(supabase, {
+        vol_number, editorial_text, status: "sending",
+        html_content: sendHtml,
+        target_count: allRecipients.length,
+        total_sent: 0, total_failed: 0,
+        sent_at: new Date().toISOString(),
+        featured_event_ids: body.cached_featured_ids ?? [],
+      }, "manual");
       if (issueErr || !newIssue)
         return NextResponse.json({ error: issueErr?.message ?? "이슈 생성 실패" }, { status: 500 });
       issueId = newIssue.id;
@@ -289,17 +287,14 @@ export async function POST(req: NextRequest) {
     if (startError) return NextResponse.json({ error: startError.message }, { status: 409 });
   } else {
     await alertImageFallbacks(html, vol_number);
-    const { data: newIssue2, error: issueErr2 } = await supabase
-      .from("newsletter_issues")
-      .insert({
-        vol_number, editorial_text, status: "sending",
-        html_content: html,
-        target_count: allRecipients2.length,
-        total_sent: 0, total_failed: 0,
-        sent_at: new Date().toISOString(),
-        featured_event_ids: featuredRaw.map(e => e.id),
-      })
-      .select("id").single();
+    const { data: newIssue2, error: issueErr2 } = await insertIssue(supabase, {
+      vol_number, editorial_text, status: "sending",
+      html_content: html,
+      target_count: allRecipients2.length,
+      total_sent: 0, total_failed: 0,
+      sent_at: new Date().toISOString(),
+      featured_event_ids: featuredRaw.map(e => e.id),
+    }, "manual");
     if (issueErr2 || !newIssue2)
       return NextResponse.json({ error: issueErr2?.message ?? "이슈 생성 실패" }, { status: 500 });
     issueId2 = newIssue2.id;

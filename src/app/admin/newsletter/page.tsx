@@ -39,6 +39,7 @@ type Issue = {
   sent_at: string | null;
   created_at: string;
   opened_count: number;
+  send_method?: string | null; // manual | auto | download (예약 발송은 newsletter_schedules로 구분)
   newsletter_schedules?: { scheduled_at: string; status: string } | { scheduled_at: string; status: string }[] | null;
 };
 
@@ -134,28 +135,18 @@ export default function NewsletterPage() {
   // ── History tab state ──
   const [issues, setIssues] = useState<Issue[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
-  const HISTORY_STATUSES = ["sent", "partial", "sending", "failed", "draft", "scheduled", "cancelled"] as const;
   const HISTORY_STATUS_LABELS: Record<string, string> = { sent: "발송완료", partial: "일부발송", sending: "발송중", failed: "실패", draft: "임시저장", scheduled: "예약대기", cancelled: "취소·중지" };
-  const [historyStatusFilter, setHistoryStatusFilter] = useState<Set<string>>(new Set(HISTORY_STATUSES));
   const [historyDateFrom, setHistoryDateFrom] = useState<string>(""); // "YYYY-MM-DD" or ""
   const [historyDateTo, setHistoryDateTo] = useState<string>("");
-  const [historyShowAll, setHistoryShowAll] = useState(false); // 날짜 미지정 시 기본 "최근 2주"만 보여줌 → 더보기로 해제
+  const [historyChip, setHistoryChip] = useState<"all" | "done" | "issue" | "sending" | "other">("all");
+  const [historyPage, setHistoryPage] = useState(0);
+  const [expandedIssueId, setExpandedIssueId] = useState<string | null>(null);
+  const [detailTab, setDetailTab] = useState<"failed" | "all" | "unsent">("all");
+  const [viewIssue, setViewIssue] = useState<Issue | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
-  const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
-  const statusDropdownRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (statusDropdownRef.current && !statusDropdownRef.current.contains(e.target as Node)) {
-        setStatusDropdownOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
 
   // ── 이력 탭 - 실패 로그 ──
-  const [selectedIssue, setSelectedIssue] = useState<Issue | null>(null);
   const [issueLogs, setIssueLogs] = useState<SendLog[]>([]);
   const [logsLoading, setLogsLoading] = useState(false);
 
@@ -218,7 +209,6 @@ export default function NewsletterPage() {
 
   // ── 미수신자 조회 + 재발송 ──
   type UnsentEntry = { id: string; email: string; name: string | null; error_message: string | null };
-  const [unsentPanel, setUnsentPanel]   = useState<string | null>(null);
   const [unsentMap,   setUnsentMap]     = useState<Record<string, UnsentEntry[]>>({});
   const [unsentLoading, setUnsentLoading] = useState<string | null>(null);
   const [checkedEmails, setCheckedEmails] = useState<Record<string, Set<string>>>({});
@@ -1045,13 +1035,6 @@ export default function NewsletterPage() {
     }
   }
   async function fetchIssueLogs(issue: Issue, mode: "all" | "failed") {
-    // 이미 같은 이슈 + 같은 모드면 닫기
-    if (selectedIssue?.id === issue.id && logMode === mode) {
-      setSelectedIssue(null);
-      setIssueLogs([]);
-      return;
-    }
-    setSelectedIssue(issue);
     setLogMode(mode);
     setLogsLoading(true);
     try {
@@ -1070,8 +1053,6 @@ export default function NewsletterPage() {
 
   // 미수신자 패널 토글 + 조회
   async function toggleUnsentPanel(issue: Issue) {
-    if (unsentPanel === issue.id) { setUnsentPanel(null); return; }
-    setUnsentPanel(issue.id);
     if (unsentMap[issue.id]) return; // 이미 로드됨
     setUnsentLoading(issue.id);
     try {
@@ -1239,21 +1220,6 @@ export default function NewsletterPage() {
     padding: "20px",
     marginBottom: "16px",
   };
-
-  // ── 이력 탭 필터 (계속 쌓이는 목록이라 상태 다중선택/날짜범위로 좁혀볼 수 있게) ──
-  // 명시적 날짜 필터가 없으면 기본으로 최근 2주만 — "더보기"로 전체 확장
-  const twoWeeksAgoStr = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const effectiveDateFrom = historyDateFrom || (historyShowAll ? "" : twoWeeksAgoStr);
-  const filteredIssues = issues.filter((i) => {
-    // 상태를 전부 해제했으면 "아무것도 안 보임"보다 "필터 없음"으로 취급
-    if (historyStatusFilter.size > 0 && !historyStatusFilter.has(i.status)) return false;
-    const d = (i.sent_at ?? i.created_at).slice(0, 10);
-    if (effectiveDateFrom && d < effectiveDateFrom) return false;
-    if (historyDateTo && d > historyDateTo) return false;
-    return true;
-  });
-  const hiddenByDefaultRange = !historyDateFrom && !historyShowAll
-    && issues.some((i) => (i.sent_at ?? i.created_at).slice(0, 10) < twoWeeksAgoStr);
 
   return (
     <div className="px-4 sm:px-8" style={{ paddingTop: 28, paddingBottom: 28, maxWidth: 1280 }}>
@@ -2480,7 +2446,63 @@ export default function NewsletterPage() {
         })()}
 
         {/* ── HISTORY TAB ── */}
-        {tab === "history" && (
+        {tab === "history" && (() => {
+          const PAGE_SIZE = 20;
+          const dateOf = (i: Issue) => (i.sent_at ?? i.created_at).slice(0, 10);
+          const inRange = issues.filter((i) => (!historyDateFrom || dateOf(i) >= historyDateFrom) && (!historyDateTo || dateOf(i) <= historyDateTo));
+          type Chip = "done" | "issue" | "sending" | "other";
+          const chipOf = (s: string): Chip => s === "sent" ? "done" : (s === "partial" || s === "failed") ? "issue" : s === "sending" ? "sending" : "other";
+          const countOf = (c: Chip) => inRange.filter((i) => chipOf(i.status) === c).length;
+          const filtered = inRange.filter((i) => historyChip === "all" || chipOf(i.status) === historyChip);
+          const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+          const page = Math.min(historyPage, pages - 1);
+          const pageRows = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+          const tone = (s: string) =>
+            s === "sent" ? { bg: "var(--color-success-bg)", fg: "var(--color-success-fg)" }
+            : s === "partial" ? { bg: "var(--color-warning-bg)", fg: "var(--color-warning-fg)" }
+            : s === "sending" ? { bg: "var(--color-info-bg)", fg: "var(--color-info-fg)" }
+            : s === "failed" ? { bg: "var(--color-danger-bg)", fg: "var(--color-danger-fg)" }
+            : { bg: "var(--surface-container-highest)", fg: "var(--on-surface-variant)" };
+          const methodOf = (i: Issue): { label: string; tip?: string; muted?: boolean } => {
+            const r = Array.isArray(i.newsletter_schedules) ? i.newsletter_schedules[0] : i.newsletter_schedules;
+            if (r) {
+              const when = `예약 시각: ${new Date(r.scheduled_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} (한국시간)`;
+              return r.status === "cancelled" ? { label: "예약 취소·중지", tip: when, muted: true } : { label: "예약 발송", tip: when };
+            }
+            if (i.send_method === "auto") return { label: "자동 발송" };
+            if (i.send_method === "manual") return { label: "수동 발송" };
+            if (i.send_method === "download") return { label: "HTML 다운로드", tip: "HTML을 내려받아 다른 도구로 발송한 호예요" };
+            return { label: "—", tip: "이전 호는 발송 방법이 기록되지 않았어요", muted: true };
+          };
+          const chip = (key: typeof historyChip, label: string, n: number) => (
+            <button
+              key={key} type="button"
+              onClick={() => { setHistoryChip(key); setHistoryPage(0); }}
+              style={{
+                padding: "3px 11px", borderRadius: 20, fontSize: 12, cursor: "pointer",
+                border: `1px solid ${historyChip === key ? "var(--on-surface)" : "var(--surface-container-highest)"}`,
+                background: historyChip === key ? "var(--on-surface)" : "var(--surface-container-lowest)",
+                color: historyChip === key ? "var(--surface-container-lowest)" : (key === "issue" && n > 0 ? "var(--color-warning-fg)" : "var(--on-surface)"),
+              }}
+            >
+              {label} {n.toLocaleString()}
+            </button>
+          );
+          const smallBtn: React.CSSProperties = {
+            height: 26, padding: "0 10px", borderRadius: 6, fontSize: 12, cursor: "pointer", whiteSpace: "nowrap",
+            border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)",
+          };
+          const openDetail = (issue: Issue, which: "failed" | "all" | "unsent") => {
+            setDetailTab(which);
+            if (which === "unsent") void toggleUnsentPanel(issue);
+            else void fetchIssueLogs(issue, which);
+          };
+          const toggleExpand = (issue: Issue) => {
+            if (expandedIssueId === issue.id) { setExpandedIssueId(null); return; }
+            setExpandedIssueId(issue.id);
+            openDetail(issue, issue.total_failed > 0 ? "failed" : "all");
+          };
+          return (
           <div>
             {historyLoading ? (
               <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--on-surface-variant)", fontSize: 14 }}>
@@ -2488,229 +2510,145 @@ export default function NewsletterPage() {
                 불러오는 중...
               </div>
             ) : (
-              <>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 14, marginBottom: 8, alignItems: "center" }}>
-                  <div ref={statusDropdownRef} style={{ position: "relative" }}>
-                    <button
-                      onClick={() => setStatusDropdownOpen((o) => !o)}
-                      style={{
-                        padding: "6px 10px", borderRadius: 6, border: "1px solid var(--surface-container-highest)",
-                        fontSize: 13, background: "var(--surface-container)", color: "var(--on-surface)",
-                        cursor: "pointer", display: "flex", alignItems: "center", gap: 6,
-                      }}
-                    >
-                      {historyStatusFilter.size === HISTORY_STATUSES.length
-                        ? "전체 상태"
-                        : historyStatusFilter.size === 0
-                          ? "상태 선택 안 함"
-                          : HISTORY_STATUSES.filter((s) => historyStatusFilter.has(s)).map((s) => HISTORY_STATUS_LABELS[s]).join(", ")}
-                      <span style={{ fontSize: 10, color: "var(--on-surface-variant)" }}>▾</span>
-                    </button>
-                    {statusDropdownOpen && (
-                      <div style={{
-                        position: "absolute", top: "calc(100% + 4px)", left: 0, zIndex: 1000, minWidth: 140,
-                        background: "var(--surface-container-lowest)", border: "1px solid var(--surface-container-highest)", opacity: 1,
-                        borderRadius: 8, padding: 6, boxShadow: "0 4px 20px rgba(0,0,0,0.25)",
-                      }}>
-                        {HISTORY_STATUSES.map((s) => {
-                          const checked = historyStatusFilter.has(s);
-                          return (
-                            <label key={s} style={{
-                              display: "flex", alignItems: "center", gap: 8, padding: "5px 8px",
-                              fontSize: 13, cursor: "pointer", borderRadius: 5, whiteSpace: "nowrap",
-                              color: "var(--on-surface)", background: "var(--surface-container-lowest)",
-                            }}>
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={() => {
-                                  setHistoryStatusFilter((prev) => {
-                                    const next = new Set(prev);
-                                    if (next.has(s)) {
-                                      next.delete(s);
-                                    } else {
-                                      next.add(s);
-                                    }
-                                    return next;
-                                  });
-                                }}
-                                style={{ width: 13, height: 13, cursor: "pointer" }}
-                              />
-                              {HISTORY_STATUS_LABELS[s]}
-                            </label>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                  <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                    <input
-                      type="date"
-                      value={historyDateFrom}
-                      onChange={(e) => setHistoryDateFrom(e.target.value)}
-                      style={{ padding: "5px 8px", borderRadius: 6, border: "1px solid var(--surface-container-highest)", fontSize: 12, background: "var(--surface-container)", color: "var(--on-surface)" }}
-                    />
+              <div style={cardStyle}>
+                <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
+                  {chip("all", "전체", inRange.length)}
+                  {chip("done", "완료", countOf("done"))}
+                  {chip("issue", "확인 필요", countOf("issue"))}
+                  {chip("sending", "발송 중", countOf("sending"))}
+                  {chip("other", "기타", countOf("other"))}
+                  <span style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    <input type="date" value={historyDateFrom} onChange={(e) => { setHistoryDateFrom(e.target.value); setHistoryPage(0); }}
+                      style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid var(--surface-container-highest)", fontSize: 12, background: "var(--surface-container-low)", color: "var(--on-surface)" }} />
                     <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>~</span>
-                    <input
-                      type="date"
-                      value={historyDateTo}
-                      onChange={(e) => setHistoryDateTo(e.target.value)}
-                      style={{ padding: "5px 8px", borderRadius: 6, border: "1px solid var(--surface-container-highest)", fontSize: 12, background: "var(--surface-container)", color: "var(--on-surface)" }}
-                    />
+                    <input type="date" value={historyDateTo} onChange={(e) => { setHistoryDateTo(e.target.value); setHistoryPage(0); }}
+                      style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid var(--surface-container-highest)", fontSize: 12, background: "var(--surface-container-low)", color: "var(--on-surface)" }} />
                     {(historyDateFrom || historyDateTo) && (
-                      <button
-                        onClick={() => { setHistoryDateFrom(""); setHistoryDateTo(""); }}
-                        style={{ background: "none", border: "none", cursor: "pointer", fontSize: 12, color: "var(--primary)", textDecoration: "underline" }}
-                      >
+                      <button type="button" onClick={() => { setHistoryDateFrom(""); setHistoryDateTo(""); setHistoryPage(0); }}
+                        style={{ background: "none", border: "none", cursor: "pointer", fontSize: 12, color: "var(--on-surface-variant)", textDecoration: "underline" }}>
                         초기화
                       </button>
                     )}
-                  </div>
-                  <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>
-                    {filteredIssues.length}건 표시 중 (전체 {issues.length}건)
                   </span>
                 </div>
-                <div style={{ ...cardStyle, padding: 0, overflowX: "auto" }}>
-                  <table style={{ width: "100%", minWidth: 560, borderCollapse: "collapse", fontSize: 13 }}>
+
+                <div style={{ border: "1px solid var(--surface-container-highest)", borderRadius: 8, overflowX: "auto" }}>
+                  <table style={{ width: "100%", minWidth: 760, borderCollapse: "collapse", fontSize: 13 }}>
                     <thead>
                       <tr style={{ background: "var(--surface-container-high)" }}>
-                        <th style={thStyle}>Vol</th>
-                        <th style={thStyle}>날짜</th>
-                        <th style={{ ...thStyle, textAlign: "center" }}>발송</th>
-                        <th style={{ ...thStyle, textAlign: "center" }}>성공</th>
-                        <th style={{ ...thStyle, textAlign: "center" }}>실패</th>
+                        <th style={thStyle}>호</th>
+                        <th style={thStyle}>발송일</th>
+                        <th style={thStyle}>발송 방법</th>
+                        <th style={thStyle}>결과</th>
                         <th style={{ ...thStyle, textAlign: "center" }}>오픈률</th>
                         <th style={thStyle}>상태</th>
-                        <th style={{ ...thStyle, textAlign: "center" }}>재발송</th>
+                        <th style={thStyle}></th>
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredIssues.length === 0 ? (
+                      {pageRows.length === 0 ? (
                         <tr>
-                          <td colSpan={8} style={{ padding: "20px", textAlign: "center", color: "var(--on-surface-variant)" }}>
+                          <td colSpan={7} style={{ padding: "20px", textAlign: "center", color: "var(--on-surface-variant)" }}>
                             {issues.length === 0 ? "발송 이력이 없습니다." : "조건에 맞는 이력이 없습니다."}
                           </td>
                         </tr>
                       ) : (
-                        filteredIssues.map((issue) => {
+                        pageRows.map((issue) => {
                           const s = issue.status;
-                          const statusBg    = s === "sent" ? "#D4EDDA" : s === "partial" ? "#FFF3CD" : s === "sending" ? "#D1ECF1" : s === "failed" ? "#F8D7DA" : "var(--surface-container-highest)";
-                          const statusColor = s === "sent" ? "#155724" : s === "partial" ? "#856404" : s === "sending" ? "#0c5460" : s === "failed" ? "#721C24" : "var(--on-surface-variant)";
-                          const statusLabel = HISTORY_STATUS_LABELS[s] ?? s;
-                          const reservation = Array.isArray(issue.newsletter_schedules) ? issue.newsletter_schedules[0] : issue.newsletter_schedules;
-                          const canResend   = (s === "partial" || s === "failed" || s === "sending") && !!issue.html_content;
-                          const unsent      = unsentMap[issue.id] ?? [];
-                          const checked     = checkedEmails[issue.id] ?? new Set<string>();
-                          const isPanelOpen = unsentPanel === issue.id;
-                          const allEmails   = unsent.map(u => u.email);
-                          const allChecked  = allEmails.length > 0 && allEmails.every(e => checked.has(e));
-
+                          const t = tone(s);
+                          const method = methodOf(issue);
+                          const isOpen = expandedIssueId === issue.id;
+                          const canResend = (s === "partial" || s === "failed" || s === "sending") && !!issue.html_content;
+                          const unsent = unsentMap[issue.id] ?? [];
+                          const checked = checkedEmails[issue.id] ?? new Set<string>();
+                          const allEmails = unsent.map((u) => u.email);
+                          const allChecked = allEmails.length > 0 && allEmails.every((e) => checked.has(e));
+                          const attempted = issue.total_sent + issue.total_failed;
                           return (
-                          <React.Fragment key={issue.id}>
-                          <tr style={{ borderTop: "1px solid var(--surface-container-highest)" }}>
-                            <td style={tdStyle}>Vol.{issue.vol_number}
-                              {reservation && <div style={{ marginTop: 4, fontSize: 11, color: "var(--primary)", fontWeight: 600 }}
-                                title={`예약 시각: ${new Date(reservation.scheduled_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} (한국시간)`}>
-                                {reservation.status === "cancelled" ? "예약 취소·중지" : "예약 발송"}
-                              </div>}
-                            </td>
-                            <td style={tdStyle}>
-                              {issue.sent_at
-                                ? new Date(issue.sent_at).toLocaleDateString("ko-KR")
-                                : new Date(issue.created_at).toLocaleDateString("ko-KR")}
-                            </td>
-                            <td style={{ ...tdStyle, textAlign: "center" }}>
-                              <button onClick={() => fetchIssueLogs(issue, "all")}
-                                style={{ background: "none", border: "none", cursor: "pointer",
-                                  color: "var(--primary)", fontWeight: 700, fontSize: 13, textDecoration: "underline" }}
-                                title="전체 발송 내역 보기">
-                                {issue.total_sent + issue.total_failed}
-                              </button>
-                            </td>
-                            <td style={{ ...tdStyle, textAlign: "center", color: "var(--color-success-fg)", fontWeight: 600 }}>
-                              {issue.total_sent}
-                            </td>
-                            <td style={{ ...tdStyle, textAlign: "center" }}>
-                              {issue.total_failed > 0 ? (
-                                <button onClick={() => fetchIssueLogs(issue, "failed")}
-                                  style={{ background: "none", border: "none", cursor: "pointer",
-                                    color: "var(--color-danger)", fontWeight: 700, fontSize: 13, textDecoration: "underline" }}
-                                  title="실패 로그만 보기">
-                                  {issue.total_failed}
-                                </button>
-                              ) : <span>0</span>}
-                            </td>
-                            <td style={{ ...tdStyle, textAlign: "center" }}>
-                              {new Date(issue.sent_at ?? issue.created_at) >= OPEN_TRACKING_SINCE ? (
-                                issue.total_sent > 0 ? (
-                                  <span className="fast-tooltip">
-                                    {Math.round((issue.opened_count / issue.total_sent) * 100)}%
-                                    <span className="fast-tooltip-text">{issue.opened_count} / {issue.total_sent}명 오픈</span>
+                            <React.Fragment key={issue.id}>
+                              <tr style={{ borderTop: "1px solid var(--surface-container-highest)", background: isOpen ? "var(--surface-container-low)" : undefined }}>
+                                <td style={{ ...tdStyle, fontWeight: 600 }}>Vol.{issue.vol_number}</td>
+                                <td style={tdStyle}>{new Date(issue.sent_at ?? issue.created_at).toLocaleDateString("ko-KR")}</td>
+                                <td style={{ ...tdStyle, color: method.muted ? "var(--on-surface-variant)" : "var(--on-surface)" }} title={method.tip}>{method.label}</td>
+                                <td style={tdStyle}>
+                                  {attempted > 0 ? (
+                                    <>
+                                      {issue.total_sent.toLocaleString()} / {attempted.toLocaleString()}명
+                                      {issue.total_failed > 0 && <span style={{ color: "var(--color-danger)", fontWeight: 600 }}> · 실패 {issue.total_failed.toLocaleString()}</span>}
+                                    </>
+                                  ) : <span style={{ color: "var(--on-surface-variant)" }}>—</span>}
+                                </td>
+                                <td style={{ ...tdStyle, textAlign: "center" }}>
+                                  {new Date(issue.sent_at ?? issue.created_at) >= OPEN_TRACKING_SINCE ? (
+                                    issue.total_sent > 0 ? (
+                                      <span className="fast-tooltip">
+                                        {Math.round((issue.opened_count / issue.total_sent) * 100)}%
+                                        <span className="fast-tooltip-text">{issue.opened_count} / {issue.total_sent}명 오픈</span>
+                                      </span>
+                                    ) : <span>—</span>
+                                  ) : (
+                                    <span style={{ color: "var(--on-surface-variant)" }} title="2026-07-30부터 오픈 트래킹 시작">측정 전</span>
+                                  )}
+                                </td>
+                                <td style={tdStyle}>
+                                  <span style={{ display: "inline-block", padding: "2px 8px", borderRadius: 4, fontSize: 11, fontWeight: 600, background: t.bg, color: t.fg }}>
+                                    {HISTORY_STATUS_LABELS[s] ?? s}
                                   </span>
-                                ) : <span>—</span>
-                              ) : (
-                                <span style={{ color: "var(--on-surface-variant)" }} title="2026-07-30부터 오픈 트래킹 시작">측정 전</span>
-                              )}
-                            </td>
-                            <td style={tdStyle}>
-                              <span style={{ display: "inline-block", padding: "2px 8px", borderRadius: 4,
-                                fontSize: 11, fontWeight: 600, background: statusBg, color: statusColor }}>
-                                {statusLabel}
-                              </span>
-                              {s === "sending" && (
-                                <button
-                                  onClick={() => handleRecoverStatus(issue)}
-                                  disabled={recoveringId === issue.id}
-                                  title="실제 발송 로그 기준으로 상태 복구"
-                                  style={{
-                                    marginLeft: 6, padding: "2px 7px", borderRadius: 4, fontSize: 11,
-                                    border: "1px solid var(--color-info-fg)", background: "transparent", color: "var(--color-info-fg)",
-                                    cursor: recoveringId === issue.id ? "not-allowed" : "pointer",
-                                    opacity: recoveringId === issue.id ? 0.6 : 1, fontWeight: 600,
-                                  }}
-                                >
-                                  {recoveringId === issue.id ? "..." : "복구"}
-                                </button>
-                              )}
-                            </td>
-                            {/* 미수신자 보기 버튼 */}
-                            <td style={{ ...tdStyle, textAlign: "center" }}>
-                              {canResend ? (
-                                <button
-                                  onClick={() => toggleUnsentPanel(issue)}
-                                  style={{
-                                    padding: "4px 10px", borderRadius: 5,
-                                    border: `1px solid ${isPanelOpen ? "var(--primary)" : "var(--outline-variant)"}`,
-                                    background: isPanelOpen ? "color-mix(in srgb, var(--primary) 10%, transparent)" : "var(--surface-container)",
-                                    color: isPanelOpen ? "var(--primary)" : "var(--on-surface-variant)",
-                                    fontWeight: 600, fontSize: 12, cursor: "pointer", whiteSpace: "nowrap",
-                                  }}
-                                >
-                                  {unsentLoading === issue.id
-                                    ? <Loader2 size={11} style={{ animation: "spin 1s linear infinite", verticalAlign: "middle" }} />
-                                    : isPanelOpen ? "▲ 닫기" : "↩ 미수신자"}
-                                </button>
-                              ) : (
-                                <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>—</span>
-                              )}
-                            </td>
-                          </tr>
+                                  {s === "sending" && (
+                                    <button
+                                      onClick={() => handleRecoverStatus(issue)}
+                                      disabled={recoveringId === issue.id}
+                                      title="실제 발송 로그 기준으로 상태 복구"
+                                      style={{ marginLeft: 6, padding: "2px 7px", borderRadius: 4, fontSize: 11, border: "1px solid var(--color-info-fg)", background: "transparent", color: "var(--color-info-fg)", fontWeight: 600,
+                                        cursor: recoveringId === issue.id ? "not-allowed" : "pointer", opacity: recoveringId === issue.id ? 0.6 : 1 }}
+                                    >
+                                      {recoveringId === issue.id ? "..." : "복구"}
+                                    </button>
+                                  )}
+                                </td>
+                                <td style={{ ...tdStyle, textAlign: "right" }}>
+                                  <span style={{ display: "inline-flex", gap: 6 }}>
+                                    <button type="button" onClick={() => setViewIssue(issue)} disabled={!issue.html_content}
+                                      title={issue.html_content ? undefined : "저장된 메일이 없어요"}
+                                      style={{ ...smallBtn, opacity: issue.html_content ? 1 : 0.4, cursor: issue.html_content ? "pointer" : "not-allowed" }}>
+                                      지난호 보기
+                                    </button>
+                                    <button type="button" onClick={() => toggleExpand(issue)} style={smallBtn}>상세 {isOpen ? "▴" : "▾"}</button>
+                                  </span>
+                                </td>
+                              </tr>
 
-                          {/* 재발송 결과 메시지 */}
-                          {resendResult[issue.id] && (
-                            <tr key={`${issue.id}-result`}
-                              style={{ background: resendResult[issue.id].startsWith("✅") ? "var(--color-success-bg)" : "var(--color-danger-bg)" }}>
-                              <td colSpan={8} style={{ padding: "6px 14px", fontSize: 12, fontWeight: 600,
-                                color: resendResult[issue.id].startsWith("✅") ? "var(--color-success-fg)" : "var(--color-danger-fg)" }}>
-                                {resendResult[issue.id]}
-                              </td>
-                            </tr>
-                          )}
+                              {isOpen && (
+                                <tr>
+                                  <td colSpan={7} style={{ padding: "12px 14px", background: "var(--surface-container-low)", borderTop: "1px solid var(--surface-container-highest)" }}>
+                                    <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap", marginBottom: 10, fontSize: 12 }}>
+                                      {([
+                                        ...(issue.total_failed > 0 ? [{ key: "failed" as const, label: `실패 ${issue.total_failed.toLocaleString()}명` }] : []),
+                                        { key: "all" as const, label: `전체 내역 ${attempted.toLocaleString()}` },
+                                        ...(canResend ? [{ key: "unsent" as const, label: "미수신자 다시 보내기" }] : []),
+                                      ]).map((tb) => (
+                                        <button key={tb.key} type="button" onClick={() => openDetail(issue, tb.key)}
+                                          style={{ background: "none", border: "none", padding: "0 0 2px", cursor: "pointer", fontSize: 12,
+                                            fontWeight: detailTab === tb.key ? 600 : 400,
+                                            color: detailTab === tb.key ? "var(--on-surface)" : "var(--on-surface-variant)",
+                                            borderBottom: `1.5px solid ${detailTab === tb.key ? "var(--on-surface)" : "transparent"}` }}>
+                                          {tb.label}
+                                        </button>
+                                      ))}
+                                      {methodOf(issue).tip && issue.newsletter_schedules && (
+                                        <span style={{ marginLeft: "auto", color: "var(--on-surface-variant)" }}>{methodOf(issue).tip}</span>
+                                      )}
+                                    </div>
 
-                          {/* 미수신자 패널 */}
-                          {isPanelOpen && (
-                            <tr key={`${issue.id}-unsent`}>
-                              <td colSpan={8} style={{ padding: "0 0 4px" }}>
+                                    {resendResult[issue.id] && (
+                                      <p style={{ margin: "0 0 10px", padding: "6px 12px", borderRadius: 6, fontSize: 12, fontWeight: 600,
+                                        background: resendResult[issue.id].startsWith("✅") ? "var(--color-success-bg)" : "var(--color-danger-bg)",
+                                        color: resendResult[issue.id].startsWith("✅") ? "var(--color-success-fg)" : "var(--color-danger-fg)" }}>
+                                        {resendResult[issue.id]}
+                                      </p>
+                                    )}
+
+                                    {detailTab === "unsent" ? (
                                 <div style={{
                                   margin: "0 4px 8px",
                                   border: "1px solid var(--surface-container-highest)",
@@ -2820,44 +2758,11 @@ export default function NewsletterPage() {
                                     </div>
                                   )}
                                 </div>
-                              </td>
-                            </tr>
-                          )}
-                          </React.Fragment>
-                          );
-                        })
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-                {hiddenByDefaultRange && (
-                  <div style={{ textAlign: "center", marginTop: 10 }}>
-                    <button
-                      onClick={() => setHistoryShowAll(true)}
-                      style={{ padding: "6px 16px", borderRadius: 6, border: "1px solid var(--surface-container-highest)",
-                        background: "var(--surface-container)", color: "var(--on-surface)", fontSize: 13, cursor: "pointer" }}
-                    >
-                      더보기 (전체 {issues.length}건)
-                    </button>
-                  </div>
-                )}
-
-                {selectedIssue && (
-                  <div style={{ marginTop: 12, background: "var(--surface-container)", borderRadius: 8, padding: 16 }}>
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-                      <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: logMode === "failed" ? "var(--color-danger)" : "var(--on-surface)" }}>
-                        Vol.{selectedIssue.vol_number} {logMode === "failed" ? "실패 내역" : "전체 발송 내역"}
-                      </p>
-                      <button
-                        onClick={() => { setSelectedIssue(null); setIssueLogs([]); }}
-                        style={{ background: "none", border: "none", cursor: "pointer", fontSize: 18, color: "var(--on-surface-variant)", lineHeight: 1 }}
-                      >×</button>
-                    </div>
-                    {logsLoading ? (
-                      <p style={{ fontSize: 13, color: "var(--on-surface-variant)" }}>불러오는 중...</p>
-                    ) : issueLogs.length === 0 ? (
-                      <p style={{ fontSize: 13, color: "var(--on-surface-variant)" }}>로그가 없습니다.</p>
-                    ) : (
+                                    ) : logsLoading ? (
+                                      <p style={{ margin: 0, fontSize: 13, color: "var(--on-surface-variant)" }}>불러오는 중...</p>
+                                    ) : issueLogs.length === 0 ? (
+                                      <p style={{ margin: 0, fontSize: 13, color: "var(--on-surface-variant)" }}>로그가 없습니다.</p>
+                                    ) : (
                       <div style={{ overflowX: "auto" }}>
                         <table style={{ width: "100%", minWidth: 480, borderCollapse: "collapse", fontSize: 12 }}>
                           <thead>
@@ -2892,13 +2797,53 @@ export default function NewsletterPage() {
                           </tbody>
                         </table>
                       </div>
-                    )}
+                                    )}
+                                  </td>
+                                </tr>
+                              )}
+                            </React.Fragment>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 10, fontSize: 12, color: "var(--on-surface-variant)", flexWrap: "wrap" }}>
+                  <span>
+                    {filtered.length === 0 ? "0호" : `${(page * PAGE_SIZE + 1).toLocaleString()}–${Math.min((page + 1) * PAGE_SIZE, filtered.length).toLocaleString()} / ${filtered.length.toLocaleString()}호`}
+                  </span>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                    <button type="button" disabled={page === 0} onClick={() => setHistoryPage(page - 1)} style={{ ...smallBtn, opacity: page === 0 ? 0.4 : 1, cursor: page === 0 ? "not-allowed" : "pointer" }}>이전</button>
+                    <span>{page + 1} / {pages}</span>
+                    <button type="button" disabled={page >= pages - 1} onClick={() => setHistoryPage(page + 1)} style={{ ...smallBtn, opacity: page >= pages - 1 ? 0.4 : 1, cursor: page >= pages - 1 ? "not-allowed" : "pointer" }}>다음</button>
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {/* 지난호 보기 팝업 */}
+            {viewIssue && (
+              <div
+                onClick={() => setViewIssue(null)}
+                style={{ position: "fixed", inset: 0, zIndex: 60, background: "color-mix(in srgb, var(--on-surface) 55%, transparent)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}
+              >
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  style={{ background: "var(--surface-container-lowest)", borderRadius: 10, padding: 12, width: "min(720px, 100%)", maxHeight: "100%", display: "flex", flexDirection: "column", gap: 8 }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span style={{ fontSize: 13, fontWeight: 700 }}>Vol.{viewIssue.vol_number} · {new Date(viewIssue.sent_at ?? viewIssue.created_at).toLocaleDateString("ko-KR")}</span>
+                    <button type="button" onClick={() => setViewIssue(null)} style={smallBtn}>닫기</button>
                   </div>
-                )}
-              </>
+                  <iframe srcDoc={viewIssue.html_content ?? ""} title={`Vol.${viewIssue.vol_number} 지난호`}
+                    style={{ width: "100%", height: "82vh", border: "1px solid var(--surface-container-highest)", borderRadius: 6, background: "var(--surface-container-lowest)" }} />
+                </div>
+              </div>
             )}
           </div>
-        )}
+          );
+        })()}
 
       </div>
 
