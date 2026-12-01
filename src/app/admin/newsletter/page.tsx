@@ -1607,15 +1607,8 @@ export default function NewsletterPage() {
                 {/* ③ 이미지 — 헤더 선택 + 이번 호 Pick 4칸 */}
                 <div id="sec-images">
                   <div style={cardStyle}>
-                    <p style={{ margin: "0 0 10px", fontSize: 13, fontWeight: 700 }}>이미지</p>
-                    <p style={{ margin: "0 0 6px", fontSize: 12, color: "var(--on-surface-variant)" }}>헤더</p>
                     <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={selectedHeaderImage.url}
-                        alt=""
-                        style={{ width: 96, height: 56, objectFit: "cover", borderRadius: 4, background: "var(--surface-container-high)", border: "1px solid var(--surface-container-highest)" }}
-                      />
+                      <span style={{ fontSize: 13, fontWeight: 600, color: "var(--on-surface-variant)" }}>템플릿</span>
                       <select
                         value={headerImageLabel}
                         onChange={(e) => setHeaderImageLabel(e.target.value)}
@@ -1626,7 +1619,7 @@ export default function NewsletterPage() {
                         ))}
                       </select>
                       <span style={{ fontSize: 11, color: "var(--on-surface-variant)" }}>
-                        새 헤더 이미지는 &quot;설정&quot; 탭에서 등록해요.
+                        새 템플릿은 &quot;설정&quot; 탭에서 등록해요.
                       </span>
                     </div>
 
@@ -1684,7 +1677,7 @@ export default function NewsletterPage() {
                     </div>
                   )}
                   <p style={{ margin: "8px 0 0", fontSize: 11, color: "var(--on-surface-variant)" }}>
-                    인사말·헤더·이미지를 바꾸면 자동으로 다시 만들어져요. 발송은 이 미리보기와 같은 내용으로 나가요.
+                    인사말·템플릿·이미지를 바꾸면 자동으로 다시 만들어져요. 발송은 이 미리보기와 같은 내용으로 나가요.
                   </p>
                 </div>
               </div>
@@ -1841,14 +1834,14 @@ export default function NewsletterPage() {
             <div style={cardStyle}>
               <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 12 }}>
                 <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "var(--on-surface)" }}>
-                  헤더/이벤트 이미지 추가
+                  템플릿 추가
                 </p>
-                <SectionInfoModal title="이미지 커스터마이징 안내">
+                <SectionInfoModal title="템플릿 안내">
                   <p style={{ margin: "0 0 10px" }}>
                     <b>제목</b> — 발송 이메일의 제목(subject). 비워두면 기본 제목([EZ Letter] Vol.N · 발송일) 그대로 발송됩니다.
                   </p>
                   <p style={{ margin: "0 0 4px" }}>
-                    <b>헤더 이미지</b> — 뉴스레터 맨 위에 나오는 배경 이미지 전체. 로고·태그라인 등이 전부 이 이미지 한 장 안에 포함돼 있어서, 로고만 따로 바꾸는 기능은 없고 이미지 전체를 새로 만들어 교체해야 함.
+                    <b>템플릿(헤더)</b> — 뉴스레터 맨 위에 나오는 배경 이미지 전체. 로고·태그라인 등이 전부 이 이미지 한 장 안에 포함돼 있어서, 로고만 따로 바꾸는 기능은 없고 이미지 전체를 새로 만들어 교체해야 함.
                   </p>
                   <p style={{ margin: "0 0 10px", color: "var(--on-surface-variant)" }}>
                     권장 사이즈: 600×440px (레티나 대비 1200×880px), PNG/JPG
@@ -1862,7 +1855,7 @@ export default function NewsletterPage() {
                 </SectionInfoModal>
               </div>
               <p style={{ margin: "0 0 12px", fontSize: 12, color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
-                여기서 등록해두면 &quot;발송&quot; 탭의 헤더 이미지 드롭다운에서 바로 선택해 쓸 수 있습니다.
+                여기서 등록해두면 &quot;이번 호 만들기&quot; 탭의 템플릿 선택에서 바로 골라 쓸 수 있습니다.
               </p>
               <div style={{ display: "flex", flexDirection: "column", gap: 10, maxWidth: 460 }}>
                 <input
@@ -1877,7 +1870,7 @@ export default function NewsletterPage() {
                   background: "var(--surface-container-lowest)", cursor: "pointer",
                 }}>
                   <span style={{ fontSize: 13, fontWeight: 600, color: "var(--on-surface)" }}>
-                    📎 헤더 이미지 {newHeaderFile ? `선택됨: ${newHeaderFile.name}` : "선택하기"}
+                    📎 템플릿 이미지 {newHeaderFile ? `선택됨: ${newHeaderFile.name}` : "선택하기"}
                   </span>
                   <span style={{ display: "block", marginTop: 2, fontSize: 11, color: "var(--on-surface-variant)" }}>
                     PNG/JPG, 600×440px 권장 (뉴스레터 맨 위 배경 전체 — 로고 포함)
@@ -3047,9 +3040,10 @@ export default function NewsletterPage() {
               <Note>페이지를 열면 콘텐츠를 백그라운드에서 미리 로드하므로 버튼 클릭 즉시 생성됩니다.</Note>
             </Section>
 
-            <Section title="STEP 4 · 이미지 커스터마이징 (제목/헤더/인사말 카드)">
-              <Item text="발송 탭 '제목 / 헤더 이미지 설정' 토글을 펼치면 나옵니다 (매일 쓰는 설정이 아니라 기본은 접혀있음)" />
-              <Item text="자세한 설명·권장 사이즈는 '+ 새 헤더 이미지 추가' 옆 ⓘ 아이콘 참고" />
+            <Section title="STEP 4 · 메일 제목과 템플릿">
+              <Item text="메일 제목은 인사말 카드 아래 입력칸에서 바꿉니다 (비우면 기본 제목으로 발송)" />
+              <Item text="템플릿은 이번 호 만들기의 '템플릿' 선택에서 고르고, 새 템플릿은 '설정' 탭에서 등록합니다" />
+              <Item text="자세한 설명·권장 사이즈는 설정 탭 '템플릿 추가' 옆 ⓘ 아이콘 참고" />
             </Section>
 
             <Section title="STEP 5 · 미리보기 확인">
