@@ -11,6 +11,7 @@ import { sendDiscordAlert } from "@/lib/discord-alert";
 import { SITE_URL, NEWSLETTER_NAME, newsletterSubject } from "@/lib/config";
 import { getSenderEmail } from "@/lib/server-config";
 import { insertIssue } from "@/lib/newsletter-issue";
+import { getSenderNote } from "@/lib/sender-note";
 
 async function alertImageFallbacks(html: string, vol_number: number) {
   const matches = html.match(/<!--IMG_FALLBACK:([^>]*)-->/g);
@@ -251,6 +252,7 @@ export async function POST(req: NextRequest) {
     mice_news: miceNews, tourism_news: tourismNews, ai_news: aiNews, ezpmp_news: skip_ezpmp ? [] : ezpmpNews,
     featured_events: featuredEvents, upcoming_events: upcomingEvents,
     site_url, is_email: !dry_run, header_image_url, editorial_flap_url, editorial_box_color, footer_banner,
+    sender_note: await getSenderNote(supabase),
   });
 
   // ── 미리보기 반환 ──

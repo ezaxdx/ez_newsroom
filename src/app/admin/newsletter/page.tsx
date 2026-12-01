@@ -9,6 +9,7 @@ import SectionInfoModal from "@/components/admin/SectionInfoModal";
 import PickImagePanel from "@/components/admin/PickImagePanel";
 import CropCriteriaCard from "@/components/admin/CropCriteriaCard";
 import SettingsCard from "@/components/admin/SettingsCard";
+import SenderNoteCard from "@/components/admin/SenderNoteCard";
 import { useTabParam } from "@/lib/useTabParam";
 import { extractContacts, type ParsedContact } from "@/lib/subscriber-excel";
 import { DEFAULT_EDITORIAL_PROMPT } from "@/lib/editorial-prompt";
@@ -1521,7 +1522,9 @@ export default function NewsletterPage() {
                     background: "var(--surface-container-low)",
                     color: "var(--on-surface)",
                     fontSize: 14,
+                    fontWeight: 500,
                     lineHeight: 1.6,
+                    textAlign: "center", // 메일 인사말 박스 기본 정렬과 맞춤 — 줄마다 정렬 버튼으로 바꾼 것만 달라짐
                     boxSizing: "border-box",
                     outline: "none",
                     overflowY: "auto",
@@ -1930,6 +1933,8 @@ export default function NewsletterPage() {
                   </button>
                 </div>
             </SettingsCard>
+
+            <SenderNoteCard />
 
             <p style={{ margin: "20px 0 8px", fontSize: 12, fontWeight: 600, color: "var(--on-surface-variant)" }}>발송</p>
             <SettingsCard

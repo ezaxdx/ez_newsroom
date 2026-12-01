@@ -10,6 +10,7 @@ import { sendDiscordAlert } from "@/lib/discord-alert";
 import { SITE_URL, NEWSLETTER_NAME, newsletterSubject } from "@/lib/config";
 import { getSenderEmail } from "@/lib/server-config";
 import { insertIssue } from "@/lib/newsletter-issue";
+import { getSenderNote } from "@/lib/sender-note";
 
 export const maxDuration = 60;
 
@@ -106,6 +107,7 @@ export async function GET(req: NextRequest) {
     mice_news: news.mice, tourism_news: news.tourism, ai_news: news.ai, ezpmp_news: news.ezpmp,
     featured_events: featuredEvents, upcoming_events: upcoming,
     site_url, is_email: true, footer_banner: curation?.newsletter_footer_banner ?? null,
+    sender_note: await getSenderNote(supabase),
   });
 
   // ② 발송 전에 이슈를 먼저 기록
