@@ -1,6 +1,7 @@
 "use client";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { Button, Segmented } from "@/components/admin/ui";
 
 // 페이지(page.tsx)의 defaultWeekRange()와 동일한 로직 — 파라미터 없을 때 표시할 기본값(이번 주)
 function getWeekRange(): { from: string; to: string } {
@@ -52,43 +53,19 @@ export default function DateRangePicker() {
     : from === month2.from && to === month2.to ? "month"
     : null;
 
-  const inputStyle: React.CSSProperties = {
-    height: 32, padding: "0 8px", borderRadius: 6, fontSize: 13,
-    border: "1px solid var(--surface-container-highest)",
-    background: "var(--surface-container-low)",
-    color: "var(--on-surface)", outline: "none",
-  };
-
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
       {/* 빠른 선택 */}
-      {(["week", "month", "all"] as const).map((p) => {
-        const labels = { all: "전체", month: "이번 달", week: "이번 주" };
-        const active = activePreset === p;
-        return (
-          <button key={p} onClick={() => setPreset(p)}
-            style={{
-              height: 32, padding: "0 12px", borderRadius: 6, fontSize: 13,
-              fontWeight: active ? 700 : 400, border: "none", cursor: "pointer",
-              background: active ? "var(--primary)" : "var(--surface-container-highest)",
-              color: active ? "var(--color-on-fill)" : "var(--on-surface-variant)",
-            }}
-          >{labels[p]}</button>
-        );
-      })}
-      <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>|</span>
+      <Segmented
+        value={(activePreset ?? "") as "week" | "month" | "all"}
+        onChange={setPreset}
+        options={[["week", "이번 주"], ["month", "이번 달"], ["all", "전체"]] as const}
+      />
       {/* 날짜 직접 입력 */}
-      <input type="date" value={from} onChange={e => setFrom(e.target.value)} style={inputStyle} />
-      <span style={{ fontSize: 13, color: "var(--on-surface-variant)" }}>~</span>
-      <input type="date" value={to} onChange={e => setTo(e.target.value)} style={inputStyle} />
-      <button
-        onClick={() => apply(from, to)}
-        style={{
-          height: 32, padding: "0 14px", borderRadius: 6, fontSize: 13,
-          fontWeight: 600, border: "none", cursor: "pointer",
-          background: "var(--primary)", color: "var(--color-on-fill)",
-        }}
-      >조회</button>
+      <input className="adm-input adm-input--auto" type="date" aria-label="시작일" value={from} onChange={e => setFrom(e.target.value)} />
+      <span style={{ fontSize: "var(--adm-fs-base)", color: "var(--on-surface-variant)" }}>~</span>
+      <input className="adm-input adm-input--auto" type="date" aria-label="종료일" value={to} onChange={e => setTo(e.target.value)} />
+      <Button variant="primary" onClick={() => apply(from, to)}>조회</Button>
     </div>
   );
 }

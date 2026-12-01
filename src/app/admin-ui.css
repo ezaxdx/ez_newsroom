@@ -431,3 +431,11 @@
   .adm-seg--fill > button { flex: 1; }
   .adm-hint--tight { margin: 0; }
 }
+
+@layer components {
+  /* ── 카드 안 제목·표 머리 ── */
+  .adm-card-title { margin: 0 0 4px; font-size: var(--adm-fs-md); font-weight: 700; color: var(--on-surface); }
+  .adm-card-title__sub { margin-left: 6px; font-size: var(--adm-fs-xs); font-weight: 400; color: var(--color-neutral); }
+  .adm-th { padding: 0 16px 12px 0; text-align: left; font-size: var(--adm-fs-sm); font-weight: 600; color: var(--on-surface-variant); }
+  .adm-th .adm-card-title__sub { display: block; margin-left: 0; }
+}

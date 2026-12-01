@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { HelpProvider, HelpTriggerConnected, HelpPanelConnected, Section, Item, Indent, Def } from "@/components/admin/HelpPanel";
 import SectionInfoModal from "@/components/admin/SectionInfoModal";
+import { EmptyState } from "@/components/admin/ui";
 import DateRangePicker from "./DateRangePicker";
 import { SITE_URL } from "@/lib/config";
 
@@ -319,10 +320,9 @@ async function fetchAnalytics(from: string | null = null, to: string | null = nu
 
 function StatCard({ label, value, sub, info }: { label: string; value: string | number; sub?: string; info?: React.ReactNode }) {
   return (
-    <div className="p-5 rounded-lg" style={{ background: "var(--surface-container-lowest)" }}>
+    <div className="adm-card p-5">
       <div className="flex items-center gap-1.5 mb-1">
-        <p className="text-[0.7rem] font-semibold tracking-[0.05em] uppercase m-0"
-          style={{ color: "var(--on-surface-variant)" }}>{label}</p>
+        <p className="adm-kpi__label">{label}</p>
         {info && <SectionInfoModal title={`${label}란?`}>{info}</SectionInfoModal>}
       </div>
       <p className="text-3xl font-bold tracking-tight m-0 break-words">{value.toLocaleString()}</p>
@@ -336,7 +336,7 @@ type FunnelStep = { label: string; count: number; pct: number };
 function FunnelBlock({ title, steps }: { title: string; steps: FunnelStep[] }) {
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-[0.68rem] font-semibold tracking-[0.05em] uppercase m-0" style={{ color: "var(--on-surface-variant)" }}>
+      <p className="adm-card-title">
         {title}
       </p>
       {steps.map((step, idx) => (
@@ -421,10 +421,10 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
       {/* Header */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h2 className="text-xl font-bold tracking-tight m-0 flex items-center gap-2">
+          <h2 className="adm-page-title">
             애널리틱스 <HelpTriggerConnected />
           </h2>
-          <div className="text-sm m-0 mt-0.5 flex items-center gap-2 flex-wrap" style={{ color: "var(--on-surface-variant)" }}>
+          <div className="adm-page-desc flex items-center gap-2 flex-wrap">
             <span>사용자 여정 · 유입 경로 · 카테고리 성과</span>
             <span aria-hidden>·</span>
               <SectionInfoModal label="지표 용어 정리" title="지표 용어 정리 · 왜 “접속/진입”이 여러 번 나오나요">
@@ -474,10 +474,9 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
       {/* ── 유입 경로 + UTM 캠페인 ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
         {/* 유입 경로 */}
-        <section className="p-6 rounded-lg" style={{ background: "var(--surface-container-lowest)" }}>
+        <section className="adm-card p-6">
           <div className="flex items-center gap-1.5 mb-1">
-            <p className="text-[0.72rem] font-semibold tracking-[0.05em] uppercase m-0"
-              style={{ color: "var(--on-surface-variant)" }}>EZ 뉴스룸 접속 경로</p>
+            <p className="adm-card-title">EZ 뉴스룸 접속 경로</p>
             <SectionInfoModal title="접속 경로 총합, 왜 메인 진입과 다른가요?">
               <p className="m-0 mb-2">
                 이 목록의 합계 = <b>메인 진입(탐색형)</b> + <b>딥링크 진입</b>(인게이지먼트 퍼널 참고). 딥링크(뉴스레터 클릭 등 자동 오픈)로 들어온 방문까지 여기서는 &ldquo;뉴스레터 클릭 유입&rdquo; 등으로 같이 집계되기 때문에, 딥링크를 제외한 &ldquo;메인 진입&rdquo; 숫자보다 이 목록의 합계가 더 큽니다.
@@ -488,9 +487,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
             </SectionInfoModal>
           </div>
           {referrers.length === 0 && (
-            <p className="text-sm text-center py-6 m-0" style={{ color: "var(--on-surface-variant)" }}>
-              유입 데이터가 없습니다.
-            </p>
+            <EmptyState title="유입 데이터가 없습니다" />
           )}
           <div className="flex flex-col gap-3">
             {referrers.map((r) => (
@@ -528,16 +525,13 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         </section>
 
         {/* UTM 캠페인 */}
-        <section className="p-6 rounded-lg" style={{ background: "var(--surface-container-lowest)" }}>
-          <p className="text-[0.72rem] font-semibold tracking-[0.05em] uppercase mb-1 m-0"
-            style={{ color: "var(--on-surface-variant)" }}>UTM 캠페인(뉴스레터 클릭 유입 호차별 상세)</p>
-          <p className="text-[0.68rem] mb-5 m-0" style={{ color: "var(--on-surface-variant)", opacity: 0.6 }}>
+        <section className="adm-card p-6">
+          <p className="adm-card-title">UTM 캠페인(뉴스레터 클릭 유입 호차별 상세)</p>
+          <p className="adm-hint" style={{ marginBottom: 20 }}>
             뉴스레터 클릭 후 뉴스기사 모달 진입
           </p>
           {utmCampaigns.length === 0 && (
-            <p className="text-sm text-center py-6 m-0" style={{ color: "var(--on-surface-variant)" }}>
-              UTM 데이터가 없습니다.
-            </p>
+            <EmptyState title="UTM 데이터가 없습니다" />
           )}
           <div className="flex flex-col gap-3">
             {utmCampaigns.map((u) => (
@@ -552,10 +546,9 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
       </div>
 
       {/* ── 인게이지먼트 퍼널 (탐색형 vs 딥링크 분리) ── */}
-      <section className="p-6 rounded-lg" style={{ background: "var(--surface-container-lowest)" }}>
+      <section className="adm-card p-6">
         <div className="flex items-center gap-2 mb-5">
-          <p className="text-[0.72rem] font-semibold tracking-[0.05em] uppercase m-0"
-            style={{ color: "var(--on-surface-variant)" }}>
+          <p className="adm-card-title">
             인게이지먼트 퍼널
           </p>
           <SectionInfoModal title="인게이지먼트 퍼널이란?">
@@ -583,10 +576,9 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
       </section>
 
       {/* ── 카테고리별 성과 ── */}
-      <section className="p-6 rounded-lg" style={{ background: "var(--surface-container-lowest)" }}>
-        <p className="text-[0.72rem] font-semibold tracking-[0.05em] uppercase mb-1 m-0"
-          style={{ color: "var(--on-surface-variant)" }}>아카이브 카테고리별 기사 반응</p>
-        <p className="text-[0.68rem] mb-5 m-0" style={{ color: "var(--on-surface-variant)", opacity: 0.6 }}>
+      <section className="adm-card p-6">
+        <p className="adm-card-title">아카이브 카테고리별 기사 반응</p>
+        <p className="adm-hint" style={{ marginBottom: 20 }}>
           아카이브 방문 = 상단 카테고리를 눌러 아카이브 페이지를 연 횟수 · 기사·원문 클릭은 경로(홈·아카이브) 무관 합산
         </p>
         <div className="overflow-x-auto">
@@ -594,11 +586,10 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
             <thead>
               <tr style={{ borderBottom: "1px solid var(--surface-container-highest)" }}>
                 {["카테고리", "아카이브 방문", "기사 클릭", "원문 클릭", "평균 체류(초)"].map((h) => (
-                  <th key={h} className="text-left pb-3 pr-4 text-[0.7rem] font-semibold tracking-wide uppercase"
-                    style={{ color: "var(--on-surface-variant)" }}>
+                  <th key={h} className="adm-th">
                     {h}
                     {h === "평균 체류(초)" && (
-                      <span className="block normal-case font-normal" style={{ fontSize: 10, opacity: 0.6, letterSpacing: 0 }}>
+                      <span className="adm-card-title__sub">
                         2026-05-28부터 수집
                       </span>
                     )}
@@ -629,15 +620,14 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
       </section>
 
       {/* ── 뉴스레터 지난호 ── */}
-      <section className="p-6 rounded-lg" style={{ background: "var(--surface-container-lowest)" }}>
-        <p className="text-[0.72rem] font-semibold tracking-[0.05em] uppercase mb-1 m-0"
-          style={{ color: "var(--on-surface-variant)" }}>
+      <section className="adm-card p-6">
+        <p className="adm-card-title">
           뉴스레터 지난호
-          <span className="normal-case font-normal ml-1.5" style={{ fontSize: 10, opacity: 0.6, letterSpacing: 0 }}>
+          <span className="adm-card-title__sub">
             (2026-07-30부터 수집)
           </span>
         </p>
-        <p className="text-[0.68rem] mb-5 m-0" style={{ color: "var(--on-surface-variant)", opacity: 0.6 }}>
+        <p className="adm-hint" style={{ marginBottom: 20 }}>
           목록 조회수 = 뉴스룸 푸터의 지난호 보기 방문 · Vol별 조회수 = 개별 호 상세 열람
         </p>
         <div className="flex items-center gap-8 mb-5">
@@ -656,9 +646,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           </div>
         </div>
         {topNewsletterIssues.length === 0 ? (
-          <p className="text-sm text-center py-6 m-0" style={{ color: "var(--on-surface-variant)" }}>
-            아직 지난호 상세 조회 데이터가 없습니다.
-          </p>
+          <EmptyState title="아직 지난호 상세 조회 데이터가 없습니다" />
         ) : (
           <div className="flex flex-col gap-3">
             {topNewsletterIssues.map((iss, idx) => (
@@ -676,13 +664,11 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
       </section>
 
       {/* ── 인기 검색어 ── */}
-      <section className="p-6 rounded-lg" style={{ background: "var(--surface-container-lowest)" }}>
+      <section className="adm-card p-6">
         <p className="text-[0.72rem] font-semibold tracking-[0.05em] uppercase mb-5 m-0"
           style={{ color: "var(--on-surface-variant)" }}>인기 검색어 TOP 10</p>
         {topSearches.length === 0 ? (
-          <p className="text-sm text-center py-6 m-0" style={{ color: "var(--on-surface-variant)" }}>
-            아직 검색 데이터가 없습니다.
-          </p>
+          <EmptyState title="아직 검색 데이터가 없습니다" />
         ) : (
           <div className="flex flex-col gap-3">
             {topSearches.map((s, idx) => (
@@ -710,17 +696,15 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
       </section>
 
       {/* ── 인기 기사 ── */}
-      <section className="p-6 rounded-lg" style={{ background: "var(--surface-container-lowest)" }}>
+      <section className="adm-card p-6">
         <p className="text-[0.72rem] font-semibold tracking-[0.05em] uppercase mb-5 m-0"
           style={{ color: "var(--on-surface-variant)" }}>인기 기사 TOP 5</p>
         {topArticles.length === 0 ? (
-          <p className="text-sm text-center py-8 m-0" style={{ color: "var(--on-surface-variant)" }}>
-            아직 기사 열람 데이터가 없습니다.
-          </p>
+          <EmptyState title="아직 기사 열람 데이터가 없습니다" />
         ) : null}
         <div className="flex flex-col">
           {topArticles.map((art, idx) => (
-            <div key={art.title} className="flex items-center gap-4 py-3"
+            <div key={`${idx}-${art.title}`} className="flex items-center gap-4 py-3"
               style={{ borderBottom: idx < topArticles.length - 1 ? "1px solid var(--surface-container-highest)" : "none" }}>
               <span className="text-lg font-bold w-6 flex-shrink-0" style={{ color: "var(--on-surface-variant)" }}>
                 {idx + 1}
@@ -748,17 +732,15 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
       </section>
 
       {/* ── 인기 행사 (EZPMP 픽 캘린더 클릭) ── */}
-      <section className="p-6 rounded-lg" style={{ background: "var(--surface-container-lowest)" }}>
+      <section className="adm-card p-6">
         <p className="text-[0.72rem] font-semibold tracking-[0.05em] uppercase mb-5 m-0"
           style={{ color: "var(--on-surface-variant)" }}>인기 행사 TOP 5</p>
         {topEvents.length === 0 ? (
-          <p className="text-sm text-center py-8 m-0" style={{ color: "var(--on-surface-variant)" }}>
-            아직 행사 클릭 데이터가 없습니다.
-          </p>
+          <EmptyState title="아직 행사 클릭 데이터가 없습니다" />
         ) : (
           <div className="flex flex-col">
             {topEvents.map((ev, idx) => (
-              <div key={ev.name} className="flex items-center gap-4 py-3"
+              <div key={`${idx}-${ev.name}`} className="flex items-center gap-4 py-3"
                 style={{ borderBottom: idx < topEvents.length - 1 ? "1px solid var(--surface-container-highest)" : "none" }}>
                 <span className="text-lg font-bold w-6 flex-shrink-0" style={{ color: "var(--on-surface-variant)" }}>
                   {idx + 1}
