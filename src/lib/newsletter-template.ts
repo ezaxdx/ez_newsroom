@@ -43,7 +43,7 @@ export type NewsletterData = {
   header_image_url?: string; // 헤더 배경 이미지 — 절대 URL 또는 "/images/.."처럼 site_url 기준 상대경로. 없으면 기본 헤더 사용
   editorial_flap_url?: string; // 인사말 박스 위 봉투 뚜껑 장식(이벤트용) — 없으면 장식 없이 기본 박스만
   editorial_box_color?: string; // 이벤트 지붕 장식과 짝을 이루는 테두리 박스 색상 — 있으면 흰 박스를 감싸는 색상 프레임으로 렌더링
-  sender_note?: string; // 인사말 박스 아래 발신 안내 문구 — 설정 탭에서 수정. 없으면 기본 문구
+  sender_note?: string | null; // 인사말 박스 아래 발신 안내 문구 — 설정 탭에서 수정. 비우면 기본 문구, null이면 문구를 표시하지 않음
   footer_banner?: { image_url?: string; link_url?: string; enabled?: boolean } | null; // 하단 상시 배너 — 발송마다 고르는 게 아니라 curation_settings에 저장된 값을 항상 그대로 노출
 };
 
@@ -318,7 +318,11 @@ export async function generateNewsletterHTML(data: NewsletterData): Promise<stri
   const { vol_number: vol, send_date, editorial_text,
           mice_news, tourism_news, ai_news, ezpmp_news,
           featured_events, upcoming_events, site_url, header_image_url, editorial_flap_url, editorial_box_color, footer_banner, sender_note } = data;
-  const senderNote = (sender_note?.trim() || DEFAULT_SENDER_NOTE).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const senderNote = sender_note === null ? "" : (sender_note?.trim() || DEFAULT_SENDER_NOTE).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  // 안내 문구 한 줄 — 꺼져 있으면(빈 문자열) 문구는 빼고, 박스 위·아래 여백을 문구가 맡던 자리에는 같은 높이의 빈칸을 둔다
+  const noteLine = (style: string, spacerPx: number) => senderNote
+    ? `<p style="${style}">${senderNote}</p>`
+    : spacerPx ? `<div style="height:${spacerPx}px;line-height:${spacerPx}px;font-size:0;">&nbsp;</div>` : "";
 
   const headerImageSrc = header_image_url
     ? (header_image_url.startsWith("http") ? header_image_url : `${site_url}${header_image_url}`)
@@ -415,9 +419,9 @@ export async function generateNewsletterHTML(data: NewsletterData): Promise<stri
                         <td style="background:#FFFFFF;border-radius:10px;padding:24px 28px;">
                           ${editorialFlapSrc ? `
                           <div style="margin:0;font-size:14px;font-weight:500;color:#000000;line-height:1.6;text-align:center;font-family:${FONT_NOTO};">${linkifyEditorial(editorial_text || "이번 호 인사말이 없습니다.").replace(/\n/g, "<br>")}</div>
-                          <p style="margin:10px 0 0;font-size:13px;font-weight:600;color:#888888;line-height:1.6;text-align:center;font-family:${FONT_NOTO};">${senderNote}</p>
+                          ${noteLine(`margin:10px 0 0;font-size:13px;font-weight:600;color:#888888;line-height:1.6;text-align:center;font-family:${FONT_NOTO};`, 0)}
                           ` : `
-                          <p style="margin:0 0 10px;font-size:13px;font-weight:600;color:#888888;line-height:1.6;text-align:center;font-family:${FONT_NOTO};">${senderNote}</p>
+                          ${noteLine(`margin:0 0 10px;font-size:13px;font-weight:600;color:#888888;line-height:1.6;text-align:center;font-family:${FONT_NOTO};`, 0)}
                           <div style="margin:0;font-size:14px;font-weight:500;color:#000000;line-height:1.6;text-align:center;font-family:${FONT_NOTO};">${linkifyEditorial(editorial_text || "이번 호 인사말이 없습니다.").replace(/\n/g, "<br>")}</div>
                           `}
                         </td>
@@ -426,9 +430,9 @@ export async function generateNewsletterHTML(data: NewsletterData): Promise<stri
                     ` : `
                     ${editorialFlapSrc ? `
                     <div style="margin:0;font-size:14px;font-weight:500;color:#000000;line-height:1.6;text-align:center;font-family:${FONT_NOTO};padding:24px 28px 0;">${linkifyEditorial(editorial_text || "이번 호 인사말이 없습니다.").replace(/\n/g, "<br>")}</div>
-                    <p style="margin:10px 0 0;font-size:13px;font-weight:600;color:#888888;line-height:1.6;text-align:center;font-family:${FONT_NOTO};padding:0 28px 24px;">${senderNote}</p>
+                    ${noteLine(`margin:10px 0 0;font-size:13px;font-weight:600;color:#888888;line-height:1.6;text-align:center;font-family:${FONT_NOTO};padding:0 28px 24px;`, 24)}
                     ` : `
-                    <p style="margin:0 0 10px;font-size:13px;font-weight:600;color:#888888;line-height:1.6;text-align:center;font-family:${FONT_NOTO};padding:24px 28px 0;">${senderNote}</p>
+                    ${noteLine(`margin:0 0 10px;font-size:13px;font-weight:600;color:#888888;line-height:1.6;text-align:center;font-family:${FONT_NOTO};padding:24px 28px 0;`, 24)}
                     <div style="margin:0;font-size:14px;font-weight:500;color:#000000;line-height:1.6;text-align:center;font-family:${FONT_NOTO};padding:0 28px 24px;">${linkifyEditorial(editorial_text || "이번 호 인사말이 없습니다.").replace(/\n/g, "<br>")}</div>
                     `}
                     `}
