@@ -762,7 +762,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
       </section>
 
       <HelpPanelConnected title="애널리틱스 가이드">
-        <p style={{ margin: "0 0 16px", fontSize: 13, color: "var(--on-surface-variant)" }}>
+        <p style={{ margin: "0 0 16px", fontSize: "var(--adm-fs-base)", color: "var(--on-surface-variant)" }}>
           뉴스룸 독자의 행동 데이터를 자동 수집·분석합니다. 별도 설정 없이 방문자 발생 시 즉시 기록됩니다.
         </p>
 

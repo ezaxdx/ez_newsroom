@@ -58,7 +58,7 @@ export default function SenderNoteCard() {
 
   const current = saved || defaultText;
   const dirty = text.trim() !== current.trim();
-  const btn: React.CSSProperties = { height: 28, padding: "0 12px", borderRadius: 6, fontSize: 12, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" };
+  const btn: React.CSSProperties = { height: 28, padding: "0 12px", borderRadius: 6, fontSize: "var(--adm-fs-sm)", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" };
 
   return (
     <SettingsCard title="인사말 아래 안내 문구" summary={loading ? "불러오는 중…" : enabled ? current : "꺼짐 — 메일에 표시하지 않아요"}>
@@ -67,21 +67,21 @@ export default function SenderNoteCard() {
           style={{ background: "none", border: "none", cursor: saving || !toggleSupported ? "not-allowed" : "pointer", padding: 0, lineHeight: 0, opacity: toggleSupported ? 1 : 0.4 }}>
           {enabled ? <ToggleRight size={28} style={{ color: "var(--primary)" }} /> : <ToggleLeft size={28} style={{ color: "var(--on-surface-variant)" }} />}
         </button>
-        <span style={{ fontSize: 13, fontWeight: 600 }}>{enabled ? "메일에 표시 중" : "메일에 표시 안 함"}</span>
-        <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>끄면 이 문구 한 줄만 메일에서 빠져요.</span>
+        <span style={{ fontSize: "var(--adm-fs-base)", fontWeight: 600 }}>{enabled ? "메일에 표시 중" : "메일에 표시 안 함"}</span>
+        <span style={{ fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>끄면 이 문구 한 줄만 메일에서 빠져요.</span>
       </div>
-      <p style={{ margin: "0 0 10px", fontSize: 12, color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
+      <p style={{ margin: "0 0 10px", fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
         메일의 인사말 박스 맨 아래에 작게 붙는 한 줄이에요. 담당 팀이 바뀌면 여기서 고치면 돼요. 비워서 저장하면 기본 문구로 돌아가요.
       </p>
       {(!supported || !toggleSupported) && (
-        <p style={{ margin: "0 0 10px", fontSize: 12, padding: "8px 10px", borderRadius: 6, background: "var(--color-warning-bg)", color: "var(--color-warning-fg)" }}>
+        <p style={{ margin: "0 0 10px", fontSize: "var(--adm-fs-sm)", padding: "8px 10px", borderRadius: 6, background: "var(--color-warning-bg)", color: "var(--color-warning-fg)" }}>
           DB 마이그레이션 전이라 {supported ? "켜기/끄기를" : "저장을"} 쓸 수 없어요. <code>supabase/migrations/20261201110000_sender_note_columns.sql</code>을 먼저 실행해 주세요.
         </p>
       )}
       <input type="text" value={text} onChange={(e) => setText(e.target.value)} disabled={loading || !supported} maxLength={200} className="adm-input" style={{ width: "100%", opacity: enabled ? 1 : 0.6 }}
       />
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
-        <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>{msg || (saved ? "직접 고친 문구를 쓰는 중이에요" : "기본 문구를 쓰는 중이에요")}</span>
+        <span style={{ fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>{msg || (saved ? "직접 고친 문구를 쓰는 중이에요" : "기본 문구를 쓰는 중이에요")}</span>
         <span style={{ display: "inline-flex", gap: 6 }}>
           <button type="button" disabled={saving || !saved} onClick={() => void saveNote(null)}
             style={{ ...btn, cursor: saving || !saved ? "not-allowed" : "pointer", opacity: saving || !saved ? 0.5 : 1 }}>기본값으로 되돌리기</button>

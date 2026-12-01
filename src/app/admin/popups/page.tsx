@@ -26,7 +26,7 @@ export default function PopupsPage() {
       <PopupManager />
 
       <HelpPanel title="팝업 관리 가이드" open={helpOpen} onOpenChange={setHelpOpen}>
-        <p style={{ margin: "0 0 12px", fontSize: 13, color: "var(--on-surface-variant)" }}>뉴스룸에 노출되는 이벤트·공지 배너를 등록하고 노출 페이지·게시기간을 관리합니다.</p>
+        <p style={{ margin: "0 0 12px", fontSize: "var(--adm-fs-base)", color: "var(--on-surface-variant)" }}>뉴스룸에 노출되는 이벤트·공지 배너를 등록하고 노출 페이지·게시기간을 관리합니다.</p>
         <Section title="등록·노출 안내">
           {GUIDE.map((g) => <Def key={g.term} term={g.term}>{g.body}</Def>)}
         </Section>

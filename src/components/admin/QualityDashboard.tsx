@@ -89,7 +89,7 @@ function DomainTooltip({ articles, color, label, onShowAll }: { articles: NewsIt
       >
         <p style={{
           margin: 0, padding: "8px 12px 6px",
-          fontSize: "0.65rem", fontWeight: 700,
+          fontSize: "var(--adm-fs-xs)", fontWeight: 700,
           letterSpacing: "0.05em", textTransform: "uppercase",
           color, borderBottom: "1px solid var(--surface-container-high)",
           position: "sticky", top: 0,
@@ -103,13 +103,13 @@ function DomainTooltip({ articles, color, label, onShowAll }: { articles: NewsIt
             borderBottom: "1px solid var(--surface-container-high)",
           }}>
             <p style={{
-              margin: 0, fontSize: "0.73rem", color: "var(--on-surface)",
+              margin: 0, fontSize: "var(--adm-fs-sm)", color: "var(--on-surface)",
               overflow: "hidden", textOverflow: "ellipsis",
               whiteSpace: "nowrap", lineHeight: 1.4,
             }}>
               {a.title}
             </p>
-            <p style={{ margin: "0 0 4px", fontSize: "0.62rem", color: "var(--on-surface-variant)" }}>
+            <p style={{ margin: "0 0 4px", fontSize: "var(--adm-fs-xs)", color: "var(--on-surface-variant)" }}>
               {a.category}
             </p>
             <DomainEditor item={a} />
@@ -121,7 +121,7 @@ function DomainTooltip({ articles, color, label, onShowAll }: { articles: NewsIt
             style={{
               display: "block", width: "100%", textAlign: "left",
               margin: 0, padding: "6px 12px", borderRadius: 0,
-              fontSize: "0.65rem", fontWeight: 600, color,
+              fontSize: "var(--adm-fs-xs)", fontWeight: 600, color,
               border: "none", background: "transparent", cursor: "pointer",
             }}
           >
@@ -157,7 +157,7 @@ function DomainListModal({ label, color, articles, onClose }: { label: string; c
           display: "flex", justifyContent: "space-between", alignItems: "center",
           padding: "14px 18px", borderBottom: "1px solid var(--surface-container-high)", flexShrink: 0,
         }}>
-          <p style={{ margin: 0, fontWeight: 700, fontSize: "0.9rem", color }}>{label} · {articles.length}건</p>
+          <p style={{ margin: 0, fontWeight: 700, fontSize: "var(--adm-fs-md)", color }}>{label} · {articles.length}건</p>
           <button onClick={onClose} style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--on-surface-variant)", display: "flex" }}>
             <X size={16} />
           </button>
@@ -165,8 +165,8 @@ function DomainListModal({ label, color, articles, onClose }: { label: string; c
         <div style={{ overflowY: "auto", padding: "4px 18px" }}>
           {articles.map((a) => (
             <div key={a.id} style={{ padding: "10px 0", borderBottom: "1px solid var(--surface-container-high)" }}>
-              <p style={{ margin: 0, fontSize: "0.82rem", color: "var(--on-surface)", lineHeight: 1.4 }}>{a.title}</p>
-              <p style={{ margin: "2px 0 6px", fontSize: "0.68rem", color: "var(--on-surface-variant)" }}>{a.category}</p>
+              <p style={{ margin: 0, fontSize: "var(--adm-fs-base)", color: "var(--on-surface)", lineHeight: 1.4 }}>{a.title}</p>
+              <p style={{ margin: "2px 0 6px", fontSize: "var(--adm-fs-xs)", color: "var(--on-surface-variant)" }}>{a.category}</p>
               <DomainEditor item={a} />
             </div>
           ))}
@@ -217,7 +217,7 @@ function DomainEditor({ item }: { item: NewsItem }) {
             onClick={() => toggle(d.label)}
             style={{
               display: "flex", alignItems: "center", gap: 2,
-              padding: "1px 7px", borderRadius: 20, fontSize: "0.62rem", fontWeight: 600,
+              padding: "1px 7px", borderRadius: 20, fontSize: "var(--adm-fs-xs)", fontWeight: 600,
               border: `1px solid ${on ? d.color : "var(--surface-container-high)"}`,
               background: on ? d.color + "18" : "transparent",
               color: on ? d.color : "var(--on-surface-variant)",
@@ -234,7 +234,7 @@ function DomainEditor({ item }: { item: NewsItem }) {
           onClick={save}
           disabled={saving}
           style={{
-            padding: "1px 9px", borderRadius: 20, fontSize: "0.62rem", fontWeight: 700,
+            padding: "1px 9px", borderRadius: 20, fontSize: "var(--adm-fs-xs)", fontWeight: 700,
             border: "none", cursor: saving ? "default" : "pointer",
             background: "var(--primary)", color: "var(--color-on-fill)", opacity: saving ? 0.6 : 1,
           }}
@@ -357,8 +357,8 @@ function AuditedItemRow({ item }: { item: NewsItem }) {
     }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
         <div style={{ minWidth: 0 }}>
-          <p style={{ margin: 0, fontSize: "0.9rem", fontWeight: 600, color: "var(--on-surface)", lineHeight: 1.5 }}>{item.title}</p>
-          <p style={{ margin: "2px 0 0", fontSize: "0.72rem", color: "var(--on-surface-variant)" }}>
+          <p style={{ margin: 0, fontSize: "var(--adm-fs-md)", fontWeight: 600, color: "var(--on-surface)", lineHeight: 1.5 }}>{item.title}</p>
+          <p style={{ margin: "2px 0 0", fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>
             {[item.category, item.published_at ? new Date(item.published_at).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric" }) + " 발행" : null].filter(Boolean).join(" · ")}
           </p>
         </div>
@@ -374,14 +374,14 @@ function AuditedItemRow({ item }: { item: NewsItem }) {
       </div>
       {(item.faithfulness_issues ?? []).length > 0 && (
         <div style={{ margin: "10px 0 12px", padding: "10px 12px", borderRadius: 8, background: "var(--surface-container-low)" }}>
-          <p style={{ margin: "0 0 4px", fontSize: "0.7rem", fontWeight: 700, color: "var(--on-surface-variant)" }}>AI 지적 {(item.faithfulness_issues ?? []).length}건</p>
+          <p style={{ margin: "0 0 4px", fontSize: "var(--adm-fs-xs)", fontWeight: 700, color: "var(--on-surface-variant)" }}>AI 지적 {(item.faithfulness_issues ?? []).length}건</p>
           <ul style={{ margin: 0, paddingLeft: 16, display: "flex", flexDirection: "column", gap: 4 }}>
             {(showAllIssues ? (item.faithfulness_issues ?? []) : (item.faithfulness_issues ?? []).slice(0, 1)).map((issue, i) => (
-              <li key={i} style={{ fontSize: "0.8rem", lineHeight: 1.65, color: "var(--on-surface)" }}>{issue}</li>
+              <li key={i} style={{ fontSize: "var(--adm-fs-base)", lineHeight: 1.65, color: "var(--on-surface)" }}>{issue}</li>
             ))}
           </ul>
           {(item.faithfulness_issues ?? []).length > 1 && (
-            <button type="button" onClick={() => setShowAllIssues((v) => !v)} style={{ marginTop: 6, padding: 0, border: "none", background: "none", cursor: "pointer", fontSize: "0.74rem", fontWeight: 600, color: "var(--primary)" }}>
+            <button type="button" onClick={() => setShowAllIssues((v) => !v)} style={{ marginTop: 6, padding: 0, border: "none", background: "none", cursor: "pointer", fontSize: "var(--adm-fs-sm)", fontWeight: 600, color: "var(--primary)" }}>
               {showAllIssues ? "접기" : `나머지 ${(item.faithfulness_issues ?? []).length - 1}건 보기`}
             </button>
           )}
@@ -424,7 +424,7 @@ function AuditedItemRow({ item }: { item: NewsItem }) {
           </div>
         </div>
       )}
-      {errorMsg && <p style={{ margin: "6px 0 0", fontSize: "0.68rem", color: "var(--color-danger)" }}>{errorMsg}</p>}
+      {errorMsg && <p style={{ margin: "6px 0 0", fontSize: "var(--adm-fs-xs)", color: "var(--color-danger)" }}>{errorMsg}</p>}
     </div>
   );
 }
@@ -582,11 +582,11 @@ function NewsTab({ news, view }: { news: NewsItem[]; view: "overview" | "issues"
           <div key={label} style={{ padding: "14px 16px", borderRadius: 10,
             background: "var(--surface-container-lowest)",
             border: "1px solid var(--surface-container-high)" }}>
-            <p style={{ margin: "0 0 4px", fontSize: "0.65rem", fontWeight: 600,
+            <p style={{ margin: "0 0 4px", fontSize: "var(--adm-fs-xs)", fontWeight: 600,
               letterSpacing: "0.06em", textTransform: "uppercase",
               color: "var(--on-surface-variant)" }}>{label}</p>
             <p style={{ margin: 0, fontSize: "1.6rem", fontWeight: 800, color }}>{value}</p>
-            {desc && <p style={{ margin: "2px 0 0", fontSize: "0.65rem", color: "var(--on-surface-variant)" }}>{desc}</p>}
+            {desc && <p style={{ margin: "2px 0 0", fontSize: "var(--adm-fs-xs)", color: "var(--on-surface-variant)" }}>{desc}</p>}
           </div>
         ))}
       </div>
@@ -595,9 +595,9 @@ function NewsTab({ news, view }: { news: NewsItem[]; view: "overview" | "issues"
         <div style={{ padding: 20, borderRadius: 12,
           background: "var(--surface-container-lowest)",
           border: "1px solid var(--surface-container-high)" }}>
-          <p style={{ margin: "0 0 16px", fontWeight: 700, fontSize: "0.88rem" }}>
+          <p style={{ margin: "0 0 16px", fontWeight: 700, fontSize: "var(--adm-fs-md)" }}>
             사업영역 커버리지
-            <span style={{ marginLeft: 8, fontSize: "0.72rem", fontWeight: 400,
+            <span style={{ marginLeft: 8, fontSize: "var(--adm-fs-sm)", fontWeight: 400,
               color: "var(--on-surface-variant)" }}>
               발행 기사 {domainCoverage.total}건 기준
             </span>
@@ -610,7 +610,7 @@ function NewsTab({ news, view }: { news: NewsItem[]; view: "overview" | "issues"
             return (
               <div key={d.label} style={{ marginBottom: 10, position: "relative" }}>
                 <div style={{ display: "flex", justifyContent: "space-between",
-                  fontSize: "0.75rem", marginBottom: 3 }}>
+                  fontSize: "var(--adm-fs-sm)", marginBottom: 3 }}>
                   <span style={{ color: d.color, fontWeight: 600 }}>{d.label}</span>
                   <span
                     onMouseEnter={() => cnt > 0 && setHoveredDomain(d.label)}
@@ -652,10 +652,10 @@ function NewsTab({ news, view }: { news: NewsItem[]; view: "overview" | "issues"
                   background: showUnclassified ? "color-mix(in srgb, var(--color-danger) 6%, transparent)" : "transparent",
                 }}
               >
-                <span style={{ fontSize: "0.72rem", color: "var(--on-surface-variant)" }}>
+                <span style={{ fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>
                   미분류 (사업영역 미매칭) {showUnclassified ? "▲" : "▼"}
                 </span>
-                <span style={{ fontSize: "0.72rem", color: "var(--color-danger)", fontWeight: 700 }}>
+                <span style={{ fontSize: "var(--adm-fs-sm)", color: "var(--color-danger)", fontWeight: 700 }}>
                   {domainCoverage.unclassifiedItems.length}건
                   ({Math.round((domainCoverage.unclassifiedItems.length / (domainCoverage.total || 1)) * 100)}%)
                 </span>
@@ -672,7 +672,7 @@ function NewsTab({ news, view }: { news: NewsItem[]; view: "overview" | "issues"
                     }}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
                         <p style={{
-                          margin: 0, fontSize: "0.75rem", color: "var(--on-surface)",
+                          margin: 0, fontSize: "var(--adm-fs-sm)", color: "var(--on-surface)",
                           overflow: "hidden", textOverflow: "ellipsis",
                           display: "-webkit-box", WebkitLineClamp: 2,
                           WebkitBoxOrient: "vertical",
@@ -682,7 +682,7 @@ function NewsTab({ news, view }: { news: NewsItem[]; view: "overview" | "issues"
                         </p>
                         <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
                           {n.quality_score != null && (
-                            <span style={{ fontSize: "0.62rem", color: "var(--on-surface-variant)" }}>
+                            <span style={{ fontSize: "var(--adm-fs-xs)", color: "var(--on-surface-variant)" }}>
                               품질 {n.quality_score}점
                             </span>
                           )}
@@ -725,7 +725,7 @@ function NewsTab({ news, view }: { news: NewsItem[]; view: "overview" | "issues"
                 border: "1px solid var(--surface-container-high)",
               }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <p style={{ margin: "0 0 4px", fontWeight: 600, fontSize: "0.82rem",
+                  <p style={{ margin: "0 0 4px", fontWeight: 600, fontSize: "var(--adm-fs-base)",
                     color: "var(--on-surface)", overflow: "hidden",
                     textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {n.title}
@@ -736,7 +736,7 @@ function NewsTab({ news, view }: { news: NewsItem[]; view: "overview" | "issues"
                       const dom = DOMAINS.find((x) => x.label === d);
                       return (
                         <span key={d} style={{
-                          padding: "1px 7px", borderRadius: 20, fontSize: "0.62rem",
+                          padding: "1px 7px", borderRadius: 20, fontSize: "var(--adm-fs-xs)",
                           fontWeight: 600, background: (dom?.color ?? "#64748b") + "18",
                           color: dom?.color ?? "var(--color-neutral)",
                         }}>
@@ -750,7 +750,7 @@ function NewsTab({ news, view }: { news: NewsItem[]; view: "overview" | "issues"
                   gap: 4, flexShrink: 0 }}>
                   <Badge tone={n.is_published ? "info" : "neutral"}>{n.is_published ? "발행됨" : "대기"}</Badge>
                   {n.quality_score != null && (
-                    <span style={{ fontSize: "0.65rem", color: "var(--on-surface-variant)" }}>
+                    <span style={{ fontSize: "var(--adm-fs-xs)", color: "var(--on-surface-variant)" }}>
                       품질 {n.quality_score}점
                     </span>
                   )}
@@ -955,8 +955,8 @@ function AddEventModal({ onAdd, onClose }: { onAdd: (row: EventRow) => void; onC
           display: "flex", alignItems: "center", justifyContent: "center",
         }}>
           <div style={{ background: "var(--surface-container-lowest)", borderRadius: 12, padding: 24, width: 440, maxHeight: "85vh", overflowY: "auto", boxShadow: "0 8px 32px rgba(0,0,0,0.18)" }}>
-            <p style={{ margin: "0 0 6px", fontWeight: 700, fontSize: 15 }}>행사 추가</p>
-            <p style={{ margin: "0 0 14px", fontSize: 12, color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
+            <p style={{ margin: "0 0 6px", fontWeight: 700, fontSize: "var(--adm-fs-md)" }}>행사 추가</p>
+            <p style={{ margin: "0 0 14px", fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
               여기서 추가한 행사는 자동으로 <b>공개</b> 상태가 되어 뉴스룸 행사 목록과 다음 뉴스레터에 동일하게 반영됩니다.
             </p>
             {([
@@ -969,13 +969,13 @@ function AddEventModal({ onAdd, onClose }: { onAdd: (row: EventRow) => void; onC
               { key: "website", label: "홈페이지 URL", type: "text" },
             ] as const).map(({ key, label, type }) => (
               <div key={key} style={{ marginBottom: 10 }}>
-                <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "var(--on-surface-variant)", marginBottom: 4 }}>{label}</label>
+                <label style={{ display: "block", fontSize: "var(--adm-fs-xs)", fontWeight: 600, color: "var(--on-surface-variant)", marginBottom: 4 }}>{label}</label>
                 <input
                   type={type}
                   value={newEvent[key]}
                   onChange={(e) => setNewEvent((prev) => ({ ...prev, [key]: e.target.value }))}
                   style={{
-                    width: "100%", height: 32, padding: "0 10px", borderRadius: 6, fontSize: 13,
+                    width: "100%", height: 32, padding: "0 10px", borderRadius: 6, fontSize: "var(--adm-fs-base)",
                     border: "1px solid var(--surface-container-highest)",
                     background: "var(--surface-container-low)",
                     color: "var(--on-surface)", outline: "none", boxSizing: "border-box",
@@ -983,18 +983,18 @@ function AddEventModal({ onAdd, onClose }: { onAdd: (row: EventRow) => void; onC
                 />
               </div>
             ))}
-            {addEventError && <p style={{ margin: "4px 0 10px", fontSize: 12, color: "var(--color-danger)" }}>{addEventError}</p>}
+            {addEventError && <p style={{ margin: "4px 0 10px", fontSize: "var(--adm-fs-sm)", color: "var(--color-danger)" }}>{addEventError}</p>}
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 8 }}>
               <button
                 disabled={addingEvent} onClick={onClose}
-                style={{ padding: "7px 16px", borderRadius: 6, border: "none", background: "var(--surface-container-high)", color: "var(--on-surface)", cursor: "pointer", fontSize: 13 }}
+                style={{ padding: "7px 16px", borderRadius: 6, border: "none", background: "var(--surface-container-high)", color: "var(--on-surface)", cursor: "pointer", fontSize: "var(--adm-fs-base)" }}
               >
                 취소
               </button>
               <button
                 onClick={addEvent}
                 disabled={addingEvent}
-                style={{ padding: "7px 16px", borderRadius: 6, border: "none", background: "var(--primary)", color: "var(--color-on-fill)", cursor: "pointer", fontSize: 13, fontWeight: 600, opacity: addingEvent ? 0.6 : 1 }}
+                style={{ padding: "7px 16px", borderRadius: 6, border: "none", background: "var(--primary)", color: "var(--color-on-fill)", cursor: "pointer", fontSize: "var(--adm-fs-base)", fontWeight: 600, opacity: addingEvent ? 0.6 : 1 }}
               >
                 {addingEvent ? "추가 중..." : "추가"}
               </button>
@@ -1310,9 +1310,9 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
                 border: `1px solid ${active || review ? color : "var(--surface-container-high)"}`,
                 transition: "all 0.15s",
               }}>
-              <p style={{ margin: "0 0 4px", fontSize: "0.78rem", fontWeight: 600, color: "var(--on-surface-variant)" }}>{label}</p>
+              <p style={{ margin: "0 0 4px", fontSize: "var(--adm-fs-sm)", fontWeight: 600, color: "var(--on-surface-variant)" }}>{label}</p>
               <p style={{ margin: 0, fontSize: "1.6rem", fontWeight: 800, color }}>{value}</p>
-              {desc && <p style={{ margin: "2px 0 0", fontSize: "0.62rem", color: "var(--on-surface-variant)" }}>{desc}</p>}
+              {desc && <p style={{ margin: "2px 0 0", fontSize: "var(--adm-fs-xs)", color: "var(--on-surface-variant)" }}>{desc}</p>}
             </button>
           );
         })}
@@ -1410,7 +1410,7 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
           gridTemplateColumns: "36px minmax(280px, 2.6fr) 92px minmax(90px, 1fr) minmax(120px, 1.2fr) 64px 44px 72px",
           padding: "8px 14px", gap: 8,
           background: "var(--surface-container)",
-          fontSize: "0.75rem", fontWeight: 600,
+          fontSize: "var(--adm-fs-sm)", fontWeight: 600,
           color: "var(--on-surface-variant)",
         }}>
           <span style={{ textAlign: "center" }}>No.</span>
@@ -1699,7 +1699,7 @@ export default function QualityDashboard({ news, events }: Props) {
       {tab === "events" ? <EventsTab initialEvents={events} /> : <NewsTab news={news} view={tab as "overview" | "issues" | "audit"} />}
 
       <HelpPanel title="정합성 관리 가이드" open={helpOpen} onOpenChange={setHelpOpen}>
-        <p style={{ margin: "0 0 16px", fontSize: 13, color: "var(--on-surface-variant)" }}>
+        <p style={{ margin: "0 0 16px", fontSize: "var(--adm-fs-base)", color: "var(--on-surface-variant)" }}>
           뉴스 DB와 행사 데이터의 품질을 점검하고 관리합니다. 수치가 높을수록 콘텐츠 노출 품질에 직접 영향을 줍니다.
         </p>
 
@@ -1760,10 +1760,10 @@ export default function QualityDashboard({ news, events }: Props) {
           </Def>
 
           <div style={{ marginTop: 10 }}>
-            <p style={{ margin: "0 0 3px", fontSize: 13, fontWeight: 700, color: "var(--on-surface)" }}>
+            <p style={{ margin: "0 0 3px", fontSize: "var(--adm-fs-base)", fontWeight: 700, color: "var(--on-surface)" }}>
               AKEI 엑셀 가져오기 (UI)
             </p>
-            <p style={{ margin: "0 0 6px", fontSize: 13, color: "var(--on-surface-variant)", lineHeight: 1.65 }}>
+            <p style={{ margin: "0 0 6px", fontSize: "var(--adm-fs-base)", color: "var(--on-surface-variant)", lineHeight: 1.65 }}>
               한국전시산업진흥회(AKEI) 엑셀 파일을 업로드해 행사를 추가합니다. 자동 수집이 막혔을 때 쓰는 보조 기능입니다.
             </p>
             <Step n={1} text="AKEI 사이트에서 전시행사 일정 엑셀을 다운로드합니다." />
@@ -1774,10 +1774,10 @@ export default function QualityDashboard({ news, events }: Props) {
           </div>
 
           <div style={{ marginTop: 14 }}>
-            <p style={{ margin: "0 0 3px", fontSize: 13, fontWeight: 700, color: "var(--on-surface)" }}>
+            <p style={{ margin: "0 0 3px", fontSize: "var(--adm-fs-base)", fontWeight: 700, color: "var(--on-surface)" }}>
               AKEI Python 스크립트 (직접 크롤링)
             </p>
-            <p style={{ margin: "0 0 6px", fontSize: 13, color: "var(--on-surface-variant)", lineHeight: 1.65 }}>
+            <p style={{ margin: "0 0 6px", fontSize: "var(--adm-fs-base)", color: "var(--on-surface-variant)", lineHeight: 1.65 }}>
               UI 없이 터미널에서 AKEI 사이트를 직접 크롤링해 Supabase에 저장합니다.
             </p>
             <Step n={1} text="cd app-src/docs 로 이동합니다." />

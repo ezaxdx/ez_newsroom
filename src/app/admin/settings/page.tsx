@@ -320,7 +320,7 @@ export default function SettingsPage() {
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
           <Switch checked={autoSchedule.enabled} label="자동 큐레이션 켜기/끄기" onChange={(next) => setAutoSchedule((s) => ({ ...s, enabled: next }))} />
           <span style={{ fontSize: "var(--adm-fs-base)", fontWeight: 600 }}>{autoSchedule.enabled ? "켜짐" : "꺼짐"}</span>
-          <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>
+          <span style={{ fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>
             {autoSchedule.enabled ? "선택한 요일에 자동으로 AI 큐레이션이 실행돼요" : "켜면 선택한 요일에 자동으로 AI 큐레이션이 실행돼요"}
           </span>
         </div>
@@ -350,15 +350,15 @@ export default function SettingsPage() {
               <div className="adm-callout" style={{ marginBottom: 0 }}>
                 <p className="adm-field__label">뉴스를 가져오는 구간 (실행할 때마다 자동 계산)</p>
                 {runWindows(autoSchedule.days).map((w) => (
-                  <p key={w.day} style={{ margin: 0, fontSize: 13, lineHeight: 1.8 }}>
+                  <p key={w.day} style={{ margin: 0, fontSize: "var(--adm-fs-base)", lineHeight: 1.8 }}>
                     <strong>{DAY_LABELS[w.day]}요일 실행</strong> → {DAY_LABELS[w.prev]}요일 {String(autoSchedule.hour).padStart(2, "0")}:00 ~ {DAY_LABELS[w.day]}요일 {String(autoSchedule.hour).padStart(2, "0")}:00 <span style={{ color: "var(--on-surface-variant)" }}>({w.gap}일치)</span>
                   </p>
                 ))}
-                <p style={{ margin: "8px 0 0", fontSize: 12, color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
+                <p style={{ margin: "8px 0 0", fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
                   구간은 선택한 요일 사이의 간격으로 정해져요. 직접 일수를 정하는 설정은 없어요. 자동 실행은 매일 한국시간 오전 8시쯤(최대 1시간 지연) 확인해서 선택한 요일에만 돌아요.
                 </p>
                 {autoSchedule.hour > 8 && (
-                  <p style={{ margin: "6px 0 0", fontSize: 12, color: "var(--color-warning-fg)", lineHeight: 1.6 }}>
+                  <p style={{ margin: "6px 0 0", fontSize: "var(--adm-fs-sm)", color: "var(--color-warning-fg)", lineHeight: 1.6 }}>
                     기준 시각이 8시보다 늦으면, 실행 시점에는 이번 기준 시각이 아직 오지 않은 것으로 계산돼서 한 회차 전 구간을 가져올 수 있어요. 8시 이하를 권장해요.
                   </p>
                 )}
@@ -375,19 +375,19 @@ export default function SettingsPage() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>
           <div className="adm-tile">
             <p className="adm-field__label">자동 발행</p>
-            <p className="adm-tile__value">{qualityThresholds.auto_publish}<span style={{ fontSize: 12, fontWeight: 400, color: "var(--on-surface-variant)" }}> 점 이상</span></p>
+            <p className="adm-tile__value">{qualityThresholds.auto_publish}<span style={{ fontSize: "var(--adm-fs-sm)", fontWeight: 400, color: "var(--on-surface-variant)" }}> 점 이상</span></p>
             <input type="range" min={6} max={10} value={qualityThresholds.auto_publish} style={{ width: "100%", marginTop: 8 }}
               onChange={(e) => setQualityThresholds((t) => ({ ...t, auto_publish: Math.max(Number(e.target.value), t.staging + 1) }))} />
           </div>
           <div className="adm-tile">
             <p className="adm-field__label">대기열</p>
-            <p className="adm-tile__value">{qualityThresholds.staging}~{qualityThresholds.auto_publish - 1}<span style={{ fontSize: 12, fontWeight: 400, color: "var(--on-surface-variant)" }}> 점</span></p>
+            <p className="adm-tile__value">{qualityThresholds.staging}~{qualityThresholds.auto_publish - 1}<span style={{ fontSize: "var(--adm-fs-sm)", fontWeight: 400, color: "var(--on-surface-variant)" }}> 점</span></p>
             <input type="range" min={3} max={8} value={qualityThresholds.staging} style={{ width: "100%", marginTop: 8 }}
               onChange={(e) => setQualityThresholds((t) => ({ ...t, staging: Math.min(Number(e.target.value), t.auto_publish - 1) }))} />
           </div>
           <div className="adm-tile">
             <p className="adm-field__label">자동 폐기</p>
-            <p className="adm-tile__value">{qualityThresholds.staging - 1}<span style={{ fontSize: 12, fontWeight: 400, color: "var(--on-surface-variant)" }}> 점 이하</span></p>
+            <p className="adm-tile__value">{qualityThresholds.staging - 1}<span style={{ fontSize: "var(--adm-fs-sm)", fontWeight: 400, color: "var(--on-surface-variant)" }}> 점 이하</span></p>
           </div>
         </div>
         <SaveRow dirty={dirty.quality} saving={saving === "quality"} saved={justSaved === "quality"} onSave={saveQuality} />
@@ -412,14 +412,14 @@ export default function SettingsPage() {
               placeholder="새 카테고리 이름" className="adm-input" style={{ width: 200 }} />
             <Button variant="primary" onClick={addCategory} disabled={!newCat.trim() || saving === "nav"}>추가</Button>
             <Button onClick={() => { setAddOpen(false); setNewCat(""); }}>취소</Button>
-            <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>누르면 바로 뉴스룸 메뉴에 들어가요</span>
+            <span style={{ fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>누르면 바로 뉴스룸 메뉴에 들어가요</span>
           </div>
         )}
 
         {navCategories.length > 0 && (
           <div style={{ padding: 14 }}>
             {/* 순서 — 기능은 있고 지금은 잠겨 있음 */}
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 12, fontSize: 12, color: "var(--on-surface-variant)" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 12, fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>
               <Button size="sm" disabled={CATEGORY_REORDER_LOCKED || idx <= 0} onClick={() => moveCategory(tab, -1)} aria-label="앞으로 옮기기"><ChevronLeft size={13} /></Button>
               <Button size="sm" disabled={CATEGORY_REORDER_LOCKED || idx >= navCategories.length - 1} onClick={() => moveCategory(tab, 1)} aria-label="뒤로 옮기기"><ChevronRight size={13} /></Button>
               <span>메뉴 순서 {idx + 1} / {navCategories.length}</span>
@@ -467,7 +467,7 @@ export default function SettingsPage() {
               )}
 
               <textarea value={current.persona} onChange={(e) => update({ persona: e.target.value })} rows={5} className="adm-input" />
-              <p style={{ margin: "6px 0 0", fontSize: 12, color: "var(--on-surface-variant)" }}>
+              <p style={{ margin: "6px 0 0", fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>
                 이 프롬프트가 <strong>{tab}</strong> 카테고리 기사의 AI 생성에 쓰여요.
               </p>
               <SaveRow dirty={dirty.persona} saving={saving === `persona:${tab}`} saved={justSaved === `persona:${tab}`} onSave={savePersona} />
@@ -476,7 +476,7 @@ export default function SettingsPage() {
             {/* 강조 키워드 */}
             <SettingsCard title="강조 키워드" dirty={dirty.keywords} summary={`${current.keywords.length}개`}>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
-                {current.keywords.length === 0 && <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>아직 키워드가 없어요.</span>}
+                {current.keywords.length === 0 && <span style={{ fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>아직 키워드가 없어요.</span>}
                 {current.keywords.map((kw, i) => (
                   <span key={kw} className="adm-tag" style={{ paddingLeft: 8, gap: 2 }}>
                     <button type="button" className="adm-tag__x" style={{ color: "var(--on-surface-variant)" }} onClick={() => moveKeyword(i, -1)} disabled={i === 0} title="왼쪽으로"><ChevronLeft size={12} /></button>
@@ -516,7 +516,7 @@ export default function SettingsPage() {
       </div>
 
       <HelpPanel title="큐레이션 설정 가이드" open={helpOpen} onOpenChange={setHelpOpen}>
-        <p style={{ margin: "0 0 16px", fontSize: 13, color: "var(--on-surface-variant)" }}>
+        <p style={{ margin: "0 0 16px", fontSize: "var(--adm-fs-base)", color: "var(--on-surface-variant)" }}>
           AI 큐레이션의 전체 동작 방식을 설정합니다. 카드마다 따로 저장하며, 저장 후 다음 큐레이션 실행부터 반영됩니다.
         </p>
 
@@ -546,7 +546,7 @@ export default function SettingsPage() {
           <Def term={`${qualityThresholds.staging - 1}점 이하 → 자동 폐기`}>
             관련성이 낮거나 품질이 미달인 기사입니다. DB에 저장되지 않고 즉시 삭제되므로 복원 불가합니다.
           </Def>
-          <p style={{ fontSize: 11, color: "var(--on-surface-variant)", margin: "4px 0 0" }}>
+          <p style={{ fontSize: "var(--adm-fs-xs)", color: "var(--on-surface-variant)", margin: "4px 0 0" }}>
             ※ 점수는 AI가 수집된 원문의 주제 적합성·정보 밀도·독창성을 종합 평가합니다. 슬라이더로 기준을 조정하면 다음 큐레이션부터 적용됩니다.
           </p>
         </Section>

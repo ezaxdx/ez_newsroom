@@ -122,7 +122,7 @@ export default function EventOrgAffinityPanel() {
               <div style={{ marginTop: 10, maxHeight: 320, overflowY: "auto" }}>
                 {preview.length === 0 && <p className="adm-hint">30일 이내 공개 행사가 없습니다.</p>}
                 {preview.map((r, i) => (
-                  <div key={r.id} style={{ display: "grid", gridTemplateColumns: "26px 1fr auto", gap: 8, alignItems: "baseline", padding: "5px 0", borderTop: i ? "1px solid var(--surface-container-high)" : "none", fontSize: 12 }}>
+                  <div key={r.id} style={{ display: "grid", gridTemplateColumns: "26px 1fr auto", gap: 8, alignItems: "baseline", padding: "5px 0", borderTop: i ? "1px solid var(--surface-container-high)" : "none", fontSize: "var(--adm-fs-sm)" }}>
                     <span style={{ color: "var(--on-surface-variant)" }}>{i + 1}</span>
                     <span style={{ minWidth: 0 }}>
                       <b style={{ fontWeight: 600 }}>{r.pick && <Star size={11} fill="currentColor" style={{ marginRight: 4, verticalAlign: "-1px" }} />}{r.name}</b>

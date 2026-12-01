@@ -77,7 +77,7 @@ export default function GmailPage() {
       </Callout>
 
       <HelpPanel title="Gmail 연동 가이드" open={helpOpen} onOpenChange={setHelpOpen}>
-        <p style={{ margin: "0 0 16px", fontSize: 13, color: "var(--on-surface-variant)" }}>
+        <p style={{ margin: "0 0 16px", fontSize: "var(--adm-fs-base)", color: "var(--on-surface-variant)" }}>
           뉴스레터를 발송하는 Gmail 계정을 연동합니다. 평소에는 뉴스레터 관리의 "Gmail 연동" 탭에서 상태를 확인하고,
           인증이 끊겼을 때 이 페이지로 돌아와 다시 인증합니다. (Gmail 뉴스레터를 큐레이션 소스로 수집하는 기능은 종료되었습니다.)
         </p>

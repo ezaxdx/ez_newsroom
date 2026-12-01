@@ -646,7 +646,7 @@ export default function SourceManager() {
       {srcDialog.open && <SourceDialog initial={srcDialog.initial} categories={categories} focusKeywords={focusKeywords} onClose={() => setSrcDialog({ open: false })} onSaved={() => { setSrcDialog({ open: false }); void load(); }} />}
 
       <HelpPanel title="수집 소스 가이드" open={helpOpen} onOpenChange={setHelpOpen}>
-        <p style={{ margin: "0 0 16px", fontSize: 13, color: "var(--on-surface-variant)" }}>뉴스 큐레이션이 기사를 가져오는 곳을 관리합니다. 화·목 정기 실행 때 켜진 소스를 모두 확인합니다.</p>
+        <p style={{ margin: "0 0 16px", fontSize: "var(--adm-fs-base)", color: "var(--on-surface-variant)" }}>뉴스 큐레이션이 기사를 가져오는 곳을 관리합니다. 화·목 정기 실행 때 켜진 소스를 모두 확인합니다.</p>
         <Section n={1} title="검색 키워드">
           <Item text="키워드 하나로 네이버뉴스와 구글뉴스를 함께 검색합니다. 같은 기사가 둘 다 잡히면 한 건으로 합쳐요." />
           <Item text="카테고리는 직접 정합니다. 같은 기사가 다른 카테고리의 키워드 두 개에 걸리면 AI가 내용을 보고 판단해요." />

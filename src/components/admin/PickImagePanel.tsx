@@ -94,7 +94,7 @@ function CropBox({ src, w, h, pos, onChange }: { src: string; w: number; h: numb
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={src} alt="" draggable={false} style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition, display: "block", pointerEvents: "none" }} />
       {axis && (
-        <span style={{ position: "absolute", right: 6, bottom: 6, fontSize: 11, padding: "2px 8px", borderRadius: 4, background: "var(--surface-container-lowest)", color: "var(--on-surface-variant)", border: "1px solid var(--surface-container-highest)" }}>
+        <span style={{ position: "absolute", right: 6, bottom: 6, fontSize: "var(--adm-fs-xs)", padding: "2px 8px", borderRadius: 4, background: "var(--surface-container-lowest)", color: "var(--on-surface-variant)", border: "1px solid var(--surface-container-highest)" }}>
           {axis === "y" ? "↕ 끌어서 이동" : "↔ 끌어서 이동"}
         </span>
       )}
@@ -103,7 +103,7 @@ function CropBox({ src, w, h, pos, onChange }: { src: string; w: number; h: numb
 }
 
 const btn = (primary = false): React.CSSProperties => ({
-  height: 28, padding: "0 12px", borderRadius: 6, fontSize: 12, fontWeight: primary ? 600 : 500, cursor: "pointer", whiteSpace: "nowrap",
+  height: 28, padding: "0 12px", borderRadius: 6, fontSize: "var(--adm-fs-sm)", fontWeight: primary ? 600 : 500, cursor: "pointer", whiteSpace: "nowrap",
   border: primary ? "none" : "1px solid var(--surface-container-highest)",
   background: primary ? "var(--primary)" : "var(--surface-container-lowest)",
   color: primary ? "var(--color-on-fill)" : "var(--on-surface)",
@@ -225,7 +225,7 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
   // ── 렌더 ────────────────────────────────────────────────
   const badge = (p: Pick) => {
     const s = stateOf(p);
-    const base: React.CSSProperties = { fontSize: 11, padding: "1px 8px", borderRadius: 999, whiteSpace: "nowrap" };
+    const base: React.CSSProperties = { fontSize: "var(--adm-fs-xs)", padding: "1px 8px", borderRadius: 999, whiteSpace: "nowrap" };
     if (s === "none") return <span style={{ ...base, background: "var(--color-danger-bg)", color: "var(--color-danger-fg)" }}>이미지 없음</span>;
     if (s === "pending") return <span style={{ ...base, background: "var(--surface-container-high)", color: "var(--on-surface-variant)" }}>확인 중…</span>;
     if (s === "failed") return <span style={{ ...base, background: "var(--color-danger-bg)", color: "var(--color-danger-fg)" }}>불러오기 실패 — 확인</span>;
@@ -254,17 +254,17 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
               // eslint-disable-next-line @next/next/no-img-element
               <img src={thumbUrl(p.image_url, eff.pos)} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
             ) : (
-              <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color: "var(--on-surface-variant)" }}>이미지 없음</div>
+              <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>이미지 없음</div>
             )}
             {warnText && (
-              <span className="fast-tooltip" style={{ position: "absolute", top: 6, right: 6, width: 20, height: 20, borderRadius: "50%", background: "var(--surface-container-lowest)", border: "1.5px solid var(--on-surface)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, cursor: "help" }}>
+              <span className="fast-tooltip" style={{ position: "absolute", top: 6, right: 6, width: 20, height: 20, borderRadius: "50%", background: "var(--surface-container-lowest)", border: "1.5px solid var(--on-surface)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "var(--adm-fs-sm)", fontWeight: 700, cursor: "help" }}>
                 !
                 <span className="fast-tooltip-text" style={{ whiteSpace: "normal", width: 210, left: "auto", right: 0, transform: "none", textAlign: "left", lineHeight: 1.5 }}>{warnText}</span>
               </span>
             )}
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginTop: 6 }}>
-            <span style={{ fontSize: 12, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{p.event_name}</span>
+            <span style={{ fontSize: "var(--adm-fs-sm)", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{p.event_name}</span>
             {badge(p)}
           </div>
         </div>
@@ -281,46 +281,46 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
     const dirtyAuto = autoPos != null && Math.round(draft.pos) !== Math.round(autoPos);
     return (
       <div style={{ gridColumn: "1 / -1", border: "2px solid var(--primary)", borderRadius: 8, padding: 12, background: "var(--surface-container-lowest)" }}>
-        <p style={{ margin: "0 0 8px", fontSize: 13, fontWeight: 700 }}>
+        <p style={{ margin: "0 0 8px", fontSize: "var(--adm-fs-base)", fontWeight: 700 }}>
           {p.event_name}
-          <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 400, color: "var(--on-surface-variant)" }}>
+          <span style={{ marginLeft: 8, fontSize: "var(--adm-fs-xs)", fontWeight: 400, color: "var(--on-surface-variant)" }}>
             {a.w && a.h ? `${a.w}×${a.h} · ${(a.w / a.h).toFixed(2)}:1` : ""}{draft.source ? ` · ${SOURCE_LABEL[draft.source] ?? ""}` : ""}
           </span>
         </p>
 
         {draft.loading && (
-          <p style={{ margin: "0 0 8px", fontSize: 12, color: "var(--on-surface-variant)", display: "flex", alignItems: "center", gap: 6 }}>
+          <p style={{ margin: "0 0 8px", fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", display: "flex", alignItems: "center", gap: 6 }}>
             <Loader2 size={13} style={{ animation: "spin 1s linear infinite" }} />이미지를 확인하는 중이에요…
           </p>
         )}
-        {draft.error && <p style={{ margin: "0 0 8px", fontSize: 12, color: "var(--color-danger-fg)" }}>{draft.error}</p>}
+        {draft.error && <p style={{ margin: "0 0 8px", fontSize: "var(--adm-fs-sm)", color: "var(--color-danger-fg)" }}>{draft.error}</p>}
 
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.2fr) minmax(0, 1fr)", gap: 14, alignItems: "start" }}>
           <div style={{ minWidth: 0 }}>
             {draft.url && a.w && a.h ? (
               <>
-                <p style={{ margin: "0 0 4px", fontSize: 11, color: "var(--on-surface-variant)" }}>
+                <p style={{ margin: "0 0 4px", fontSize: "var(--adm-fs-xs)", color: "var(--on-surface-variant)" }}>
                   {axis ? `메일에 나가는 모양 — 이미지를 마우스로 잡고 ${axis === "y" ? "위아래" : "좌우"}로 끌어서 위치를 정하세요` : "메일에 나가는 모양 — 거의 2:1이라 자를 부분이 없어요"}
                 </p>
                 <CropBox src={fullUrl(draft.url)} w={a.w} h={a.h} pos={draft.pos} onChange={(pos) => setDraft((d) => (d ? { ...d, pos, changed: true } : d))} />
                 {dirtyAuto && (
                   <button type="button" onClick={() => setDraft((d) => (d ? { ...d, pos: autoPos ?? 50, changed: false, reason: null } : d))}
-                    style={{ marginTop: 6, background: "none", border: "none", padding: 0, fontSize: 12, color: "var(--on-surface-variant)", textDecoration: "underline", cursor: "pointer" }}>
+                    style={{ marginTop: 6, background: "none", border: "none", padding: 0, fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", textDecoration: "underline", cursor: "pointer" }}>
                     자동 위치로 되돌리기
                   </button>
                 )}
-                {a.aiError && <p style={{ margin: "6px 0 0", fontSize: 11, color: "var(--on-surface-variant)" }}>AI 제안을 받지 못해 자동(눈에 띄는 영역)으로 잘려요 — {a.aiError}</p>}
-                {a.aiReason && !a.aiError && <p style={{ margin: "6px 0 0", fontSize: 11, color: "var(--on-surface-variant)" }}>AI 제안: {a.aiReason}</p>}
+                {a.aiError && <p style={{ margin: "6px 0 0", fontSize: "var(--adm-fs-xs)", color: "var(--on-surface-variant)" }}>AI 제안을 받지 못해 자동(눈에 띄는 영역)으로 잘려요 — {a.aiError}</p>}
+                {a.aiReason && !a.aiError && <p style={{ margin: "6px 0 0", fontSize: "var(--adm-fs-xs)", color: "var(--on-surface-variant)" }}>AI 제안: {a.aiReason}</p>}
               </>
             ) : (
-              !draft.loading && <p style={{ margin: 0, fontSize: 12, color: "var(--on-surface-variant)" }}>이미지가 없어요. 오른쪽에서 후보를 찾거나 주소·파일로 넣어 주세요.</p>
+              !draft.loading && <p style={{ margin: 0, fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>이미지가 없어요. 오른쪽에서 후보를 찾거나 주소·파일로 넣어 주세요.</p>
             )}
-            {warnText && <p style={{ margin: "8px 0 0", fontSize: 12, color: "var(--color-warning-fg)" }}>! {warnText}</p>}
-            {a.reason && a.judgement !== "ok" && <p style={{ margin: "6px 0 0", fontSize: 12, color: "var(--color-warning-fg)" }}>{a.reason}</p>}
+            {warnText && <p style={{ margin: "8px 0 0", fontSize: "var(--adm-fs-sm)", color: "var(--color-warning-fg)" }}>! {warnText}</p>}
+            {a.reason && a.judgement !== "ok" && <p style={{ margin: "6px 0 0", fontSize: "var(--adm-fs-sm)", color: "var(--color-warning-fg)" }}>{a.reason}</p>}
           </div>
 
           <div style={{ minWidth: 0 }}>
-            <p style={{ margin: "0 0 6px", fontSize: 12, fontWeight: 600 }}>다른 이미지로 바꾸기</p>
+            <p style={{ margin: "0 0 6px", fontSize: "var(--adm-fs-sm)", fontWeight: 600 }}>다른 이미지로 바꾸기</p>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
               <button type="button" style={btn()} onClick={() => findCandidates(p)} disabled={cands?.loading}>
                 {cands?.loading ? "찾는 중…" : "후보 찾기"}
@@ -339,15 +339,15 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
 
             {cands && (
               <div>
-                {cands.loading && <p style={{ margin: 0, fontSize: 12, color: "var(--on-surface-variant)", display: "flex", alignItems: "center", gap: 6 }}><Loader2 size={13} style={{ animation: "spin 1s linear infinite" }} />공식 사이트와 검색 결과를 확인하고 있어요 (최대 30초)</p>}
-                {!cands.loading && cands.items.length === 0 && <p style={{ margin: 0, fontSize: 12, color: "var(--on-surface-variant)" }}>{cands.note ?? "후보를 찾지 못했어요"}</p>}
+                {cands.loading && <p style={{ margin: 0, fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", display: "flex", alignItems: "center", gap: 6 }}><Loader2 size={13} style={{ animation: "spin 1s linear infinite" }} />공식 사이트와 검색 결과를 확인하고 있어요 (최대 30초)</p>}
+                {!cands.loading && cands.items.length === 0 && <p style={{ margin: 0, fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>{cands.note ?? "후보를 찾지 못했어요"}</p>}
                 {cands.items.length > 0 && (
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
                     {cands.items.map((c) => (
                       <Button key={c.url} onClick={() => void loadImage(p, c.url, c.source)} style={{ textAlign: "left" }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={thumbUrl(c.url, null)} alt="" style={{ width: "100%", aspectRatio: `${CARD_W} / ${CARD_H}`, objectFit: "cover", borderRadius: 3, display: "block", background: "var(--surface-container)" }} />
-                        <span style={{ display: "block", marginTop: 3, fontSize: 10.5, color: "var(--on-surface-variant)", lineHeight: 1.4 }}>
+                        <span style={{ display: "block", marginTop: 3, fontSize: "var(--adm-fs-xs)", color: "var(--on-surface-variant)", lineHeight: 1.4 }}>
                           {SOURCE_LABEL[c.source]} · {c.w}px
                           {c.source === "news" && <span style={{ color: "var(--color-warning-fg)" }}> · 출처 확인</span>}
                         </span>
@@ -362,13 +362,13 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
 
         {draft.changed && (
           <div style={{ marginTop: 12, border: "1px dashed var(--outline-variant)", borderRadius: 6, padding: "8px 10px" }}>
-            <p style={{ margin: "0 0 6px", fontSize: 12, fontWeight: 600 }}>
+            <p style={{ margin: "0 0 6px", fontSize: "var(--adm-fs-sm)", fontWeight: 600 }}>
               위치를 바꾸셨네요. 이유를 알려 주세요 <span style={{ fontWeight: 400, color: "var(--on-surface-variant)" }}>(선택 · 다음 자동 자르기에 참고해요)</span>
             </p>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
               {REASONS.map((r) => (
                 <button key={r} type="button" onClick={() => setDraft((d) => (d ? { ...d, reason: d.reason === r ? null : r } : d))}
-                  style={{ fontSize: 12, padding: "2px 10px", borderRadius: 999, cursor: "pointer",
+                  style={{ fontSize: "var(--adm-fs-sm)", padding: "2px 10px", borderRadius: 999, cursor: "pointer",
                     border: draft.reason === r ? "1px solid var(--primary)" : "1px solid var(--surface-container-highest)",
                     background: draft.reason === r ? "var(--primary)" : "var(--surface-container-lowest)",
                     color: draft.reason === r ? "var(--color-on-fill)" : "var(--on-surface)" }}>
@@ -393,28 +393,28 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
   return (
     <div style={{ borderRadius: 8 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 6 }}>
-        <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "var(--on-surface)" }}>
+        <p style={{ margin: 0, fontSize: "var(--adm-fs-base)", fontWeight: 700, color: "var(--on-surface)" }}>
           EZ Letter Pick 이미지 <span style={{ fontWeight: 400, color: "var(--on-surface-variant)" }}>— 이번 호에 나갈 {picks.length || 4}칸</span>
         </p>
-        <span style={{ fontSize: 12, color: needsCheck > 0 ? "var(--color-warning-fg)" : "var(--on-surface-variant)" }}>
+        <span style={{ fontSize: "var(--adm-fs-sm)", color: needsCheck > 0 ? "var(--color-warning-fg)" : "var(--on-surface-variant)" }}>
           {loading ? "" : needsCheck > 0 ? `확인할 것 ${needsCheck}` : "모두 적합"}
         </span>
       </div>
       {!supported && (
-        <p style={{ margin: "0 0 10px", fontSize: 12, padding: "8px 10px", borderRadius: 6, background: "var(--color-warning-bg)", color: "var(--color-warning-fg)", lineHeight: 1.6 }}>
+        <p style={{ margin: "0 0 10px", fontSize: "var(--adm-fs-sm)", padding: "8px 10px", borderRadius: 6, background: "var(--color-warning-bg)", color: "var(--color-warning-fg)", lineHeight: 1.6 }}>
           DB 마이그레이션 전이라 자르는 위치와 이미지 검사 결과가 저장되지 않아요.
           <code style={{ margin: "0 4px" }}>supabase/migrations/20261130090000_add_event_image_crop.sql</code>을 먼저 실행해 주세요.
         </p>
       )}
-      {error && <p style={{ margin: "0 0 10px", fontSize: 12, color: "var(--color-danger-fg)" }}>{error}</p>}
-      {toast && <p role="status" style={{ margin: "0 0 10px", fontSize: 12, color: "var(--on-surface-variant)" }}>{toast}</p>}
+      {error && <p style={{ margin: "0 0 10px", fontSize: "var(--adm-fs-sm)", color: "var(--color-danger-fg)" }}>{error}</p>}
+      {toast && <p role="status" style={{ margin: "0 0 10px", fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>{toast}</p>}
 
       {loading ? (
-        <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--on-surface-variant)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--adm-fs-base)", color: "var(--on-surface-variant)" }}>
           <Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} />이번 호 Pick 행사를 불러오는 중…
         </div>
       ) : picks.length === 0 ? (
-        <p style={{ fontSize: 13, color: "var(--on-surface-variant)" }}>이번 호에 나갈 추천 행사가 없어요.</p>
+        <p style={{ fontSize: "var(--adm-fs-base)", color: "var(--on-surface-variant)" }}>이번 호에 나갈 추천 행사가 없어요.</p>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
           {rows.map((row) => (
@@ -425,7 +425,7 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
           ))}
         </div>
       )}
-      <p style={{ margin: "8px 0 0", fontSize: 11, color: "var(--on-surface-variant)" }}>
+      <p style={{ margin: "8px 0 0", fontSize: "var(--adm-fs-xs)", color: "var(--on-surface-variant)" }}>
         기준: 가로 {CARD_W}×{CARD_H}({CARD_RATIO.toFixed(2)}:1) 카드에 꽉 채워 보여요.
       </p>
     </div>

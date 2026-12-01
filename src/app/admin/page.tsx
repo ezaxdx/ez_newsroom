@@ -213,7 +213,7 @@ export default async function AdminPage() {
       </div>
 
       <HelpPanelConnected title="큐레이션 보드 가이드">
-        <p style={{ margin: "0 0 16px", fontSize: 13, color: "var(--on-surface-variant)" }}>
+        <p style={{ margin: "0 0 16px", fontSize: "var(--adm-fs-base)", color: "var(--on-surface-variant)" }}>
           뉴스룸의 핵심 운영 화면입니다. 수집된 기사 전체를 확인하고 발행·반려를 직접 처리합니다.
         </p>
 

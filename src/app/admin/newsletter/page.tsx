@@ -1,12 +1,12 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import { Trash2, ToggleLeft, ToggleRight, Plus, Loader2, Sparkles, CheckCircle, XCircle, ExternalLink, Download } from "lucide-react";
+import { Trash2, Plus, Loader2, Sparkles, CheckCircle, XCircle, ExternalLink, Download } from "lucide-react";
 import NewsletterSchedule from "@/components/admin/NewsletterSchedule";
 import NewsletterTestSend from "@/components/admin/NewsletterTestSend";
 import HelpPanel, { HelpTrigger, Section, Item, Indent, Note } from "@/components/admin/HelpPanel";
 import SectionInfoModal from "@/components/admin/SectionInfoModal";
-import { Tabs, PageHeader, Button } from "@/components/admin/ui";
+import { Tabs, PageHeader, Button, Modal, EmptyState, Switch, Chip } from "@/components/admin/ui";
 import PickImagePanel from "@/components/admin/PickImagePanel";
 import CropCriteriaCard from "@/components/admin/CropCriteriaCard";
 import SettingsCard from "@/components/admin/SettingsCard";
@@ -1235,7 +1235,7 @@ export default function NewsletterPage() {
               @media (max-width: 1400px) { .issue-grid { grid-template-columns: minmax(0, 1fr); } .issue-side { position: static; } }
             `}</style>
 
-            <p style={{ margin: "0 0 12px", fontSize: 13, color: "var(--on-surface-variant)" }}>
+            <p style={{ margin: "0 0 12px", fontSize: "var(--adm-fs-base)", color: "var(--on-surface-variant)" }}>
               {previewMeta ? `Vol.${previewMeta.vol_number} · ${previewMeta.send_date}` : "이번 호"}
               {activeCount !== null && ` · 수신자 ${activeCount}명`}
             </p>
@@ -1244,7 +1244,7 @@ export default function NewsletterPage() {
               <div style={{
                 padding: "10px 14px", borderRadius: 6, marginBottom: 16,
                 background: "var(--color-info-bg)", color: "var(--color-info-fg)",
-                fontSize: 13, fontWeight: 500,
+                fontSize: "var(--adm-fs-base)", fontWeight: 500,
                 display: "flex", alignItems: "center", gap: 10,
               }}>
                 <Loader2 size={14} style={{ animation: "spin 1s linear infinite", flexShrink: 0 }} />
@@ -1255,7 +1255,7 @@ export default function NewsletterPage() {
                       (예상 소요: {Math.ceil(activeCount * 0.4)}초)
                     </span>
                   )}
-                  <span style={{ display: "block", fontSize: 11, marginTop: 2, fontWeight: 400 }}>
+                  <span style={{ display: "block", fontSize: "var(--adm-fs-xs)", marginTop: 2, fontWeight: 400 }}>
                     창을 닫지 마세요. 발송이 완료되면 자동으로 결과가 표시됩니다.
                   </span>
                 </span>
@@ -1267,7 +1267,7 @@ export default function NewsletterPage() {
                 padding: "10px 14px", borderRadius: 6, marginBottom: 16,
                 background: sendResult.ok ? "var(--color-success-bg)" : "var(--color-danger-bg)",
                 color: sendResult.ok ? "var(--color-success-fg)" : "var(--color-danger-fg)",
-                fontSize: 13, fontWeight: 500,
+                fontSize: "var(--adm-fs-base)", fontWeight: 500,
               }}>
                 {sendResult.message}
               </div>
@@ -1282,12 +1282,12 @@ export default function NewsletterPage() {
                   const newsGroups = (g?.news ?? []).filter((x) => !(skipEzpmp && x.key === "ezpmp"));
                   const newsTotal = newsGroups.reduce((n, x) => n + x.titles.length, 0);
                   const sectionLabel = (text: string, count: number) => (
-                    <p style={{ margin: "12px 0 4px", fontSize: 12, fontWeight: 700, color: "var(--on-surface)" }}>
+                    <p style={{ margin: "12px 0 4px", fontSize: "var(--adm-fs-sm)", fontWeight: 700, color: "var(--on-surface)" }}>
                       {text} <span style={{ fontWeight: 400, color: "var(--on-surface-variant)" }}>{count}</span>
                     </p>
                   );
                   const row = (n: number, text: string, right?: string) => (
-                    <div key={n + text} style={{ display: "flex", gap: 8, alignItems: "baseline", padding: "2px 0", fontSize: 12, color: "var(--on-surface-variant)" }}>
+                    <div key={n + text} style={{ display: "flex", gap: 8, alignItems: "baseline", padding: "2px 0", fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>
                       <span style={{ width: 16, flexShrink: 0, textAlign: "right", fontVariantNumeric: "tabular-nums", opacity: 0.7 }}>{n}</span>
                       <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--on-surface)" }} title={text}>{text}</span>
                       {right && <span style={{ flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>{right}</span>}
@@ -1297,21 +1297,21 @@ export default function NewsletterPage() {
                   return (
                     <div id="sec-content" className="adm-card" style={cardStyle}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-                        <p style={{ margin: 0, fontSize: 13, fontWeight: 700 }}>
+                        <p style={{ margin: 0, fontSize: "var(--adm-fs-base)", fontWeight: 700 }}>
                           콘텐츠{" "}
                           <span style={{ fontWeight: 400, color: "var(--on-surface-variant)", marginLeft: 6 }}>
                             {g ? `뉴스 ${newsTotal} · Pick ${g.picks.length} · 행사 ${g.upcoming.length}` : "불러오는 중…"}
                           </span>
                         </p>
                         <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-                          <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, cursor: "pointer", userSelect: "none" }}>
+                          <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--adm-fs-sm)", cursor: "pointer", userSelect: "none" }}>
                             <input type="checkbox" checked={skipEzpmp} onChange={(e) => setSkipEzpmp(e.target.checked)} />
                             <span style={{ color: skipEzpmp ? "var(--color-danger)" : "var(--on-surface-variant)" }}>EZPMP 섹션 제외</span>
                           </label>
                           <button
                             type="button"
                             onClick={() => setContentOpen((o) => !o)}
-                            style={{ background: "none", border: "none", padding: 0, fontSize: 12, color: "var(--on-surface-variant)", cursor: "pointer" }}
+                            style={{ background: "none", border: "none", padding: 0, fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", cursor: "pointer" }}
                           >
                             {contentOpen ? "접기 ▴" : "자세히 ▾"}
                           </button>
@@ -1323,16 +1323,16 @@ export default function NewsletterPage() {
                             <div key={x.key}>
                               {sectionLabel(`뉴스 · ${x.label}`, x.titles.length)}
                               {x.titles.length === 0
-                                ? <p style={{ margin: 0, fontSize: 12, color: "var(--on-surface-variant)" }}>이번 호에 들어갈 기사가 없어요</p>
+                                ? <p style={{ margin: 0, fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>이번 호에 들어갈 기사가 없어요</p>
                                 : x.titles.map((t, i) => row(i + 1, t))}
                             </div>
                           ))}
-                          {skipEzpmp && <p style={{ margin: "12px 0 0", fontSize: 12, color: "var(--on-surface-variant)" }}>EZPMP 뉴스는 이번 호에서 제외돼요</p>}
+                          {skipEzpmp && <p style={{ margin: "12px 0 0", fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>EZPMP 뉴스는 이번 호에서 제외돼요</p>}
                           {sectionLabel("Pick 행사", g.picks.length)}
                           {g.picks.map((t, i) => row(i + 1, t))}
                           {sectionLabel("이번 주 행사", g.upcoming.length)}
                           {g.upcoming.length === 0
-                            ? <p style={{ margin: 0, fontSize: 12, color: "var(--on-surface-variant)" }}>이번 주 행사가 없어요</p>
+                            ? <p style={{ margin: 0, fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>이번 주 행사가 없어요</p>
                             : g.upcoming.map((e, i) => row(i + 1, e.name, e.end && e.end !== e.start ? `${fmtDate(e.start)} ~ ${fmtDate(e.end)}` : fmtDate(e.start)))}
                         </div>
                       )}
@@ -1344,7 +1344,7 @@ export default function NewsletterPage() {
                 <div id="sec-editorial">
             <div className="adm-card" style={cardStyle}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-                <label style={{ fontSize: 13, fontWeight: 600, color: "var(--on-surface-variant)" }}>
+                <label style={{ fontSize: "var(--adm-fs-base)", fontWeight: 600, color: "var(--on-surface-variant)" }}>
                   에디터 인사말
                 </label>
                 <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -1356,7 +1356,7 @@ export default function NewsletterPage() {
                     padding: "5px 12px", borderRadius: 6,
                     border: "1px solid var(--color-chart-2)",
                     background: generatingEditorial ? "var(--surface-container)" : "color-mix(in srgb, var(--color-chart-1) 14%, white)",
-                    color: "var(--color-chart-2)", fontWeight: 600, fontSize: 12,
+                    color: "var(--color-chart-2)", fontWeight: 600, fontSize: "var(--adm-fs-sm)",
                     cursor: generatingEditorial ? "not-allowed" : "pointer",
                     opacity: generatingEditorial ? 0.7 : 1, transition: "all 0.15s",
                   }}
@@ -1369,7 +1369,7 @@ export default function NewsletterPage() {
                 </div>
               </div>
               {editorialError && (
-                <p style={{ margin: "0 0 8px", fontSize: 12, color: "var(--color-danger)" }}>{editorialError}</p>
+                <p style={{ margin: "0 0 8px", fontSize: "var(--adm-fs-sm)", color: "var(--color-danger)" }}>{editorialError}</p>
               )}
               {/* 서식 툴바 — 정렬/글씨크기/글씨체는 선택한 영역(또는 커서가 있는 줄)에 적용됨 */}
               <div style={{
@@ -1386,30 +1386,30 @@ export default function NewsletterPage() {
                   <button key={key}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => applyEditorialAlign(key)}
-                    style={{ padding: "4px 8px", borderRadius: 4, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", fontSize: 11, cursor: "pointer", color: "var(--on-surface)" }}
+                    style={{ padding: "4px 8px", borderRadius: 4, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", fontSize: "var(--adm-fs-xs)", cursor: "pointer", color: "var(--on-surface)" }}
                   >{label}</button>
                 ))}
                 <button
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => applyEditorialInlineStyle({ fontWeight: "700" })}
-                  style={{ padding: "4px 10px", borderRadius: 4, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", fontSize: 11, fontWeight: 700, cursor: "pointer", color: "var(--on-surface)" }}
+                  style={{ padding: "4px 10px", borderRadius: 4, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", fontSize: "var(--adm-fs-xs)", fontWeight: 700, cursor: "pointer", color: "var(--on-surface)" }}
                 >B 굵게</button>
                 <button
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => applyEditorialInlineStyle({ fontStyle: "italic" })}
-                  style={{ padding: "4px 10px", borderRadius: 4, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", fontSize: 11, fontStyle: "italic", cursor: "pointer", color: "var(--on-surface)" }}
+                  style={{ padding: "4px 10px", borderRadius: 4, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", fontSize: "var(--adm-fs-xs)", fontStyle: "italic", cursor: "pointer", color: "var(--on-surface)" }}
                 >I 기울임</button>
                 <button
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={toggleEditorialHighlight}
                   title="한 번 누르면 칠하고, 이미 칠한 곳을 선택해 다시 누르면 지워집니다"
-                  style={{ padding: "4px 10px", borderRadius: 4, border: "1px solid var(--surface-container-highest)", background: EDITORIAL_HIGHLIGHT_DEFAULT, fontSize: 11, cursor: "pointer", color: "#3a3a3a" }}
+                  style={{ padding: "4px 10px", borderRadius: 4, border: "1px solid var(--surface-container-highest)", background: EDITORIAL_HIGHLIGHT_DEFAULT, fontSize: "var(--adm-fs-xs)", cursor: "pointer", color: "#3a3a3a" }}
                 >형광펜</button>
                 <button
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={applyEditorialLink}
                   title="문구를 선택한 뒤 누르면 주소를 입력해 링크를 걸 수 있습니다"
-                  style={{ padding: "4px 10px", borderRadius: 4, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", fontSize: 11, textDecoration: "underline", cursor: "pointer", color: "var(--on-surface)" }}
+                  style={{ padding: "4px 10px", borderRadius: 4, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", fontSize: "var(--adm-fs-xs)", textDecoration: "underline", cursor: "pointer", color: "var(--on-surface)" }}
                 >링크</button>
                 <input type="color"
                   defaultValue={EDITORIAL_HIGHLIGHT_DEFAULT}
@@ -1439,7 +1439,7 @@ export default function NewsletterPage() {
               <div style={{ position: "relative" }}>
                 {editorialText === "" && !editorialFocused && (
                   <span style={{
-                    position: "absolute", top: 10, left: 12, fontSize: 14, color: "var(--on-surface-variant)",
+                    position: "absolute", top: 10, left: 12, fontSize: "var(--adm-fs-md)", color: "var(--on-surface-variant)",
                     pointerEvents: "none",
                   }}>
                     이번 호 에디터 인사말을 입력하거나 AI로 생성하세요...
@@ -1497,7 +1497,7 @@ export default function NewsletterPage() {
                     border: "1px solid var(--surface-container-highest)",
                     background: "var(--surface-container-low)",
                     color: "var(--on-surface)",
-                    fontSize: 14,
+                    fontSize: "var(--adm-fs-md)",
                     fontWeight: 500,
                     lineHeight: 1.6,
                     textAlign: "center", // 메일 인사말 박스 기본 정렬과 맞춤 — 줄마다 정렬 버튼으로 바꾼 것만 달라짐
@@ -1508,7 +1508,7 @@ export default function NewsletterPage() {
                 />
               </div>
               <div style={{ borderTop: "1px solid var(--surface-container-highest)", marginTop: 16, paddingTop: 14 }}>
-                    <p style={{ margin: "0 0 6px", fontSize: 13, fontWeight: 600, color: "var(--on-surface-variant)" }}>
+                    <p style={{ margin: "0 0 6px", fontSize: "var(--adm-fs-base)", fontWeight: 600, color: "var(--on-surface-variant)" }}>
                       메일 제목 <span style={{ fontWeight: 400 }}>(비워두면 기본 제목으로 발송)</span>
                     </p>
                     <input type="text"
@@ -1524,7 +1524,7 @@ export default function NewsletterPage() {
                 <div id="sec-images">
                   <div className="adm-card" style={cardStyle}>
                     <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-                      <span style={{ fontSize: 13, fontWeight: 600, color: "var(--on-surface-variant)" }}>템플릿</span>
+                      <span style={{ fontSize: "var(--adm-fs-base)", fontWeight: 600, color: "var(--on-surface-variant)" }}>템플릿</span>
                       <select value={headerImageLabel}
                         onChange={(e) => setHeaderImageLabel(e.target.value)} className="adm-input"
                       >
@@ -1547,31 +1547,31 @@ export default function NewsletterPage() {
                 <div className="adm-card" style={{ ...cardStyle, marginBottom: 0, padding: 14 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                      <p style={{ margin: "0 6px 0 0", fontSize: 13, fontWeight: 700 }}>미리보기</p>
+                      <p style={{ margin: "0 6px 0 0", fontSize: "var(--adm-fs-base)", fontWeight: 700 }}>미리보기</p>
                       <button
                         type="button" disabled={!previewHtml} onClick={() => setBigPreview(true)}
-                        style={{ height: 26, padding: "0 10px", borderRadius: 6, fontSize: 12, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)", cursor: previewHtml ? "pointer" : "not-allowed", opacity: previewHtml ? 1 : 0.5 }}
+                        style={{ height: 26, padding: "0 10px", borderRadius: 6, fontSize: "var(--adm-fs-sm)", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)", cursor: previewHtml ? "pointer" : "not-allowed", opacity: previewHtml ? 1 : 0.5 }}
                       >
                         PC 크기로 보기
                       </button>
                       <button
                         type="button" disabled={previewing} onClick={handlePreview}
-                        style={{ height: 26, padding: "0 10px", borderRadius: 6, fontSize: 12, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)", cursor: previewing ? "not-allowed" : "pointer", opacity: previewing ? 0.5 : 1 }}
+                        style={{ height: 26, padding: "0 10px", borderRadius: 6, fontSize: "var(--adm-fs-sm)", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)", cursor: previewing ? "not-allowed" : "pointer", opacity: previewing ? 0.5 : 1 }}
                       >
                         새로고침
                       </button>
                     </div>
-                    <span style={{ fontSize: 11, display: "inline-flex", alignItems: "center", gap: 4, color: previewError ? "var(--color-danger-fg)" : "var(--on-surface-variant)" }}>
+                    <span style={{ fontSize: "var(--adm-fs-xs)", display: "inline-flex", alignItems: "center", gap: 4, color: previewError ? "var(--color-danger-fg)" : "var(--on-surface-variant)" }}>
                       {previewing ? (
                         <><Loader2 size={11} style={{ animation: "spin 1s linear infinite" }} />갱신 중…</>
                       ) : previewError ? "만들지 못했어요" : previewStale ? "변경됨 — 곧 갱신돼요" : "최신"}
                     </span>
                   </div>
                   {previewError && (
-                    <p role="status" style={{ margin: "0 0 8px", fontSize: 12, color: "var(--color-danger-fg)" }}>{previewError}</p>
+                    <p role="status" style={{ margin: "0 0 8px", fontSize: "var(--adm-fs-sm)", color: "var(--color-danger-fg)" }}>{previewError}</p>
                   )}
                   {previewHtml?.includes("<!--IMG_FALLBACK:") && (
-                    <p role="status" style={{ margin: "0 0 8px", fontSize: 12, color: "var(--color-warning-fg)" }}>
+                    <p role="status" style={{ margin: "0 0 8px", fontSize: "var(--adm-fs-sm)", color: "var(--color-warning-fg)" }}>
                       이미지 {(previewHtml.match(/<!--IMG_FALLBACK:/g) ?? []).length}건의 확보·저장을 확인하지 못했어요. 열람 시 다시 불러오며, 실패하면 기본 이미지가 보여요.
                     </p>
                   )}
@@ -1583,7 +1583,7 @@ export default function NewsletterPage() {
                       style={{ width: "100%", height: "calc(100vh - 230px)", minHeight: 560, border: "1px solid var(--surface-container-highest)", borderRadius: 6, opacity: previewStale ? 0.6 : 1, transition: "opacity 0.15s", background: "var(--surface-container-lowest)" }}
                     />
                   ) : (
-                    <div style={{ height: 320, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontSize: 13, color: "var(--on-surface-variant)", border: "1px dashed var(--outline-variant)", borderRadius: 6 }}>
+                    <div style={{ height: 320, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontSize: "var(--adm-fs-base)", color: "var(--on-surface-variant)", border: "1px dashed var(--outline-variant)", borderRadius: 6 }}>
                       {previewing ? <><Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} />미리보기를 만드는 중…</> : "미리보기가 아직 없어요"}
                     </div>
                   )}
@@ -1629,17 +1629,17 @@ export default function NewsletterPage() {
                   <div style={{ position: "relative" }}>
                     <button
                       type="button" onClick={() => setCheckOpen((o) => !o)}
-                      style={{ height: 32, padding: "0 12px", borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: "pointer", border: "1px solid var(--surface-container-highest)", background: okCount === checks.length ? "var(--color-success-bg)" : "var(--color-warning-bg)", color: okCount === checks.length ? "var(--color-success-fg)" : "var(--color-warning-fg)" }}
+                      style={{ height: 32, padding: "0 12px", borderRadius: 6, fontSize: "var(--adm-fs-base)", fontWeight: 600, cursor: "pointer", border: "1px solid var(--surface-container-highest)", background: okCount === checks.length ? "var(--color-success-bg)" : "var(--color-warning-bg)", color: okCount === checks.length ? "var(--color-success-fg)" : "var(--color-warning-fg)" }}
                     >
                       발송 전 확인 {okCount}/{checks.length} {checkOpen ? "▾" : "▴"}
                     </button>
                     {checkOpen && (
                       <div style={{ position: "absolute", bottom: "calc(100% + 8px)", left: 0, width: 380, maxWidth: "80vw", background: "var(--surface-container-lowest)", border: "1px solid var(--surface-container-highest)", borderRadius: 8, padding: "6px 12px", boxShadow: "0 8px 24px color-mix(in srgb, var(--on-surface) 12%, transparent)" }}>
                         {checks.map((c, i) => (
-                          <div key={c.key} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "7px 0", borderTop: i === 0 ? "none" : "1px solid var(--surface-container-high)", fontSize: 12, fontWeight: c.ok ? 400 : 600, color: c.ok ? "var(--on-surface-variant)" : "var(--on-surface)" }}>
+                          <div key={c.key} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "7px 0", borderTop: i === 0 ? "none" : "1px solid var(--surface-container-high)", fontSize: "var(--adm-fs-sm)", fontWeight: c.ok ? 400 : 600, color: c.ok ? "var(--on-surface-variant)" : "var(--on-surface)" }}>
                             <span>{c.ok ? "✓" : "!"} {c.label}</span>
                             {c.action && (
-                              <button type="button" onClick={c.action.run} style={{ height: 24, padding: "0 10px", borderRadius: 6, fontSize: 12, cursor: "pointer", whiteSpace: "nowrap", border: "1px solid var(--on-surface)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }}>
+                              <button type="button" onClick={c.action.run} style={{ height: 24, padding: "0 10px", borderRadius: 6, fontSize: "var(--adm-fs-sm)", cursor: "pointer", whiteSpace: "nowrap", border: "1px solid var(--on-surface)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }}>
                                 {c.action.text}
                               </button>
                             )}
@@ -1679,7 +1679,7 @@ export default function NewsletterPage() {
                     padding: "8px 18px", borderRadius: 6,
                     border: "1px solid var(--on-surface-variant)",
                     background: "transparent", color: "var(--on-surface-variant)", fontWeight: 600,
-                    fontSize: 14, cursor: "pointer",
+                    fontSize: "var(--adm-fs-md)", cursor: "pointer",
                   }}
                 >
                   <Download size={14} />
@@ -1709,7 +1709,7 @@ export default function NewsletterPage() {
                         display: "flex", alignItems: "center", gap: 6, height: 34,
                         padding: "0 18px", borderRadius: 6, border: "none",
                         background: isDone ? "var(--color-success)" : "var(--primary)",
-                        color: "var(--color-on-fill)", fontWeight: 600, fontSize: 14,
+                        color: "var(--color-on-fill)", fontWeight: 600, fontSize: "var(--adm-fs-md)",
                         cursor: (sending || isDone || blockedByPreview) ? "not-allowed" : "pointer",
                         opacity: (sending || isDone || blockedByPreview) ? 0.6 : 1,
                       }}
@@ -1733,7 +1733,7 @@ export default function NewsletterPage() {
                   style={{ background: "var(--surface-container-lowest)", borderRadius: 10, padding: 12, width: "min(720px, 100%)", maxHeight: "100%", display: "flex", flexDirection: "column", gap: 8 }}
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span style={{ fontSize: 13, fontWeight: 700 }}>미리보기 (PC 크기)</span>
+                    <span style={{ fontSize: "var(--adm-fs-base)", fontWeight: 700 }}>미리보기 (PC 크기)</span>
                     <Button size="sm" onClick={() => setBigPreview(false)}>닫기</Button>
                   </div>
                   <iframe srcDoc={previewHtml} title="뉴스레터 미리보기(크게)" style={{ width: "100%", height: "82vh", border: "1px solid var(--surface-container-highest)", borderRadius: 6, background: "var(--surface-container-lowest)" }} />
@@ -1746,10 +1746,10 @@ export default function NewsletterPage() {
         {/* ── SETTINGS TAB — 접이식 카드 5개: 템플릿 / 하단 배너 / 자동 발송 / AI 문구 기준 / Gmail 연동 ── */}
         {tab === "settings" && (
           <div style={{ maxWidth: 760 }}>
-            <p style={{ margin: "0 0 8px", fontSize: 12, fontWeight: 600, color: "var(--on-surface-variant)" }}>메일 디자인</p>
+            <p style={{ margin: "0 0 8px", fontSize: "var(--adm-fs-sm)", fontWeight: 600, color: "var(--on-surface-variant)" }}>메일 디자인</p>
             <SettingsCard title="템플릿" summary={`${headerImages.length}개 등록`}>
               <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 10 }}>
-                <p style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>새 템플릿 추가</p>
+                <p style={{ margin: 0, fontSize: "var(--adm-fs-base)", fontWeight: 600 }}>새 템플릿 추가</p>
                 <SectionInfoModal title="템플릿 안내">
                   <p style={{ margin: "0 0 10px" }}>
                     <b>제목</b> — 발송 이메일의 제목(subject). 비워두면 기본 제목([EZ Letter] Vol.N · 발송일) 그대로 발송됩니다.
@@ -1768,7 +1768,7 @@ export default function NewsletterPage() {
                   </p>
                 </SectionInfoModal>
               </div>
-              <p style={{ margin: "0 0 12px", fontSize: 12, color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
+              <p style={{ margin: "0 0 12px", fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
                 여기서 등록해두면 &quot;이번 호 만들기&quot; 탭의 템플릿 선택에서 바로 골라 쓸 수 있습니다.
               </p>
               <div style={{ display: "flex", flexDirection: "column", gap: 10, maxWidth: 460 }}>
@@ -1780,10 +1780,10 @@ export default function NewsletterPage() {
                   border: `1px dashed ${newHeaderFile ? "var(--primary)" : "var(--surface-container-highest)"}`,
                   background: "var(--surface-container-lowest)", cursor: "pointer",
                 }}>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: "var(--on-surface)" }}>
+                  <span style={{ fontSize: "var(--adm-fs-base)", fontWeight: 600, color: "var(--on-surface)" }}>
                     템플릿 이미지 {newHeaderFile ? `선택됨: ${newHeaderFile.name}` : "선택하기"}
                   </span>
-                  <span style={{ display: "block", marginTop: 2, fontSize: 11, color: "var(--on-surface-variant)" }}>
+                  <span style={{ display: "block", marginTop: 2, fontSize: "var(--adm-fs-xs)", color: "var(--on-surface-variant)" }}>
                     PNG/JPG, 600×440px 권장 (뉴스레터 맨 위 배경 전체 — 로고 포함)
                   </span>
                   <input
@@ -1797,10 +1797,10 @@ export default function NewsletterPage() {
                   border: `1px dashed ${newHeaderFlapFile ? "var(--primary)" : "var(--surface-container-highest)"}`,
                   background: "var(--surface-container-lowest)", cursor: "pointer",
                 }}>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: "var(--on-surface)" }}>
+                  <span style={{ fontSize: "var(--adm-fs-base)", fontWeight: 600, color: "var(--on-surface)" }}>
                     인사말 장식 이미지 {newHeaderFlapFile ? `선택됨: ${newHeaderFlapFile.name}` : "선택하기 (선택사항)"}
                   </span>
-                  <span style={{ display: "block", marginTop: 2, fontSize: 11, color: "var(--on-surface-variant)" }}>
+                  <span style={{ display: "block", marginTop: 2, fontSize: "var(--adm-fs-xs)", color: "var(--on-surface-variant)" }}>
                     투명 배경 PNG, 폭 560~600px 권장 (인사말 박스 위에 얹히는 장식 — 좌우 여백 최소화해서 내보내기)
                   </span>
                   <input
@@ -1822,14 +1822,14 @@ export default function NewsletterPage() {
                   )}
                 </div>
                 {addHeaderImageError && (
-                  <p style={{ margin: 0, fontSize: 12, color: "var(--color-danger)" }}>{addHeaderImageError}</p>
+                  <p style={{ margin: 0, fontSize: "var(--adm-fs-sm)", color: "var(--color-danger)" }}>{addHeaderImageError}</p>
                 )}
                 <button
                   onClick={handleAddHeaderImage}
                   disabled={addingHeaderImage || !newHeaderLabel.trim() || !newHeaderFile}
                   style={{ padding: "8px 16px", borderRadius: 6, border: "1px solid var(--primary)",
                     background: addingHeaderImage ? "var(--surface-container-highest)" : "var(--primary)",
-                    color: addingHeaderImage ? "var(--on-surface-variant)" : "var(--color-on-fill)", fontWeight: 600, fontSize: 13,
+                    color: addingHeaderImage ? "var(--on-surface-variant)" : "var(--color-on-fill)", fontWeight: 600, fontSize: "var(--adm-fs-base)",
                     cursor: addingHeaderImage ? "not-allowed" : "pointer", width: "fit-content" }}
                 >
                   {addingHeaderImage ? "업로드 중..." : "추가"}
@@ -1839,16 +1839,15 @@ export default function NewsletterPage() {
 
             <SettingsCard title="하단 상시 배너" summary={bannerEnabled ? "노출 중" : "꺼짐"} onToggle={(o) => { if (o && !bannerLoaded) fetchFooterBanner(); }}>
                 <div style={{ display: "flex", flexDirection: "column", gap: 10, maxWidth: 460 }}>
-                  <p style={{ margin: 0, fontSize: 12, color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
+                  <p style={{ margin: 0, fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
                     발송마다 고르는 게 아니라, 켜두면 다음 발송부터 계속 노출됩니다. 시즌마다 이미지만 교체하면 됩니다.
                     권장 사이즈: 가로 560px, 세로는 자유(보통 120~160px), PNG/JPG.
                   </p>
 
-                  <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", userSelect: "none", width: "fit-content" }}
-                    onClick={() => { const next = !bannerEnabled; setBannerEnabled(next); handleSaveFooterBanner({ enabled: next }); }}>
-                    {bannerEnabled ? <ToggleRight size={22} color="var(--primary)" /> : <ToggleLeft size={22} color="var(--on-surface-variant)" />}
-                    <span style={{ fontSize: 13, fontWeight: 600 }}>{bannerEnabled ? "노출 중" : "꺼짐"}</span>
-                  </label>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, width: "fit-content" }}>
+                    <Switch checked={bannerEnabled} label="푸터 배너 노출" onChange={(next) => { setBannerEnabled(next); handleSaveFooterBanner({ enabled: next }); }} />
+                    <span style={{ fontSize: "var(--adm-fs-base)", fontWeight: 600 }}>{bannerEnabled ? "노출 중" : "꺼짐"}</span>
+                  </div>
 
                   {bannerImageUrl && (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -1860,7 +1859,7 @@ export default function NewsletterPage() {
                     border: `1px dashed ${bannerFile ? "var(--primary)" : "var(--surface-container-highest)"}`,
                     background: "var(--surface-container-lowest)", cursor: "pointer",
                   }}>
-                    <span style={{ fontSize: 13, fontWeight: 600, color: "var(--on-surface)" }}>
+                    <span style={{ fontSize: "var(--adm-fs-base)", fontWeight: 600, color: "var(--on-surface)" }}>
                       배너 이미지 {bannerFile ? `선택됨: ${bannerFile.name}` : "교체하기"}
                     </span>
                     <input
@@ -1874,7 +1873,7 @@ export default function NewsletterPage() {
                     value={bannerLinkUrl} onChange={(e) => setBannerLinkUrl(e.target.value)} className="adm-input"
                   />
 
-                  {bannerError && <p style={{ margin: 0, fontSize: 12, color: "var(--color-danger)" }}>{bannerError}</p>}
+                  {bannerError && <p style={{ margin: 0, fontSize: "var(--adm-fs-sm)", color: "var(--color-danger)" }}>{bannerError}</p>}
 
                   <button
                     onClick={() => handleSaveFooterBanner()}
@@ -1882,7 +1881,7 @@ export default function NewsletterPage() {
                     style={{ padding: "8px 16px", borderRadius: 6, border: "1px solid var(--primary)",
                       background: bannerSaving ? "var(--surface-container-highest)" : (bannerSaved ? "var(--color-success-bg)" : "var(--primary)"),
                       color: bannerSaving ? "var(--on-surface-variant)" : (bannerSaved ? "var(--color-success-fg)" : "var(--color-on-fill)"),
-                      fontWeight: 600, fontSize: 13, cursor: bannerSaving ? "not-allowed" : "pointer", width: "fit-content" }}
+                      fontWeight: 600, fontSize: "var(--adm-fs-base)", cursor: bannerSaving ? "not-allowed" : "pointer", width: "fit-content" }}
                   >
                     {bannerUploading ? "업로드 중..." : bannerSaving ? "저장 중..." : bannerSaved ? "저장됨 ✓" : "저장"}
                   </button>
@@ -1891,7 +1890,7 @@ export default function NewsletterPage() {
 
             <SenderNoteCard />
 
-            <p style={{ margin: "20px 0 8px", fontSize: 12, fontWeight: 600, color: "var(--on-surface-variant)" }}>발송</p>
+            <p style={{ margin: "20px 0 8px", fontSize: "var(--adm-fs-sm)", fontWeight: 600, color: "var(--on-surface-variant)" }}>발송</p>
             <SettingsCard
               title="자동 발송"
               summary={cronSettings.enabled ? `켜짐 · ${cronSettings.send_days.map((d) => DAY_LABELS[d]).join("·")} ${String(cronSettings.send_hour).padStart(2, "0")}:00` : "꺼짐"}
@@ -1899,26 +1898,16 @@ export default function NewsletterPage() {
                 <div>
                   {/* enabled 토글 */}
                   <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
-                    <label style={{ fontSize: 13, fontWeight: 600, color: "var(--on-surface-variant)", minWidth: 80 }}>자동 발송</label>
-                    <button
-                      onClick={() => setCronSettings(s => ({ ...s, enabled: !s.enabled }))}
-                      style={{ background: "none", border: "none", cursor: "pointer", padding: 0, lineHeight: 0 }}
-                      title={cronSettings.enabled ? "비활성화" : "활성화"}
-                    >
-                      {cronSettings.enabled ? (
-                        <ToggleRight size={28} color="var(--primary)" />
-                      ) : (
-                        <ToggleLeft size={28} color="var(--on-surface-variant)" />
-                      )}
-                    </button>
-                    <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>
+                    <label style={{ fontSize: "var(--adm-fs-base)", fontWeight: 600, color: "var(--on-surface-variant)", minWidth: 80 }}>자동 발송</label>
+                    <Switch checked={cronSettings.enabled} label="자동 발송 켜기/끄기" onChange={(next) => setCronSettings(s => ({ ...s, enabled: next }))} />
+                    <span style={{ fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>
                       {cronSettings.enabled ? "활성화됨" : "비활성화됨"}
                     </span>
                   </div>
 
                   {/* send_days 다중 선택 */}
                   <div style={{ display: "flex", alignItems: "flex-start", gap: 10, marginBottom: 14 }}>
-                    <label style={{ fontSize: 13, fontWeight: 600, color: "var(--on-surface-variant)", minWidth: 80, paddingTop: 4 }}>발송 요일</label>
+                    <label style={{ fontSize: "var(--adm-fs-base)", fontWeight: 600, color: "var(--on-surface-variant)", minWidth: 80, paddingTop: 4 }}>발송 요일</label>
                     <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                       {DAY_LABELS.map((label, idx) => {
                         const checked = cronSettings.send_days.includes(idx);
@@ -1928,7 +1917,7 @@ export default function NewsletterPage() {
                             padding: "5px 10px", borderRadius: 6, cursor: "pointer",
                             border: `1px solid ${checked ? "var(--primary)" : "var(--surface-container-highest)"}`,
                             background: checked ? "color-mix(in srgb, var(--primary) 12%, transparent)" : "var(--surface-container-low)",
-                            fontSize: 13, fontWeight: checked ? 600 : 400,
+                            fontSize: "var(--adm-fs-base)", fontWeight: checked ? 600 : 400,
                             color: checked ? "var(--primary)" : "var(--on-surface)",
                             userSelect: "none",
                           }}>
@@ -1954,7 +1943,7 @@ export default function NewsletterPage() {
 
                   {/* send_hour 선택 (KST) */}
                   <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
-                    <label style={{ fontSize: 13, fontWeight: 600, color: "var(--on-surface-variant)", minWidth: 80 }}>발송 시간</label>
+                    <label style={{ fontSize: "var(--adm-fs-base)", fontWeight: 600, color: "var(--on-surface-variant)", minWidth: 80 }}>발송 시간</label>
                     <select value={cronSettings.send_hour}
                       onChange={(e) => setCronSettings(s => ({ ...s, send_hour: Number(e.target.value) }))} className="adm-input"
                     >
@@ -1970,7 +1959,7 @@ export default function NewsletterPage() {
 
                   {/* default_editorial */}
                   <div style={{ marginBottom: 14 }}>
-                    <label style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 6, color: "var(--on-surface-variant)" }}>
+                    <label style={{ display: "block", fontSize: "var(--adm-fs-base)", fontWeight: 600, marginBottom: 6, color: "var(--on-surface-variant)" }}>
                       기본 인사말 (자동 발송 시 사용)
                     </label>
                     <textarea value={cronSettings.default_editorial ?? ""}
@@ -1986,7 +1975,7 @@ export default function NewsletterPage() {
                     style={{
                       padding: "8px 18px", borderRadius: 6, border: "none",
                       background: "var(--primary)", color: "var(--color-on-fill)", fontWeight: 600,
-                      fontSize: 13, cursor: cronSaving ? "not-allowed" : "pointer",
+                      fontSize: "var(--adm-fs-base)", cursor: cronSaving ? "not-allowed" : "pointer",
                       opacity: cronSaving ? 0.6 : 1,
                     }}
                   >
@@ -2005,14 +1994,14 @@ export default function NewsletterPage() {
                 {gmailStatus === "connected" && <CheckCircle size={20} style={{ color: "var(--color-success)" }} />}
                 {(gmailStatus === "disconnected" || gmailStatus === "expired") && <XCircle size={20} style={{ color: "var(--color-danger)" }} />}
                 <div>
-                  <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 2 }}>
+                  <div style={{ fontWeight: 600, fontSize: "var(--adm-fs-md)", marginBottom: 2 }}>
                     {gmailStatus === "loading" ? "확인 중..." : gmailStatus === "connected" ? "Gmail 연동됨" : gmailStatus === "expired" ? "인증이 끊겼어요" : "연동 안 됨"}
                   </div>
                   {gmailEmail && (
-                    <div style={{ fontSize: 13, color: "var(--on-surface)" }}>발신 계정: <b>{gmailEmail}</b></div>
+                    <div style={{ fontSize: "var(--adm-fs-base)", color: "var(--on-surface)" }}>발신 계정: <b>{gmailEmail}</b></div>
                   )}
                   {gmailUpdatedAt && (
-                    <div style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>
+                    <div style={{ fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>
                       마지막 인증: {new Date(gmailUpdatedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}
                     </div>
                   )}
@@ -2023,7 +2012,7 @@ export default function NewsletterPage() {
                 href="/api/gmail/auth"
                 style={{
                   display: "inline-flex", alignItems: "center", gap: 8,
-                  padding: "10px 20px", borderRadius: 8, fontSize: 13, fontWeight: 600,
+                  padding: "10px 20px", borderRadius: 8, fontSize: "var(--adm-fs-base)", fontWeight: 600,
                   background: gmailStatus === "connected" ? "var(--surface-container-high)" : "var(--on-surface)",
                   color: gmailStatus === "connected" ? "var(--on-surface)" : "var(--surface)",
                   textDecoration: "none", marginBottom: 18,
@@ -2033,17 +2022,17 @@ export default function NewsletterPage() {
                 {gmailStatus === "connected" ? "다시 인증 / 계정 바꾸기" : "Google 계정으로 인증"}
               </a>
 
-              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, lineHeight: 1.8, color: "var(--on-surface-variant)" }}>
+              <ul style={{ margin: 0, paddingLeft: 18, fontSize: "var(--adm-fs-base)", lineHeight: 1.8, color: "var(--on-surface-variant)" }}>
                 <li><b>인증한 구글 계정이 뉴스레터 발신 주소</b>가 돼요. 다른 계정으로 인증하면 이후 발송부터 그 주소로 나가요.</li>
                 <li>인증 창에서 발송에 쓸 계정을 고르고, 메일 보내기 권한을 허용해 주세요.</li>
                 <li>비밀번호 변경이나 권한 취소로 인증이 끊기면 발송이 실패해요. 이 화면에서 다시 인증하면 돼요.</li>
               </ul>
             </SettingsCard>
-            <p style={{ margin: "20px 0 8px", fontSize: 12, fontWeight: 600, color: "var(--on-surface-variant)" }}>고급</p>
+            <p style={{ margin: "20px 0 8px", fontSize: "var(--adm-fs-sm)", fontWeight: 600, color: "var(--on-surface-variant)" }}>고급</p>
             <SettingsCard title="AI 문구 기준" summary="인사말 · 이미지 자르기">
-              <p style={{ margin: "0 0 8px", fontSize: 13, fontWeight: 700 }}>에디터 인사말 <span style={{ fontWeight: 400, color: "var(--on-surface-variant)" }}>(AI)</span></p>
+              <p style={{ margin: "0 0 8px", fontSize: "var(--adm-fs-base)", fontWeight: 700 }}>에디터 인사말 <span style={{ fontWeight: 400, color: "var(--on-surface-variant)" }}>(AI)</span></p>
                 <div>
-                  <p style={{ margin: "0 0 6px", fontSize: 12, color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
+                  <p style={{ margin: "0 0 6px", fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
                     AI가 인사말을 쓸 때 쓰는 지시문입니다. <code>{"{{월}}"}</code> <code>{"{{일}}"}</code> <code>{"{{뉴스}}"}</code>(이번 호 뉴스 제목) <code>{"{{행사}}"}</code>(주목할 행사, 없으면 빈칸)는 발송 시점에 자동으로 채워져요.
                   </p>
                   <textarea value={promptText} onChange={(e) => setPromptText(e.target.value)} rows={14} className="adm-input" style={{ width: "100%" }} />
@@ -2054,7 +2043,7 @@ export default function NewsletterPage() {
                     <Button onClick={() => { if (confirm("기본 프롬프트로 되돌릴까요?")) savePrompt(""); }} disabled={promptSaving}>
                       기본값으로 되돌리기
                     </Button>
-                    {promptMsg && <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>{promptMsg}</span>}
+                    {promptMsg && <span style={{ fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>{promptMsg}</span>}
                   </div>
                 </div>
               <div style={{ borderTop: "1px solid var(--surface-container-high)", marginTop: 18, paddingTop: 16 }}>
@@ -2091,24 +2080,13 @@ export default function NewsletterPage() {
           const filterAllSelected = filtered.length > 0 && filtered.every((s) => selectedSubIds.has(s.id));
           const metric = (label: string, value: React.ReactNode, sub?: React.ReactNode) => (
             <div className="adm-card" style={{ ...cardStyle, marginBottom: 0, padding: "12px 14px" }}>
-              <p style={{ margin: 0, fontSize: 11, color: "var(--on-surface-variant)" }}>{label}</p>
+              <p style={{ margin: 0, fontSize: "var(--adm-fs-xs)", color: "var(--on-surface-variant)" }}>{label}</p>
               <p style={{ margin: "2px 0 0", fontSize: 20, fontWeight: 600 }}>{value}</p>
-              {sub && <p style={{ margin: "2px 0 0", fontSize: 11, color: "var(--on-surface-variant)" }}>{sub}</p>}
+              {sub && <p style={{ margin: "2px 0 0", fontSize: "var(--adm-fs-xs)", color: "var(--on-surface-variant)" }}>{sub}</p>}
             </div>
           );
           const chip = (key: typeof subFilter, label: string, n: number) => (
-            <button
-              key={key} type="button"
-              onClick={() => { setSubFilter(key); setSubPage(0); }}
-              style={{
-                padding: "3px 11px", borderRadius: 20, fontSize: 12, cursor: "pointer",
-                border: `1px solid ${subFilter === key ? "var(--on-surface)" : "var(--surface-container-highest)"}`,
-                background: subFilter === key ? "var(--on-surface)" : "var(--surface-container-lowest)",
-                color: subFilter === key ? "var(--surface-container-lowest)" : "var(--on-surface)",
-              }}
-            >
-              {label} {n.toLocaleString()}
-            </button>
+            <Chip key={key} active={subFilter === key} count={n} onClick={() => { setSubFilter(key); setSubPage(0); }}>{label}</Chip>
           );
           return (
           <div>
@@ -2116,8 +2094,8 @@ export default function NewsletterPage() {
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginBottom: 12 }}>
               {metric("전체", `${totalSubs.toLocaleString()}명`)}
               {metric("발송 대상 (활성)", `${activeSubs.toLocaleString()}명`)}
-              {metric("수신거부", <>{unsubbed.length.toLocaleString()}명 <span style={{ fontSize: 12, fontWeight: 400, color: "var(--on-surface-variant)" }}>{unsubRate}%</span></>, "집계만 되고 발송 대상에서는 빠지지 않아요")}
-              {metric("명단 기준", <>{listMonth} <button type="button" onClick={openSnapshotModal} style={{ background: "none", border: "none", padding: 0, fontSize: 12, fontWeight: 400, color: "var(--on-surface-variant)", textDecoration: "underline", cursor: "pointer" }}>지난 명단</button></>)}
+              {metric("수신거부", <>{unsubbed.length.toLocaleString()}명 <span style={{ fontSize: "var(--adm-fs-sm)", fontWeight: 400, color: "var(--on-surface-variant)" }}>{unsubRate}%</span></>, "집계만 되고 발송 대상에서는 빠지지 않아요")}
+              {metric("명단 기준", <>{listMonth} <button type="button" onClick={openSnapshotModal} style={{ background: "none", border: "none", padding: 0, fontSize: "var(--adm-fs-sm)", fontWeight: 400, color: "var(--on-surface-variant)", textDecoration: "underline", cursor: "pointer" }}>지난 명단</button></>)}
             </div>
 
             <div className="adm-card" style={cardStyle}>
@@ -2143,7 +2121,7 @@ export default function NewsletterPage() {
                 <span className="hover-tip" tabIndex={0} aria-label="엑셀 업로드 안내">
                   <span
                     className="inline-flex items-center justify-center rounded-full"
-                    style={{ width: 20, height: 20, fontSize: 11, fontWeight: 700, lineHeight: 1, cursor: "help",
+                    style={{ width: 20, height: 20, fontSize: "var(--adm-fs-xs)", fontWeight: 700, lineHeight: 1, cursor: "help",
                       background: "var(--surface-container-high)", color: "var(--on-surface-variant)", border: "1px solid var(--surface-container-highest)" }}
                   >?</span>
                   <span className="hover-tip-body" role="tooltip">
@@ -2166,7 +2144,7 @@ export default function NewsletterPage() {
 
               <div style={{ marginTop: 10 }}>
                   {excelResult && (
-                    <div style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>
+                    <div style={{ fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>
                       <span>추가 {excelResult.inserted}명 / 중복 스킵 {excelResult.skipped}명{excelResult.deactivated ? ` / 비활성화 ${excelResult.deactivated}명` : ""}</span>
                       {excelResult.duplicates.length > 0 && (
                         <div style={{ marginTop: 6, padding: "8px 10px", borderRadius: 6, background: "var(--color-warning-bg)", color: "var(--color-warning-fg)", lineHeight: 1.6 }}>
@@ -2184,7 +2162,7 @@ export default function NewsletterPage() {
                   const noName = excelPreview.contacts.filter((c) => !c.name && !(excludeCaret && c.excluded)).length;
                   const nothingToDo = plan.fresh.length === 0 && !(deactivateMissing && plan.missing.length > 0);
                   return (
-                    <div style={{ marginTop: 10, padding: "12px 14px", borderRadius: 8, background: "var(--surface-container)", border: "1px solid var(--surface-container-highest)", fontSize: 13, lineHeight: 1.7 }}>
+                    <div style={{ marginTop: 10, padding: "12px 14px", borderRadius: 8, background: "var(--surface-container)", border: "1px solid var(--surface-container-highest)", fontSize: "var(--adm-fs-base)", lineHeight: 1.7 }}>
                       <p style={{ margin: 0, fontWeight: 700 }}>{excelPreview.fileName}</p>
                       <p style={{ margin: "2px 0 0", color: "var(--on-surface-variant)" }}>
                         이메일 <strong>{excelPreview.contacts.length}명</strong> 인식{excludeCaret && excelPreview.excluded.length > 0 ? <> → 발송 대상 <strong>{plan.activeCount}명</strong></> : null}
@@ -2214,7 +2192,7 @@ export default function NewsletterPage() {
                             <input type="checkbox" checked={deactivateMissing} onChange={(ev) => setDeactivateMissing(ev.target.checked)} style={{ marginTop: 4 }} />
                             <span>파일에 없는 기존 수신자 {plan.missing.length}명을 비활성화 <span style={{ color: "var(--on-surface-variant)" }}>(퇴사자 정리용 — 삭제가 아니라 비활성화라 목록에서 다시 켤 수 있어요)</span></span>
                           </label>
-                          <p style={{ margin: "2px 0 0 22px", fontSize: 12, color: "var(--on-surface-variant)" }}>
+                          <p style={{ margin: "2px 0 0 22px", fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>
                             대상: {plan.missing.slice(0, 8).map((s) => s.name ?? s.email).join(", ")}{plan.missing.length > 8 ? ` 외 ${plan.missing.length - 8}명` : ""}
                           </p>
                         </>
@@ -2231,7 +2209,7 @@ export default function NewsletterPage() {
               <input ref={excelFileRef} type="file" accept=".xlsx,.xls" style={{ display: "none" }} onChange={handleExcelUpload} />
 
               {subError && (
-                <p style={{ margin: "8px 0 0", fontSize: 13, color: "var(--color-danger)" }}>{subError}</p>
+                <p style={{ margin: "8px 0 0", fontSize: "var(--adm-fs-base)", color: "var(--color-danger)" }}>{subError}</p>
               )}
 
               {/* 필터 */}
@@ -2243,17 +2221,17 @@ export default function NewsletterPage() {
               </div>
 
               {subLoading ? (
-                <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--on-surface-variant)", fontSize: 14 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--on-surface-variant)", fontSize: "var(--adm-fs-md)" }}>
                   <Loader2 size={16} style={{ animation: "spin 1s linear infinite" }} />
                   불러오는 중...
                 </div>
               ) : (
                 <>
                   <div style={{ border: "1px solid var(--surface-container-highest)", borderRadius: 8, overflowX: "auto" }}>
-                    <table style={{ width: "100%", minWidth: 640, borderCollapse: "collapse", fontSize: 13 }}>
+                    <table className="adm-table" style={{ minWidth: 640 }}>
                       <thead>
                         <tr style={{ background: "var(--surface-container-high)" }}>
-                          <th style={{ ...thStyle, textAlign: "center", width: 36 }}>
+                          <th style={{ textAlign: "center", width: 36 }}>
                             <input
                               type="checkbox" checked={pageAllSelected}
                               onChange={() => {
@@ -2267,12 +2245,12 @@ export default function NewsletterPage() {
                               style={{ width: 14, height: 14, cursor: "pointer" }}
                             />
                           </th>
-                          <th style={thStyle}>이름</th>
-                          <th style={thStyle}>이메일</th>
-                          <th style={{ ...thStyle, textAlign: "center" }}>활성</th>
-                          <th style={thStyle}>추가일</th>
-                          <th style={thStyle}>수신거부일</th>
-                          <th style={{ ...thStyle, textAlign: "center" }}>삭제</th>
+                          <th>이름</th>
+                          <th>이메일</th>
+                          <th style={{ textAlign: "center" }}>활성</th>
+                          <th>추가일</th>
+                          <th>수신거부일</th>
+                          <th style={{ textAlign: "center" }}>삭제</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -2288,7 +2266,7 @@ export default function NewsletterPage() {
                               borderTop: "1px solid var(--surface-container-highest)",
                               background: selectedSubIds.has(sub.id) ? "color-mix(in srgb, var(--color-danger) 6%, transparent)" : undefined,
                             }}>
-                              <td style={{ ...tdStyle, textAlign: "center" }}>
+                              <td style={{ textAlign: "center" }}>
                                 <input
                                   type="checkbox" checked={selectedSubIds.has(sub.id)}
                                   onChange={() => {
@@ -2301,23 +2279,19 @@ export default function NewsletterPage() {
                                   style={{ width: 14, height: 14, cursor: "pointer" }}
                                 />
                               </td>
-                              <td style={tdStyle}>{sub.name ?? "-"}</td>
-                              <td style={tdStyle}>{sub.email}</td>
-                              <td style={{ ...tdStyle, textAlign: "center" }}>
-                                <button onClick={() => handleToggle(sub)} style={{ background: "none", border: "none", cursor: "pointer", padding: 0, lineHeight: 0 }} title={sub.is_active ? "비활성화" : "활성화"}>
-                                  {sub.is_active ? <ToggleRight size={22} color="var(--primary)" /> : <ToggleLeft size={22} color="var(--on-surface-variant)" />}
-                                </button>
+                              <td>{sub.name ?? "-"}</td>
+                              <td>{sub.email}</td>
+                              <td style={{ textAlign: "center" }}>
+                                <Switch checked={sub.is_active} label={`${sub.email} ${sub.is_active ? "비활성화" : "활성화"}`} onChange={() => handleToggle(sub)} />
                               </td>
-                              <td style={tdStyle}>{new Date(sub.created_at).toLocaleDateString("ko-KR")}</td>
-                              <td style={tdStyle}>
+                              <td>{new Date(sub.created_at).toLocaleDateString("ko-KR")}</td>
+                              <td>
                                 {sub.unsubscribed_at
                                   ? <span style={{ color: "var(--color-danger)" }}>{new Date(sub.unsubscribed_at).toLocaleDateString("ko-KR")} (본인 신청)</span>
                                   : "-"}
                               </td>
-                              <td style={{ ...tdStyle, textAlign: "center" }}>
-                                <button onClick={() => handleDelete(sub.id)} style={{ background: "none", border: "none", cursor: "pointer", padding: 0, lineHeight: 0, color: "var(--color-danger)" }} title="삭제">
-                                  <Trash2 size={15} />
-                                </button>
+                              <td style={{ textAlign: "center" }}>
+                                <Button variant="ghost" icon title="삭제" aria-label={`${sub.email} 삭제`} onClick={() => handleDelete(sub.id)} style={{ color: "var(--color-danger)" }}><Trash2 size={15} /></Button>
                               </td>
                             </tr>
                           ))
@@ -2327,14 +2301,14 @@ export default function NewsletterPage() {
                   </div>
 
                   {/* 페이지 */}
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 10, fontSize: 12, color: "var(--on-surface-variant)", flexWrap: "wrap" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 10, fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", flexWrap: "wrap" }}>
                     <span>
                       {filtered.length === 0 ? "0명" : `${(page * PAGE_SIZE + 1).toLocaleString()}–${Math.min((page + 1) * PAGE_SIZE, filtered.length).toLocaleString()} / ${filtered.length.toLocaleString()}명`}
                     </span>
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                      <button type="button" disabled={page === 0} onClick={() => setSubPage(page - 1)} className="adm-btn" style={{ height: 26, padding: "0 10px", fontSize: 12, opacity: page === 0 ? 0.4 : 1, cursor: page === 0 ? "not-allowed" : "pointer" }}>이전</button>
+                      <button type="button" disabled={page === 0} onClick={() => setSubPage(page - 1)} className="adm-btn" style={{ height: 26, padding: "0 10px", fontSize: "var(--adm-fs-sm)", opacity: page === 0 ? 0.4 : 1, cursor: page === 0 ? "not-allowed" : "pointer" }}>이전</button>
                       <span>{page + 1} / {pages}</span>
-                      <button type="button" disabled={page >= pages - 1} onClick={() => setSubPage(page + 1)} className="adm-btn" style={{ height: 26, padding: "0 10px", fontSize: 12, opacity: page >= pages - 1 ? 0.4 : 1, cursor: page >= pages - 1 ? "not-allowed" : "pointer" }}>다음</button>
+                      <button type="button" disabled={page >= pages - 1} onClick={() => setSubPage(page + 1)} className="adm-btn" style={{ height: 26, padding: "0 10px", fontSize: "var(--adm-fs-sm)", opacity: page >= pages - 1 ? 0.4 : 1, cursor: page >= pages - 1 ? "not-allowed" : "pointer" }}>다음</button>
                     </span>
                   </div>
                 </>
@@ -2347,24 +2321,24 @@ export default function NewsletterPage() {
                 position: "sticky", bottom: 0, zIndex: 20, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap",
                 background: "var(--surface-container-lowest)", border: "1px solid var(--surface-container-highest)", borderRadius: 10, padding: "8px 14px",
               }}>
-                <span style={{ fontSize: 13, fontWeight: 600 }}>{selectedSubIds.size.toLocaleString()}명 선택</span>
+                <span style={{ fontSize: "var(--adm-fs-base)", fontWeight: 600 }}>{selectedSubIds.size.toLocaleString()}명 선택</span>
                 {!filterAllSelected && filtered.length > pageRows.length && (
                   <button type="button" onClick={() => setSelectedSubIds(new Set(filtered.map((s) => s.id)))}
-                    style={{ background: "none", border: "none", padding: 0, fontSize: 12, color: "var(--on-surface-variant)", textDecoration: "underline", cursor: "pointer" }}>
+                    style={{ background: "none", border: "none", padding: 0, fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", textDecoration: "underline", cursor: "pointer" }}>
                     조건에 맞는 {filtered.length.toLocaleString()}명 모두 선택
                   </button>
                 )}
                 <button type="button" onClick={() => setSelectedSubIds(new Set())}
-                  style={{ background: "none", border: "none", padding: 0, fontSize: 12, color: "var(--on-surface-variant)", textDecoration: "underline", cursor: "pointer" }}>
+                  style={{ background: "none", border: "none", padding: 0, fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", textDecoration: "underline", cursor: "pointer" }}>
                   선택 해제
                 </button>
                 <span style={{ marginLeft: "auto", display: "inline-flex", gap: 8 }}>
                   <button onClick={handleBulkActivate} disabled={bulkActivating}
-                    style={{ height: 30, padding: "0 12px", borderRadius: 6, border: "none", background: "var(--color-success)", color: "var(--color-on-fill)", fontWeight: 600, fontSize: 13, cursor: bulkActivating ? "not-allowed" : "pointer", opacity: bulkActivating ? 0.6 : 1 }}>
+                    style={{ height: 30, padding: "0 12px", borderRadius: 6, border: "none", background: "var(--color-success)", color: "var(--color-on-fill)", fontWeight: 600, fontSize: "var(--adm-fs-base)", cursor: bulkActivating ? "not-allowed" : "pointer", opacity: bulkActivating ? 0.6 : 1 }}>
                     {bulkActivating ? "처리 중..." : "활성화"}
                   </button>
                   <button onClick={handleBulkDeactivate} disabled={bulkDeactivating}
-                    style={{ height: 30, padding: "0 12px", borderRadius: 6, border: "none", background: "var(--color-warning)", color: "var(--color-on-fill)", fontWeight: 600, fontSize: 13, cursor: bulkDeactivating ? "not-allowed" : "pointer", opacity: bulkDeactivating ? 0.6 : 1 }}>
+                    style={{ height: 30, padding: "0 12px", borderRadius: 6, border: "none", background: "var(--color-warning)", color: "var(--color-on-fill)", fontWeight: 600, fontSize: "var(--adm-fs-base)", cursor: bulkDeactivating ? "not-allowed" : "pointer", opacity: bulkDeactivating ? 0.6 : 1 }}>
                     {bulkDeactivating ? "처리 중..." : "비활성화"}
                   </button>
                   <Button variant="destructive" onClick={handleBulkDelete} disabled={bulkDeleting}>
@@ -2411,7 +2385,7 @@ export default function NewsletterPage() {
               key={key} type="button"
               onClick={() => { setHistoryChip(key); setHistoryPage(0); }}
               style={{
-                padding: "3px 11px", borderRadius: 20, fontSize: 12, cursor: "pointer",
+                padding: "3px 11px", borderRadius: 20, fontSize: "var(--adm-fs-sm)", cursor: "pointer",
                 border: `1px solid ${historyChip === key ? "var(--on-surface)" : "var(--surface-container-highest)"}`,
                 background: historyChip === key ? "var(--on-surface)" : "var(--surface-container-lowest)",
                 color: historyChip === key ? "var(--surface-container-lowest)" : (key === "issue" && n > 0 ? "var(--color-warning-fg)" : "var(--on-surface)"),
@@ -2433,7 +2407,7 @@ export default function NewsletterPage() {
           return (
           <div>
             {historyLoading ? (
-              <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--on-surface-variant)", fontSize: 14 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--on-surface-variant)", fontSize: "var(--adm-fs-md)" }}>
                 <Loader2 size={16} style={{ animation: "spin 1s linear infinite" }} />
                 불러오는 중...
               </div>
@@ -2447,11 +2421,11 @@ export default function NewsletterPage() {
                   {chip("other", "기타", countOf("other"))}
                   <span style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 6 }}>
                     <input type="date" value={historyDateFrom} onChange={(e) => { setHistoryDateFrom(e.target.value); setHistoryPage(0); }} className="adm-input" />
-                    <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>~</span>
+                    <span style={{ fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>~</span>
                     <input type="date" value={historyDateTo} onChange={(e) => { setHistoryDateTo(e.target.value); setHistoryPage(0); }} className="adm-input" />
                     {(historyDateFrom || historyDateTo) && (
                       <button type="button" onClick={() => { setHistoryDateFrom(""); setHistoryDateTo(""); setHistoryPage(0); }}
-                        style={{ background: "none", border: "none", cursor: "pointer", fontSize: 12, color: "var(--on-surface-variant)", textDecoration: "underline" }}>
+                        style={{ background: "none", border: "none", cursor: "pointer", fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", textDecoration: "underline" }}>
                         초기화
                       </button>
                     )}
@@ -2459,16 +2433,16 @@ export default function NewsletterPage() {
                 </div>
 
                 <div style={{ border: "1px solid var(--surface-container-highest)", borderRadius: 8, overflowX: "auto" }}>
-                  <table style={{ width: "100%", minWidth: 760, borderCollapse: "collapse", fontSize: 13 }}>
+                  <table className="adm-table" style={{ minWidth: 760 }}>
                     <thead>
                       <tr style={{ background: "var(--surface-container-high)" }}>
-                        <th style={thStyle}>호</th>
-                        <th style={thStyle}>발송일</th>
-                        <th style={thStyle}>발송 방법</th>
-                        <th style={thStyle}>결과</th>
-                        <th style={{ ...thStyle, textAlign: "center" }}>오픈률</th>
-                        <th style={thStyle}>상태</th>
-                        <th style={thStyle}></th>
+                        <th>호</th>
+                        <th>발송일</th>
+                        <th>발송 방법</th>
+                        <th>결과</th>
+                        <th style={{ textAlign: "center" }}>오픈률</th>
+                        <th>상태</th>
+                        <th></th>
                       </tr>
                     </thead>
                     <tbody>
@@ -2493,10 +2467,10 @@ export default function NewsletterPage() {
                           return (
                             <React.Fragment key={issue.id}>
                               <tr style={{ borderTop: "1px solid var(--surface-container-highest)", background: isOpen ? "var(--surface-container-low)" : undefined }}>
-                                <td style={{ ...tdStyle, fontWeight: 600 }}>Vol.{issue.vol_number}</td>
-                                <td style={tdStyle}>{new Date(issue.sent_at ?? issue.created_at).toLocaleDateString("ko-KR")}</td>
-                                <td style={{ ...tdStyle, color: method.muted ? "var(--on-surface-variant)" : "var(--on-surface)" }} title={method.tip}>{method.label}</td>
-                                <td style={tdStyle}>
+                                <td style={{ fontWeight: 600 }}>Vol.{issue.vol_number}</td>
+                                <td>{new Date(issue.sent_at ?? issue.created_at).toLocaleDateString("ko-KR")}</td>
+                                <td style={{ color: method.muted ? "var(--on-surface-variant)" : "var(--on-surface)" }} title={method.tip}>{method.label}</td>
+                                <td>
                                   {attempted > 0 ? (
                                     <>
                                       {issue.total_sent.toLocaleString()} / {attempted.toLocaleString()}명
@@ -2504,7 +2478,7 @@ export default function NewsletterPage() {
                                     </>
                                   ) : <span style={{ color: "var(--on-surface-variant)" }}>—</span>}
                                 </td>
-                                <td style={{ ...tdStyle, textAlign: "center" }}>
+                                <td style={{ textAlign: "center" }}>
                                   {new Date(issue.sent_at ?? issue.created_at) >= OPEN_TRACKING_SINCE ? (
                                     issue.total_sent > 0 ? (
                                       <span className="fast-tooltip">
@@ -2516,8 +2490,8 @@ export default function NewsletterPage() {
                                     <span style={{ color: "var(--on-surface-variant)" }} title="2026-07-30부터 오픈 트래킹 시작">측정 전</span>
                                   )}
                                 </td>
-                                <td style={tdStyle}>
-                                  <span style={{ display: "inline-block", padding: "2px 8px", borderRadius: 4, fontSize: 11, fontWeight: 600, background: t.bg, color: t.fg }}>
+                                <td>
+                                  <span style={{ display: "inline-block", padding: "2px 8px", borderRadius: 4, fontSize: "var(--adm-fs-xs)", fontWeight: 600, background: t.bg, color: t.fg }}>
                                     {HISTORY_STATUS_LABELS[s] ?? s}
                                   </span>
                                   {s === "sending" && (
@@ -2525,14 +2499,14 @@ export default function NewsletterPage() {
                                       onClick={() => handleRecoverStatus(issue)}
                                       disabled={recoveringId === issue.id}
                                       title="실제 발송 로그 기준으로 상태 복구"
-                                      style={{ marginLeft: 6, padding: "2px 7px", borderRadius: 4, fontSize: 11, border: "1px solid var(--color-info-fg)", background: "transparent", color: "var(--color-info-fg)", fontWeight: 600,
+                                      style={{ marginLeft: 6, padding: "2px 7px", borderRadius: 4, fontSize: "var(--adm-fs-xs)", border: "1px solid var(--color-info-fg)", background: "transparent", color: "var(--color-info-fg)", fontWeight: 600,
                                         cursor: recoveringId === issue.id ? "not-allowed" : "pointer", opacity: recoveringId === issue.id ? 0.6 : 1 }}
                                     >
                                       {recoveringId === issue.id ? "..." : "복구"}
                                     </button>
                                   )}
                                 </td>
-                                <td style={{ ...tdStyle, textAlign: "right" }}>
+                                <td style={{ textAlign: "right" }}>
                                   <span style={{ display: "inline-flex", gap: 6 }}>
                                     <button type="button" onClick={() => setViewIssue(issue)} disabled={!issue.html_content}
                                       title={issue.html_content ? undefined : "저장된 메일이 없어요"}
@@ -2547,14 +2521,14 @@ export default function NewsletterPage() {
                               {isOpen && (
                                 <tr>
                                   <td colSpan={7} style={{ padding: "12px 14px", background: "var(--surface-container-low)", borderTop: "1px solid var(--surface-container-highest)" }}>
-                                    <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap", marginBottom: 10, fontSize: 12 }}>
+                                    <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap", marginBottom: 10, fontSize: "var(--adm-fs-sm)" }}>
                                       {([
                                         ...(issue.total_failed > 0 ? [{ key: "failed" as const, label: `실패 ${issue.total_failed.toLocaleString()}명` }] : []),
                                         { key: "all" as const, label: `전체 내역 ${attempted.toLocaleString()}` },
                                         ...(canResend ? [{ key: "unsent" as const, label: "미수신자 다시 보내기" }] : []),
                                       ]).map((tb) => (
                                         <button key={tb.key} type="button" onClick={() => openDetail(issue, tb.key)}
-                                          style={{ background: "none", border: "none", padding: "0 0 2px", cursor: "pointer", fontSize: 12,
+                                          style={{ background: "none", border: "none", padding: "0 0 2px", cursor: "pointer", fontSize: "var(--adm-fs-sm)",
                                             fontWeight: detailTab === tb.key ? 600 : 400,
                                             color: detailTab === tb.key ? "var(--on-surface)" : "var(--on-surface-variant)",
                                             borderBottom: `1.5px solid ${detailTab === tb.key ? "var(--on-surface)" : "transparent"}` }}>
@@ -2567,7 +2541,7 @@ export default function NewsletterPage() {
                                     </div>
 
                                     {resendResult[issue.id] && (
-                                      <p style={{ margin: "0 0 10px", padding: "6px 12px", borderRadius: 6, fontSize: 12, fontWeight: 600,
+                                      <p style={{ margin: "0 0 10px", padding: "6px 12px", borderRadius: 6, fontSize: "var(--adm-fs-sm)", fontWeight: 600,
                                         background: !resendResult[issue.id].startsWith("재발송 실패") ? "var(--color-success-bg)" : "var(--color-danger-bg)",
                                         color: !resendResult[issue.id].startsWith("재발송 실패") ? "var(--color-success-fg)" : "var(--color-danger-fg)" }}>
                                         {resendResult[issue.id]}
@@ -2589,7 +2563,7 @@ export default function NewsletterPage() {
                                     borderBottom: "1px solid var(--surface-container-highest)",
                                   }}>
                                     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                                      <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer", fontSize: 13, fontWeight: 600 }}>
+                                      <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer", fontSize: "var(--adm-fs-base)", fontWeight: 600 }}>
                                         <input
                                           type="checkbox"
                                           checked={allChecked}
@@ -2598,7 +2572,7 @@ export default function NewsletterPage() {
                                         />
                                         전체선택
                                       </label>
-                                      <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>
+                                      <span style={{ fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>
                                         미수신자 {unsent.length}명 중 {checked.size}명 선택
                                       </span>
                                     </div>
@@ -2610,7 +2584,7 @@ export default function NewsletterPage() {
                                         padding: "6px 14px", borderRadius: 6, border: "none",
                                         background: checked.size === 0 ? "var(--surface-container-highest)" : "var(--primary)",
                                         color: checked.size === 0 ? "var(--on-surface-variant)" : "var(--color-on-fill)",
-                                        fontWeight: 700, fontSize: 13,
+                                        fontWeight: 700, fontSize: "var(--adm-fs-base)",
                                         cursor: (resendingId === issue.id || checked.size === 0) ? "not-allowed" : "pointer",
                                         opacity: resendingId === issue.id ? 0.6 : 1,
                                       }}
@@ -2623,11 +2597,11 @@ export default function NewsletterPage() {
 
                                   {/* 미수신자 목록 */}
                                   {unsentLoading === issue.id ? (
-                                    <div style={{ padding: "16px 14px", fontSize: 13, color: "var(--on-surface-variant)" }}>
+                                    <div style={{ padding: "16px 14px", fontSize: "var(--adm-fs-base)", color: "var(--on-surface-variant)" }}>
                                       불러오는 중...
                                     </div>
                                   ) : unsent.length === 0 ? (
-                                    <div style={{ padding: "16px 14px", fontSize: 13, color: "var(--color-success-fg)", fontWeight: 600 }}>
+                                    <div style={{ padding: "16px 14px", fontSize: "var(--adm-fs-base)", color: "var(--color-success-fg)", fontWeight: 600 }}>
                                       모든 활성 수신자가 이미 수신했습니다.
                                     </div>
                                   ) : (
@@ -2655,12 +2629,12 @@ export default function NewsletterPage() {
                                               onChange={() => toggleCheck(issue.id, u.email)}
                                               style={{ width: 14, height: 14, cursor: "pointer", flexShrink: 0 }}
                                             />
-                                            <span style={{ fontSize: 13, color: "var(--on-surface)", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.email}</span>
+                                            <span style={{ fontSize: "var(--adm-fs-base)", color: "var(--on-surface)", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.email}</span>
                                             {u.name && (
-                                              <span style={{ fontSize: 12, color: "var(--on-surface-variant)", flexShrink: 0 }}>{u.name}</span>
+                                              <span style={{ fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", flexShrink: 0 }}>{u.name}</span>
                                             )}
                                             {errLabel && (
-                                              <span style={{ fontSize: 11, padding: "2px 6px", borderRadius: 4, fontWeight: 600, flexShrink: 0, ...errStyle }}>
+                                              <span style={{ fontSize: "var(--adm-fs-xs)", padding: "2px 6px", borderRadius: 4, fontWeight: 600, flexShrink: 0, ...errStyle }}>
                                                 {errLabel}
                                               </span>
                                             )}
@@ -2671,7 +2645,7 @@ export default function NewsletterPage() {
                                                 title="구독 비활성화"
                                                 style={{
                                                   flexShrink: 0, padding: "2px 7px", borderRadius: 4, border: "1px solid var(--color-danger-bg)",
-                                                  background: "transparent", color: "var(--color-danger-fg)", fontSize: 11, fontWeight: 600, cursor: "pointer",
+                                                  background: "transparent", color: "var(--color-danger-fg)", fontSize: "var(--adm-fs-xs)", fontWeight: 600, cursor: "pointer",
                                                   opacity: deactivating === u.id ? 0.5 : 1,
                                                 }}
                                               >
@@ -2685,27 +2659,27 @@ export default function NewsletterPage() {
                                   )}
                                 </div>
                                     ) : logsLoading ? (
-                                      <p style={{ margin: 0, fontSize: 13, color: "var(--on-surface-variant)" }}>불러오는 중...</p>
+                                      <p style={{ margin: 0, fontSize: "var(--adm-fs-base)", color: "var(--on-surface-variant)" }}>불러오는 중...</p>
                                     ) : issueLogs.length === 0 ? (
-                                      <p style={{ margin: 0, fontSize: 13, color: "var(--on-surface-variant)" }}>로그가 없습니다.</p>
+                                      <p style={{ margin: 0, fontSize: "var(--adm-fs-base)", color: "var(--on-surface-variant)" }}>로그가 없습니다.</p>
                                     ) : (
                       <div style={{ overflowX: "auto" }}>
-                        <table style={{ width: "100%", minWidth: 480, borderCollapse: "collapse", fontSize: 12 }}>
+                        <table className="adm-table" style={{ minWidth: 480, fontSize: "var(--adm-fs-sm)" }}>
                           <thead>
                             <tr style={{ background: "var(--surface-container-high)" }}>
-                              <th style={{ ...thStyle, fontSize: 12 }}>이메일</th>
-                              <th style={{ ...thStyle, fontSize: 12, textAlign: "center" }}>상태</th>
-                              {logMode === "all" && <th style={{ ...thStyle, fontSize: 12 }}>오류</th>}
-                              <th style={{ ...thStyle, fontSize: 12 }}>시간</th>
+                              <th style={{ fontSize: "var(--adm-fs-sm)" }}>이메일</th>
+                              <th style={{ fontSize: "var(--adm-fs-sm)", textAlign: "center" }}>상태</th>
+                              {logMode === "all" && <th style={{ fontSize: "var(--adm-fs-sm)" }}>오류</th>}
+                              <th style={{ fontSize: "var(--adm-fs-sm)" }}>시간</th>
                             </tr>
                           </thead>
                           <tbody>
                             {issueLogs.map(log => (
                               <tr key={log.id} style={{ borderTop: "1px solid var(--surface-container-highest)" }}>
-                                <td style={{ ...tdStyle, fontSize: 12 }}>{log.email}</td>
-                                <td style={{ ...tdStyle, fontSize: 12, textAlign: "center" }}>
+                                <td style={{ fontSize: "var(--adm-fs-sm)" }}>{log.email}</td>
+                                <td style={{ fontSize: "var(--adm-fs-sm)", textAlign: "center" }}>
                                   <span style={{
-                                    display: "inline-block", padding: "1px 7px", borderRadius: 4, fontSize: 11, fontWeight: 600,
+                                    display: "inline-block", padding: "1px 7px", borderRadius: 4, fontSize: "var(--adm-fs-xs)", fontWeight: 600,
                                     background: log.status === "success" ? "var(--color-success-bg)" : "var(--color-danger-bg)",
                                     color: log.status === "success" ? "var(--color-success-fg)" : "var(--color-danger-fg)",
                                   }}>
@@ -2713,9 +2687,9 @@ export default function NewsletterPage() {
                                   </span>
                                 </td>
                                 {logMode === "all" && (
-                                  <td style={{ ...tdStyle, fontSize: 12, color: "var(--color-danger)" }}>{log.error_message ?? "-"}</td>
+                                  <td style={{ fontSize: "var(--adm-fs-sm)", color: "var(--color-danger)" }}>{log.error_message ?? "-"}</td>
                                 )}
-                                <td style={{ ...tdStyle, fontSize: 12, whiteSpace: "nowrap" }}>
+                                <td style={{ fontSize: "var(--adm-fs-sm)", whiteSpace: "nowrap" }}>
                                   {log.sent_at ? new Date(log.sent_at).toLocaleString("ko-KR") : "-"}
                                 </td>
                               </tr>
@@ -2735,7 +2709,7 @@ export default function NewsletterPage() {
                   </table>
                 </div>
 
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 10, fontSize: 12, color: "var(--on-surface-variant)", flexWrap: "wrap" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 10, fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", flexWrap: "wrap" }}>
                   <span>
                     {filtered.length === 0 ? "0호" : `${(page * PAGE_SIZE + 1).toLocaleString()}–${Math.min((page + 1) * PAGE_SIZE, filtered.length).toLocaleString()} / ${filtered.length.toLocaleString()}호`}
                   </span>
@@ -2759,7 +2733,7 @@ export default function NewsletterPage() {
                   style={{ background: "var(--surface-container-lowest)", borderRadius: 10, padding: 12, width: "min(720px, 100%)", maxHeight: "100%", display: "flex", flexDirection: "column", gap: 8 }}
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span style={{ fontSize: 13, fontWeight: 700 }}>Vol.{viewIssue.vol_number} · {new Date(viewIssue.sent_at ?? viewIssue.created_at).toLocaleDateString("ko-KR")}</span>
+                    <span style={{ fontSize: "var(--adm-fs-base)", fontWeight: 700 }}>Vol.{viewIssue.vol_number} · {new Date(viewIssue.sent_at ?? viewIssue.created_at).toLocaleDateString("ko-KR")}</span>
                     <button type="button" onClick={() => setViewIssue(null)} className="adm-btn adm-btn--sm">닫기</button>
                   </div>
                   <iframe srcDoc={viewIssue.html_content ?? ""} title={`Vol.${viewIssue.vol_number} 지난호`}
@@ -2775,46 +2749,36 @@ export default function NewsletterPage() {
 
         {/* ── 지난 명단 기록 (모달) ── */}
         {showSnapshotModal && (
-          <div style={{
-            position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", zIndex: 999,
-            display: "flex", alignItems: "center", justifyContent: "center",
-          }}>
-            <div style={{ background: "var(--surface-container-lowest)", borderRadius: 12, padding: 24, width: 460, maxHeight: "85vh", overflowY: "auto", boxShadow: "0 8px 32px rgba(0,0,0,0.18)" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                <p style={{ margin: 0, fontWeight: 700, fontSize: 15 }}>지난 명단 기록</p>
-                <button onClick={() => setShowSnapshotModal(false)}
-                  style={{ background: "none", border: "none", cursor: "pointer", fontSize: 18, color: "var(--on-surface-variant)", lineHeight: 1 }}>×</button>
-              </div>
-              <p style={{ margin: "0 0 14px", fontSize: 12, color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
+          <Modal title="지난 명단 기록" width={480} onClose={() => setShowSnapshotModal(false)}>
+            <div style={{ padding: "12px 0 16px" }}>
+              <p className="adm-hint" style={{ lineHeight: 1.6 }}>
                 명단을 전체 삭제하기 직전마다 그 시점의 총원·수신거부 인원을 자동으로 남겨둔 기록입니다. 매달 명단을 통째로 교체해도 이전 기수 현황은 여기서 확인할 수 있습니다.
               </p>
               {snapshotsLoading ? (
-                <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--on-surface-variant)", fontSize: 13 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--on-surface-variant)", fontSize: "var(--adm-fs-base)" }}>
                   <Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} />
                   불러오는 중...
                 </div>
               ) : snapshots.length === 0 ? (
-                <p style={{ fontSize: 13, color: "var(--on-surface-variant)", textAlign: "center", padding: "16px 0" }}>
-                  아직 기록이 없습니다. 명단을 전체 삭제하면 그 시점 기록이 여기 남습니다.
-                </p>
+                <EmptyState title="아직 기록이 없습니다" body="명단을 전체 삭제하면 그 시점 기록이 여기 남습니다." />
               ) : (
-                <div style={{ overflowX: "auto" }}>
-                  <table style={{ width: "100%", minWidth: 380, borderCollapse: "collapse", fontSize: 13 }}>
+                <div className="adm-card" style={{ overflowX: "auto" }}>
+                  <table className="adm-table" style={{ minWidth: 380 }}>
                     <thead>
-                      <tr style={{ background: "var(--surface-container-high)" }}>
-                        <th style={thStyle}>날짜</th>
-                        <th style={{ ...thStyle, textAlign: "center" }}>총원</th>
-                        <th style={{ ...thStyle, textAlign: "center" }}>수신거부</th>
-                        <th style={{ ...thStyle, textAlign: "center" }}>거부율</th>
+                      <tr>
+                        <th>날짜</th>
+                        <th style={{ textAlign: "center" }}>총원</th>
+                        <th style={{ textAlign: "center" }}>수신거부</th>
+                        <th style={{ textAlign: "center" }}>거부율</th>
                       </tr>
                     </thead>
                     <tbody>
                       {snapshots.map((snap) => (
-                        <tr key={snap.id} style={{ borderTop: "1px solid var(--surface-container-highest)" }}>
-                          <td style={tdStyle}>{new Date(snap.snapshot_date).toLocaleDateString("ko-KR")}</td>
-                          <td style={{ ...tdStyle, textAlign: "center" }}>{snap.total_count.toLocaleString()}</td>
-                          <td style={{ ...tdStyle, textAlign: "center" }}>{snap.unsubscribed_count.toLocaleString()}</td>
-                          <td style={{ ...tdStyle, textAlign: "center" }}>
+                        <tr key={snap.id}>
+                          <td>{new Date(snap.snapshot_date).toLocaleDateString("ko-KR")}</td>
+                          <td style={{ textAlign: "center" }}>{snap.total_count.toLocaleString()}</td>
+                          <td style={{ textAlign: "center" }}>{snap.unsubscribed_count.toLocaleString()}</td>
+                          <td style={{ textAlign: "center" }}>
                             {snap.total_count ? Math.round((snap.unsubscribed_count / snap.total_count) * 100) : 0}%
                           </td>
                         </tr>
@@ -2824,14 +2788,14 @@ export default function NewsletterPage() {
                 </div>
               )}
             </div>
-          </div>
+          </Modal>
         )}
 
         {/* ── 매뉴얼 (모달) ── */}
         <HelpPanel title="뉴스레터 관리 매뉴얼" open={helpOpen} onOpenChange={setHelpOpen}>
-          <div style={{ fontSize: 14, lineHeight: 1.75, color: "var(--on-surface)" }}>
+          <div style={{ fontSize: "var(--adm-fs-md)", lineHeight: 1.75, color: "var(--on-surface)" }}>
 
-            <p style={{ margin: "0 0 16px", fontSize: 13, color: "var(--on-surface-variant)" }}>
+            <p style={{ margin: "0 0 16px", fontSize: "var(--adm-fs-base)", color: "var(--on-surface-variant)" }}>
               뉴스레터 발간 순서에 따라 정리한 운영 가이드입니다.
             </p>
 
@@ -2887,7 +2851,7 @@ export default function NewsletterPage() {
             </Section>
 
             <div style={{ borderTop: "1px solid var(--surface-container-highest)", margin: "20px 0 14px", paddingTop: 4 }}>
-              <p style={{ fontSize: 12, fontWeight: 700, color: "var(--on-surface-variant)", margin: "0 0 10px", letterSpacing: "0.05em" }}>
+              <p style={{ fontSize: "var(--adm-fs-sm)", fontWeight: 700, color: "var(--on-surface-variant)", margin: "0 0 10px", letterSpacing: "0.05em" }}>
                 ─ 사전 설정 & 관리
               </p>
             </div>
@@ -2944,15 +2908,4 @@ export default function NewsletterPage() {
   );
 }
 
-const thStyle: React.CSSProperties = {
-  padding: "10px 14px",
-  textAlign: "left",
-  fontWeight: 600,
-  color: "var(--on-surface-variant)",
-  whiteSpace: "nowrap",
-};
 
-const tdStyle: React.CSSProperties = {
-  padding: "10px 14px",
-  color: "var(--on-surface)",
-};

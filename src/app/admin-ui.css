@@ -443,3 +443,11 @@
 @layer components {
   .adm-code { padding: 1px 6px; border-radius: 4px; background: var(--surface-container-highest); font-size: var(--adm-fs-sm); }
 }
+
+@layer components {
+  /* ── 데이터 표 ── */
+  .adm-table { width: 100%; border-collapse: collapse; font-size: var(--adm-fs-base); }
+  .adm-table th { padding: 10px 14px; text-align: left; font-size: var(--adm-fs-sm); font-weight: 600; white-space: nowrap; color: var(--on-surface-variant); background: var(--surface-container); }
+  .adm-table td { padding: 10px 14px; color: var(--on-surface); }
+  .adm-table tbody tr + tr { border-top: 1px solid var(--adm-line); }
+}

@@ -34,7 +34,7 @@ const STATUS: Record<string, { label: string; bg: string; fg: string }> = {
 };
 
 const btn: React.CSSProperties = {
-  height: 28, padding: "0 12px", borderRadius: 6, fontSize: 12, cursor: "pointer", whiteSpace: "nowrap",
+  height: 28, padding: "0 12px", borderRadius: 6, fontSize: "var(--adm-fs-sm)", cursor: "pointer", whiteSpace: "nowrap",
   border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)",
 };
 
@@ -111,10 +111,10 @@ export default function NewsletterSchedule({ html, vol, subject, editorial, feat
     const stopped = j.cancel_requested && j.status === "running";
     return (
       <div key={j.id} style={{ border: "1px solid var(--surface-container-highest)", borderRadius: 8, padding: "9px 12px", marginBottom: 6, opacity: dim ? 0.7 : 1 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 13 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: "var(--adm-fs-base)" }}>
           <b>Vol.{iss.vol_number}</b>
-          <span style={{ padding: "1px 8px", borderRadius: 4, fontSize: 11, fontWeight: 600, background: st.bg, color: st.fg }}>{label}</span>
-          <span style={{ color: "var(--on-surface-variant)", fontSize: 12 }}>
+          <span style={{ padding: "1px 8px", borderRadius: 4, fontSize: "var(--adm-fs-xs)", fontWeight: 600, background: st.bg, color: st.fg }}>{label}</span>
+          <span style={{ color: "var(--on-surface-variant)", fontSize: "var(--adm-fs-sm)" }}>
             {new Date(j.scheduled_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })}
             {" · "}{j.status === "scheduled" && j.cursor === 0 ? `${iss.target_count.toLocaleString()}명` : `성공 ${iss.total_sent.toLocaleString()} / 대상 ${iss.target_count.toLocaleString()}명${iss.total_failed > 0 ? ` · 실패 ${iss.total_failed.toLocaleString()}` : ""}`}
           </span>
@@ -124,7 +124,7 @@ export default function NewsletterSchedule({ html, vol, subject, editorial, feat
             </button>
           )}
         </div>
-        {j.error && <p style={{ margin: "6px 0 0", fontSize: 12, color: "var(--color-danger-fg)" }}>{j.error}</p>}
+        {j.error && <p style={{ margin: "6px 0 0", fontSize: "var(--adm-fs-sm)", color: "var(--color-danger-fg)" }}>{j.error}</p>}
       </div>
     );
   };
@@ -133,7 +133,7 @@ export default function NewsletterSchedule({ html, vol, subject, editorial, feat
     <button type="button" onClick={() => dialogRef.current?.showModal()} aria-haspopup="dialog"
       style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 18px", borderRadius: 6,
         border: "1px solid var(--primary)", background: "transparent", color: "var(--primary)",
-        fontWeight: 600, fontSize: 14, cursor: "pointer", whiteSpace: "nowrap" }}>
+        fontWeight: 600, fontSize: "var(--adm-fs-md)", cursor: "pointer", whiteSpace: "nowrap" }}>
       <CalendarClock size={14} /> 예약 발송{active ? " · 진행 중" : ""}
     </button>
     <dialog ref={dialogRef} aria-labelledby="newsletter-schedule-title" className="backdrop:bg-black/40"
@@ -147,9 +147,9 @@ export default function NewsletterSchedule({ html, vol, subject, editorial, feat
           .sched-tip:hover .sched-tip-body, .sched-tip:focus-within .sched-tip-body { display: block; }
         `}</style>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <h3 id="newsletter-schedule-title" style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>예약 발송</h3>
+          <h3 id="newsletter-schedule-title" style={{ margin: 0, fontSize: "var(--adm-fs-md)", fontWeight: 600 }}>예약 발송</h3>
           <span className="sched-tip" tabIndex={0} aria-label="예약 발송 안내">
-            <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 20, height: 20, borderRadius: "50%", fontSize: 11, fontWeight: 700, lineHeight: 1, cursor: "help",
+            <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 20, height: 20, borderRadius: "50%", fontSize: "var(--adm-fs-xs)", fontWeight: 700, lineHeight: 1, cursor: "help",
               background: "var(--surface-container-high)", color: "var(--on-surface-variant)", border: "1px solid var(--surface-container-highest)" }}>?</span>
             <span className="sched-tip-body" role="tooltip">
               * 1분 간격으로 {BATCH}명씩 끊어서 발송해요.<br />
@@ -161,7 +161,7 @@ export default function NewsletterSchedule({ html, vol, subject, editorial, feat
         <button type="button" aria-label="예약 발송 닫기" onClick={() => dialogRef.current?.close()} style={{ cursor: "pointer", background: "none", border: "none", padding: 4, color: "var(--on-surface-variant)" }}><X size={18} /></button>
       </div>
 
-      <div style={{ background: "var(--surface-container-low)", borderRadius: 8, padding: "10px 12px", marginBottom: 14, fontSize: 13, lineHeight: 1.7 }}>
+      <div style={{ background: "var(--surface-container-low)", borderRadius: 8, padding: "10px 12px", marginBottom: 14, fontSize: "var(--adm-fs-base)", lineHeight: 1.7 }}>
         <div><span style={{ color: "var(--on-surface-variant)" }}>호</span> &nbsp; {vol ? `Vol.${vol}` : "—"}</div>
         <div><span style={{ color: "var(--on-surface-variant)" }}>제목</span> &nbsp; {subject || "—"}</div>
         <div>
@@ -171,7 +171,7 @@ export default function NewsletterSchedule({ html, vol, subject, editorial, feat
       </div>
 
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-        <span style={{ fontSize: 12, fontWeight: 600, marginRight: 4 }}>발송 시각 (한국시간)</span>
+        <span style={{ fontSize: "var(--adm-fs-sm)", fontWeight: 600, marginRight: 4 }}>발송 시각 (한국시간)</span>
         <input aria-label="예약 발송 날짜" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="adm-input" />
         <select aria-label="예약 발송 시각" value={time} onChange={(e) => setTime(e.target.value)} className="adm-input">
           {TIMES.map((t) => <option key={t} value={t}>{timeLabel(t)}</option>)}
@@ -180,18 +180,18 @@ export default function NewsletterSchedule({ html, vol, subject, editorial, feat
           예약 확정
         </Button>
       </div>
-      {blockReason && <p style={{ margin: "8px 0 0", fontSize: 12, color: "var(--on-surface-variant)" }}>{blockReason}</p>}
-      {error && <p role="alert" style={{ margin: "8px 0 0", fontSize: 12, color: "var(--color-danger-fg)" }}>{error}</p>}
+      {blockReason && <p style={{ margin: "8px 0 0", fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>{blockReason}</p>}
+      {error && <p role="alert" style={{ margin: "8px 0 0", fontSize: "var(--adm-fs-sm)", color: "var(--color-danger-fg)" }}>{error}</p>}
       <div style={{ height: 14 }} />
 
       <div style={{ borderTop: "1px solid var(--surface-container-high)", paddingTop: 12 }}>
-        <p style={{ margin: "0 0 8px", fontSize: 12, fontWeight: 600 }}>예약 현황</p>
-        {jobs.length === 0 && <p style={{ margin: 0, fontSize: 12, color: "var(--on-surface-variant)" }}>아직 예약이 없어요.</p>}
+        <p style={{ margin: "0 0 8px", fontSize: "var(--adm-fs-sm)", fontWeight: 600 }}>예약 현황</p>
+        {jobs.length === 0 && <p style={{ margin: 0, fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>아직 예약이 없어요.</p>}
         {activeJobs.map((j) => row(j, false))}
         {doneJobs.map((j) => row(j, true))}
         {onOpenHistory && (
           <button type="button" onClick={() => { dialogRef.current?.close(); onOpenHistory(); }}
-            style={{ marginTop: 6, background: "none", border: "none", padding: 0, fontSize: 12, cursor: "pointer", color: "var(--on-surface-variant)", textDecoration: "underline" }}>
+            style={{ marginTop: 6, background: "none", border: "none", padding: 0, fontSize: "var(--adm-fs-sm)", cursor: "pointer", color: "var(--on-surface-variant)", textDecoration: "underline" }}>
             지난 예약은 이력 탭에서 볼 수 있어요
           </button>
         )}

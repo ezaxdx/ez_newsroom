@@ -56,25 +56,25 @@ export default function NewsletterTestSend({ html, subject, disabled }: { html: 
           background: "var(--surface-container-lowest)", border: "1px solid var(--surface-container-highest)",
           boxShadow: "0 8px 24px color-mix(in srgb, var(--on-surface) 12%, transparent)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-            <p style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>테스트 발송</p>
+            <p style={{ margin: 0, fontSize: "var(--adm-fs-base)", fontWeight: 600 }}>테스트 발송</p>
             <button type="button" aria-label="테스트 발송 닫기" onClick={() => setOpen(false)}
               style={{ display: "inline-flex", background: "none", border: "none", padding: 2, cursor: "pointer", color: "var(--on-surface-variant)" }}>
               <X size={16} />
             </button>
           </div>
-          <p style={{ margin: "0 0 10px", fontSize: 12, color: "var(--on-surface-variant)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>지금 미리보기를 입력한 주소로만 보내요. 발송 이력에는 남지 않아요.</p>
+          <p style={{ margin: "0 0 10px", fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>지금 미리보기를 입력한 주소로만 보내요. 발송 이력에는 남지 않아요.</p>
           <textarea value={to} onChange={(e) => setTo(e.target.value)} rows={2}
             placeholder={`받을 이메일 주소 (여러 명은 쉼표나 줄바꿈으로 구분, 최대 ${MAX}명)`} className="adm-input" style={{ width: "100%" }} />
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 8 }}>
-            <span style={{ fontSize: 12, color: list.length > MAX ? "var(--color-danger-fg)" : "var(--on-surface-variant)" }}>{list.length}명</span>
+            <span style={{ fontSize: "var(--adm-fs-sm)", color: list.length > MAX ? "var(--color-danger-fg)" : "var(--on-surface-variant)" }}>{list.length}명</span>
             <Button variant="primary" onClick={() => void send()} disabled={cannot}>
               {busy ? "보내는 중…" : list.length > 1 ? `${list.length}명에게 보내기` : "보내기"}
             </Button>
           </div>
-          {reason && <p style={{ margin: "8px 0 0", fontSize: 12, color: "var(--on-surface-variant)" }}>{reason}</p>}
-          {error && <p role="alert" style={{ margin: "8px 0 0", fontSize: 12, color: "var(--color-danger-fg)" }}>{error}</p>}
+          {reason && <p style={{ margin: "8px 0 0", fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>{reason}</p>}
+          {error && <p role="alert" style={{ margin: "8px 0 0", fontSize: "var(--adm-fs-sm)", color: "var(--color-danger-fg)" }}>{error}</p>}
           {results && (
-            <div role="status" style={{ marginTop: 8, fontSize: 12, lineHeight: 1.7 }}>
+            <div role="status" style={{ marginTop: 8, fontSize: "var(--adm-fs-sm)", lineHeight: 1.7 }}>
               {results.map((r) => (
                 <div key={r.email} style={{ color: r.status === "success" ? "var(--color-success-fg)" : "var(--color-danger-fg)" }}>
                   {r.status === "success" ? "✓ 보냈어요" : "✕ 실패"} · {r.email}{r.error ? ` (${r.error})` : ""}

@@ -233,13 +233,13 @@ export default function NewArticlePage() {
 
         {tab === "ai" && aiUrl && (
           <a href={aiUrl} target="_blank" rel="noopener noreferrer" className="hover:underline"
-            style={{ display: "inline-flex", alignItems: "center", gap: 4, marginTop: 8, fontSize: 12, color: "var(--on-surface-variant)" }}>
+            style={{ display: "inline-flex", alignItems: "center", gap: 4, marginTop: 8, fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>
             <ExternalLink size={11} /> 원문 열어 보기
           </a>
         )}
         {aiError && <p role="alert" className="adm-notice" style={{ margin: "8px 0 0", background: "var(--color-danger-bg)", color: "var(--color-danger-fg)" }}>{aiError}</p>}
         {aiGenerated && (
-          <p style={{ margin: "8px 0 0", fontSize: 12, display: "flex", alignItems: "center", gap: 6, color: "var(--color-success-fg)" }}>
+          <p style={{ margin: "8px 0 0", fontSize: "var(--adm-fs-sm)", display: "flex", alignItems: "center", gap: 6, color: "var(--color-success-fg)" }}>
             <CheckCircle2 size={13} /> AI 생성 완료 ({fields.level} 수준){fields.quality_score != null ? ` · 품질 점수 ${fields.quality_score}점` : ""} — 아래에서 내용을 검토·수정하세요.
           </p>
         )}
@@ -287,7 +287,7 @@ export default function NewArticlePage() {
           {/* 미리보기 — 뉴스룸에 이렇게 보여요 */}
           <div className="article-side">
             <div className="adm-card" style={{ padding: 14 }}>
-              <p style={{ margin: "0 0 10px", fontSize: 13, fontWeight: 700 }}>
+              <p style={{ margin: "0 0 10px", fontSize: "var(--adm-fs-base)", fontWeight: 700 }}>
                 미리보기 <span style={{ fontWeight: 400, color: "var(--on-surface-variant)" }}>· 뉴스룸에 이렇게 보여요</span>
               </p>
               {hasImage ? (
@@ -299,14 +299,14 @@ export default function NewArticlePage() {
                   style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 8, display: "block", marginBottom: 10, background: "var(--surface-container-high)" }}
                 />
               ) : (
-                <div style={{ width: "100%", aspectRatio: "16 / 9", borderRadius: 8, marginBottom: 10, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, background: "var(--surface-container-low)", color: "var(--on-surface-variant)" }}>
+                <div style={{ width: "100%", aspectRatio: "16 / 9", borderRadius: 8, marginBottom: 10, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "var(--adm-fs-sm)", background: "var(--surface-container-low)", color: "var(--on-surface-variant)" }}>
                   {fields.image_url.trim() ? "이미지를 불러오지 못했어요" : "이미지 URL을 넣으면 여기에 보여요"}
                 </div>
               )}
               <span className="adm-badge">{fields.category} · {fields.level}</span>
-              <p style={{ margin: "8px 0 4px", fontSize: 15, fontWeight: 600, lineHeight: 1.4 }}>{fields.title.trim() || "제목이 여기에 보여요"}</p>
-              <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: "var(--on-surface-variant)" }}>{fields.summary_short.trim() || "요약이 여기에 보여요."}</p>
-              {meta && <p style={{ margin: "10px 0 0", fontSize: 11, color: "var(--on-surface-variant)" }}>독자: {meta.audience}</p>}
+              <p style={{ margin: "8px 0 4px", fontSize: "var(--adm-fs-md)", fontWeight: 600, lineHeight: 1.4 }}>{fields.title.trim() || "제목이 여기에 보여요"}</p>
+              <p style={{ margin: 0, fontSize: "var(--adm-fs-base)", lineHeight: 1.6, color: "var(--on-surface-variant)" }}>{fields.summary_short.trim() || "요약이 여기에 보여요."}</p>
+              {meta && <p style={{ margin: "10px 0 0", fontSize: "var(--adm-fs-xs)", color: "var(--on-surface-variant)" }}>독자: {meta.audience}</p>}
             </div>
           </div>
         </div>
@@ -341,14 +341,14 @@ export default function NewArticlePage() {
             {checkOpen && (
               <div style={{ position: "absolute", bottom: "calc(100% + 8px)", left: 0, width: 340, maxWidth: "80vw", padding: "6px 12px", borderRadius: 8, background: "var(--surface-container-lowest)", border: "1px solid var(--surface-container-highest)", boxShadow: "0 8px 24px color-mix(in srgb, var(--on-surface) 12%, transparent)" }}>
                 {checks.map((c, i) => (
-                  <div key={c.key} style={{ padding: "7px 0", borderTop: i === 0 ? "none" : "1px solid var(--surface-container-high)", fontSize: 12, fontWeight: c.ok ? 400 : 600, color: c.ok ? "var(--on-surface-variant)" : "var(--on-surface)" }}>
+                  <div key={c.key} style={{ padding: "7px 0", borderTop: i === 0 ? "none" : "1px solid var(--surface-container-high)", fontSize: "var(--adm-fs-sm)", fontWeight: c.ok ? 400 : 600, color: c.ok ? "var(--on-surface-variant)" : "var(--on-surface)" }}>
                     {c.ok ? "✓" : "!"} {c.label}
                   </div>
                 ))}
               </div>
             )}
           </div>
-          {saveError && <span role="alert" style={{ fontSize: 12, color: "var(--color-danger-fg)" }}>{saveError}</span>}
+          {saveError && <span role="alert" style={{ fontSize: "var(--adm-fs-sm)", color: "var(--color-danger-fg)" }}>{saveError}</span>}
 
           <span style={{ marginLeft: "auto", display: "inline-flex", gap: 8 }}>
             <Button size="lg" onClick={() => handleSave(false)} disabled={saving || saved}>대기열에 저장</Button>
@@ -358,7 +358,7 @@ export default function NewArticlePage() {
       )}
 
       <HelpPanel title="기사 작성 가이드" open={helpOpen} onOpenChange={setHelpOpen}>
-        <p style={{ margin: "0 0 16px", fontSize: 13, color: "var(--on-surface-variant)" }}>
+        <p style={{ margin: "0 0 16px", fontSize: "var(--adm-fs-base)", color: "var(--on-surface-variant)" }}>
           AI로 만들거나 직접 써서 기사를 개별 등록합니다.
         </p>
 

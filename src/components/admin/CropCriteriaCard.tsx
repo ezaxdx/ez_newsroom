@@ -44,20 +44,20 @@ export default function CropCriteriaCard({ embedded = false }: { embedded?: bool
   const dirty = text.trim() !== (saved || defaultText).trim();
   return (
     <div style={embedded ? undefined : { border: "1px solid var(--surface-container-highest)", borderRadius: 8, padding: 14, marginTop: 12, background: "var(--surface-container-lowest)" }}>
-      <p style={{ margin: "0 0 4px", fontSize: 13, fontWeight: 700 }}>이미지 자르기 기준 <span style={{ fontWeight: 400, color: "var(--on-surface-variant)" }}>(AI)</span></p>
-      <p style={{ margin: "0 0 10px", fontSize: 12, color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
+      <p style={{ margin: "0 0 4px", fontSize: "var(--adm-fs-base)", fontWeight: 700 }}>이미지 자르기 기준 <span style={{ fontWeight: 400, color: "var(--on-surface-variant)" }}>(AI)</span></p>
+      <p style={{ margin: "0 0 10px", fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
         세로 포스터 등을 카드 모양으로 자를 때 AI가 따르는 기준이에요. 문장만 고치면 되고, 응답 형식은 시스템이 알아서 붙여요.
         저장하면 <b>다음에 고르는 이미지부터</b> 적용되고 이미 저장된 위치는 바뀌지 않아요. 직접 옮기신 사례는 참고로 함께 전달돼요.
       </p>
       {!supported && (
-        <p style={{ margin: "0 0 10px", fontSize: 12, padding: "8px 10px", borderRadius: 6, background: "var(--color-warning-bg)", color: "var(--color-warning-fg)" }}>
+        <p style={{ margin: "0 0 10px", fontSize: "var(--adm-fs-sm)", padding: "8px 10px", borderRadius: 6, background: "var(--color-warning-bg)", color: "var(--color-warning-fg)" }}>
           DB 마이그레이션 전이라 저장할 수 없어요. <code>supabase/migrations/20261130090000_add_event_image_crop.sql</code>을 먼저 실행해 주세요.
         </p>
       )}
       <textarea value={text} onChange={(e) => setText(e.target.value)} disabled={loading} rows={5} maxLength={2000} className="adm-input" style={{ width: "100%" }}
       />
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
-        <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>{msg || (saved ? "직접 수정한 기준을 쓰는 중이에요" : "기본 기준을 쓰는 중이에요")}</span>
+        <span style={{ fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>{msg || (saved ? "직접 수정한 기준을 쓰는 중이에요" : "기본 기준을 쓰는 중이에요")}</span>
         <span style={{ display: "inline-flex", gap: 6 }}>
           <Button size="sm" disabled={saving || !saved} onClick={() => void save(null)}>
             기본값으로 되돌리기
