@@ -80,16 +80,6 @@ export default function NewsletterSchedule({ html, vol, subject, editorial, feat
     : isPast ? "지난 시각은 고를 수 없어요."
     : "";
 
-  const quick = (() => {
-    const now = kstParts(new Date());
-    const toMonday = ((8 - now.dow) % 7) || 7;
-    return [
-      { label: "내일 10:30", date: addDays(now.date, 1) },
-      { label: "모레 10:30", date: addDays(now.date, 2) },
-      { label: "다음 월요일 10:30", date: addDays(now.date, toMonday) },
-    ];
-  })();
-
   async function act(id?: string) {
     if (!id && (blockReason || !html || !vol || !at)) return;
     if (!window.confirm(id
@@ -179,22 +169,14 @@ export default function NewsletterSchedule({ html, vol, subject, editorial, feat
         </div>
       </div>
 
-      <p style={{ margin: "0 0 6px", fontSize: 12, color: "var(--on-surface-variant)" }}>발송 시각 (한국시간)</p>
-      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <span style={{ fontSize: 12, fontWeight: 600, marginRight: 4 }}>발송 시각 (한국시간)</span>
         <input aria-label="예약 발송 날짜" type="date" value={date} onChange={(e) => setDate(e.target.value)}
           style={{ height: 34, padding: "0 10px", borderRadius: 6, fontSize: 13, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }} />
         <select aria-label="예약 발송 시각" value={time} onChange={(e) => setTime(e.target.value)}
           style={{ height: 34, padding: "0 10px", borderRadius: 6, fontSize: 13, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }}>
           {TIMES.map((t) => <option key={t} value={t}>{timeLabel(t)}</option>)}
         </select>
-      </div>
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
-        {quick.map((q) => (
-          <button key={q.label} type="button" onClick={() => { setDate(q.date); setTime("10:30"); }}
-            style={{ padding: "3px 11px", borderRadius: 20, fontSize: 12, cursor: "pointer", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }}>
-            {q.label}
-          </button>
-        ))}
       </div>
       <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 10, marginTop: 14, marginBottom: 14 }}>
         {blockReason && <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>{blockReason}</span>}
