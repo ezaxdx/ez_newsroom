@@ -1097,6 +1097,7 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
   const [filters, setFilters] = useState<KeywordFilter[]>([]);
   const [newFilterType, setNewFilterType] = useState<"name" | "industry" | "category">("name");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);   // 규칙·점수 설정 묶음
   const [newKeyword, setNewKeyword] = useState("");
   const [newMemo, setNewMemo] = useState("");
   const [addingKeyword, setAddingKeyword] = useState(false);
@@ -1354,7 +1355,6 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
 
   return (
     <div>
-      <p className="text-xs mb-2">전체 데이터 현황 · 아래 조회 기간과 관계없는 전체 건수입니다.</p>
       {/* ① KPI 카드 — 클릭 시 해당 필터 적용 / 검토 대기는 변경 내역 패널로 이동 */}
       <div className="grid grid-cols-2 sm:grid-cols-5" style={{ gap: 12, marginBottom: 16 }}>
         {([
@@ -1378,7 +1378,7 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
                 border: `1px solid ${active || review ? color : "var(--surface-container-high)"}`,
                 transition: "all 0.15s",
               }}>
-              <p style={{ margin: "0 0 4px", fontSize: "0.65rem", fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--on-surface-variant)" }}>{label}</p>
+              <p style={{ margin: "0 0 4px", fontSize: "0.78rem", fontWeight: 600, color: "var(--on-surface-variant)" }}>{label}</p>
               <p style={{ margin: 0, fontSize: "1.6rem", fontWeight: 800, color }}>{value}</p>
               {desc && <p style={{ margin: "2px 0 0", fontSize: "0.62rem", color: "var(--on-surface-variant)" }}>{desc}</p>}
             </button>
@@ -1402,6 +1402,16 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
         refreshKey={changesRefresh}
       />
 
+      {/* 규칙·점수 설정 — 자주 쓰지 않아 한 줄로 접어 둠 */}
+      <div style={{ marginBottom: 16 }}>
+        <button type="button" onClick={() => setSettingsOpen((v) => !v)} aria-expanded={settingsOpen}
+          style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 14px", borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 600, border: "1px solid var(--surface-container-high)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }}>
+          규칙·점수 설정
+          <span style={{ fontWeight: 400, fontSize: 12, color: "var(--on-surface-variant)" }}>자동 비공개 규칙 · 행사 점수(주최사 가산)</span>
+          <span style={{ fontSize: 11, color: "var(--on-surface-variant)" }}>{settingsOpen ? "▲" : "▼"}</span>
+        </button>
+        {settingsOpen && (
+          <div style={{ paddingTop: 12 }}>
       {/* 자동 비공개 규칙 관리 */}
       <div style={{ marginBottom: 16, border: "1px solid var(--surface-container-high)", borderRadius: 10, overflow: "hidden" }}>
         <button
@@ -1471,46 +1481,56 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
         )}
       </div>
 
+
+            <EventOrgAffinityPanel />
+          </div>
+        )}
+      </div>
+
       {/* 행사 추가 모달 */}
       {showAddModal && <AddEventModal onClose={() => setShowAddModal(false)} onAdd={row => {
         setEvents(prev => [row, ...prev].sort((a,b) => a.start_date.localeCompare(b.start_date)));
         setSavedId(row.id); setSearch(row.event_name); setStatusFilter("all"); setVenueFilter("전체"); setShowAddModal(false);
       }} />}
 
-      {/* 행사 점수 — 주최사 가산 목록 (동종 업계·장소 운영사·PEO·수행실적 발주처) */}
-      <EventOrgAffinityPanel />
 
-      <div className="flex flex-wrap items-center gap-2 my-4 text-sm" aria-label="행사 조회 기간">
-        <span className="font-semibold">조회 기간</span>
-        {([["upcoming","진행 중·예정"],["month","이번 달"],["next","다음 달"],["custom","직접 지정"],["all","전체"]] as const).map(([key,label]) => <button key={key} type="button" aria-pressed={period === key} onClick={() => setPeriod(key)} className="rounded-md border px-3 py-2" style={{ background: period === key ? "var(--primary)" : "var(--surface-container-low)", color: period === key ? "var(--surface-container-lowest)" : "var(--on-surface)", borderColor: "var(--surface-container-high)" }}>{label}</button>)}
-        {period === "custom" && <><input aria-label="조회 시작일" type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="border rounded p-2" /><span>~</span><input aria-label="조회 종료일" type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="border rounded p-2" /></>}
+      {/* 조회 조건 — 1행: 기간·검색·행사 추가 / 2행: 상태·보조 필터·건수·페이지 */}
+      <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 10 }} aria-label="행사 조회 기간">
+        <div style={{ display: "inline-flex", borderRadius: 8, overflow: "hidden", border: "1px solid var(--surface-container-highest)" }}>
+          {([["upcoming","진행 중·예정"],["month","이번 달"],["next","다음 달"],["custom","직접 지정"],["all","전체 기간"]] as const).map(([key, label], i) => (
+            <button key={key} type="button" aria-pressed={period === key} onClick={() => setPeriod(key)}
+              style={{ padding: "6px 12px", fontSize: "0.78rem", fontWeight: period === key ? 700 : 500, cursor: "pointer", border: "none", borderLeft: i > 0 ? "1px solid var(--surface-container-highest)" : "none",
+                background: period === key ? "var(--on-surface)" : "var(--surface-container-lowest)", color: period === key ? "var(--surface-container-lowest)" : "var(--on-surface)" }}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {period === "custom" && (
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "0.8rem" }}>
+            <input aria-label="조회 시작일" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} style={{ padding: "5px 8px", borderRadius: 8, fontSize: "0.78rem", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }} />
+            <span>~</span>
+            <input aria-label="조회 종료일" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} style={{ padding: "5px 8px", borderRadius: 8, fontSize: "0.78rem", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }} />
+          </div>
+        )}
+        <div style={{ marginLeft: "auto", display: "flex", gap: 8, alignItems: "center" }}>
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="행사명 검색"
+            style={{ padding: "6px 12px", borderRadius: 8, fontSize: "0.82rem", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)", outline: "none", width: 220 }}
+          />
+          <button
+            onClick={() => setShowAddModal(true)}
+            style={{ padding: "6px 14px", borderRadius: 8, fontSize: "0.8rem", fontWeight: 700, border: "none", background: "var(--primary)", color: "var(--color-on-fill)", cursor: "pointer", whiteSpace: "nowrap" }}
+          >
+            + 행사 추가
+          </button>
+        </div>
       </div>
-      <p className="text-xs mb-3">{periodLabel} · 한국시간 기준 · 진행 중 우선, 시작일 가까운 순 · 종료일이 없으면 시작일 하루로 조회합니다.</p>
       {invalidRange && <p role="alert" className="text-sm text-red-600">종료일을 시작일 이후로 선택해주세요.</p>}
       {savedId && <p role="status" className="text-sm mb-3">저장했습니다. 현재 조건에 따라 목록에서 보이지 않을 수 있습니다. <button className="underline font-semibold" onClick={() => { const row = events.find(e => e.id === savedId); if (row) { setPeriod("all"); setSearch(row.event_name); setStatusFilter("all"); setVenueFilter("전체"); } }}>해당 행사 보기</button></p>}
       {!invalidRange && filtered.length === 0 && <p className="text-sm my-3">선택한 조건에 검색 결과가 없습니다. {period !== "all" && <button className="underline font-semibold" onClick={() => setPeriod("all")}>전체 기간에서 검색</button>}</p>}
-      {/* 필터 */}
-      <div style={{ display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap", alignItems: "center" }}>
-        <button
-          onClick={() => setShowAddModal(true)}
-          style={{
-            padding: "6px 14px", borderRadius: 8, fontSize: "0.8rem", fontWeight: 700,
-            border: "none", background: "var(--primary)", color: "var(--color-on-fill)", cursor: "pointer",
-          }}
-        >
-          + 행사 추가
-        </button>
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="행사명 검색..."
-          style={{
-            padding: "6px 12px", borderRadius: 8, fontSize: "0.82rem",
-            border: "1px solid var(--surface-container-high)",
-            background: "var(--surface-container-lowest)",
-            color: "var(--on-surface)", outline: "none", width: 200,
-          }}
-        />
+      <div style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap", alignItems: "center" }}>
         {([
           { key: "all", label: "전체" },
           { key: "published", label: "공개" },
@@ -1518,17 +1538,17 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
           { key: "picks", label: "EZPMP픽" },
         ] as const).map(({ key, label }) => (
           <button key={key} onClick={() => setStatusFilter(key)} style={{
-            padding: "5px 12px", borderRadius: 20, fontSize: "0.75rem",
+            padding: "4px 12px", borderRadius: 20, fontSize: "0.78rem",
             fontWeight: 600, cursor: "pointer", border: "1px solid",
             borderColor: statusFilter === key
               ? (key === "picks" ? "var(--color-warning)" : "var(--on-surface)")
-              : "var(--surface-container-high)",
+              : "var(--surface-container-highest)",
             background: statusFilter === key
               ? (key === "picks" ? "color-mix(in srgb, var(--color-warning) 9%, transparent)" : "var(--on-surface)")
-              : "transparent",
+              : "var(--surface-container-lowest)",
             color: statusFilter === key
               ? (key === "picks" ? "var(--color-warning)" : "var(--surface)")
-              : "var(--on-surface-variant)",
+              : "var(--on-surface)",
           }}>
             {label}
           </button>
@@ -1538,7 +1558,7 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
           <select
             value={hiddenFilter}
             onChange={(e) => setHiddenFilter(e.target.value as "all" | "manual" | "rule" | "missing")}
-            style={{ padding: "5px 10px", borderRadius: 8, fontSize: "0.78rem", border: "1px solid var(--surface-container-high)", background: "var(--surface-container-lowest)", color: "var(--on-surface)", cursor: "pointer" }}
+            style={{ padding: "5px 10px", borderRadius: 8, fontSize: "0.78rem", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)", cursor: "pointer" }}
           >
             <option value="all">사유 전체</option>
             <option value="manual">수동·기존</option>
@@ -1546,52 +1566,47 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
             <option value="missing">소스에서 사라짐</option>
           </select>
         )}
+        <span aria-hidden="true" style={{ width: 1, height: 18, background: "var(--surface-container-highest)" }} />
+        <select
+          value={venueFilter}
+          onChange={(e) => setVenueFilter(e.target.value)}
+          aria-label="센터 필터"
+          style={{ padding: "5px 10px", borderRadius: 8, fontSize: "0.78rem", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)", cursor: "pointer" }}
+        >
+          {venues.map((v) => <option key={v} value={v}>{v === "전체" ? "센터 전체" : v}</option>)}
+        </select>
         <button
           onClick={() => setFoldConcurrent((v) => !v)}
           title="같은 주최가 같은 날짜·장소에서 연 동시개최 행사를 대표 행사 밑에 접어 둡니다"
           style={{
-            padding: "5px 12px", borderRadius: 20, fontSize: "0.75rem", fontWeight: 600, cursor: "pointer",
-            border: "1px solid var(--surface-container-high)",
-            background: foldConcurrent ? "var(--surface-container-high)" : "transparent",
-            color: "var(--on-surface-variant)",
+            padding: "4px 12px", borderRadius: 20, fontSize: "0.78rem", fontWeight: 600, cursor: "pointer",
+            border: "1px solid var(--surface-container-highest)",
+            background: foldConcurrent ? "var(--surface-container-high)" : "var(--surface-container-lowest)",
+            color: "var(--on-surface)",
           }}
         >
           동시개최 접기 {foldConcurrent ? "✓" : ""}
         </button>
-        <select
-          value={venueFilter}
-          onChange={(e) => setVenueFilter(e.target.value)}
-          style={{
-            padding: "5px 10px", borderRadius: 8, fontSize: "0.78rem",
-            border: "1px solid var(--surface-container-high)",
-            background: "var(--surface-container-lowest)",
-            color: "var(--on-surface)", cursor: "pointer",
-          }}
-        >
-          {venues.map((v) => <option key={v} value={v}>{v}</option>)}
-        </select>
-        <span style={{ fontSize: "0.75rem", color: "var(--on-surface-variant)", marginLeft: "auto" }}>
-          {filtered.length}건
-        </span>
+        <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8, fontSize: "0.8rem", color: "var(--on-surface-variant)" }}>
+          <span><b style={{ color: "var(--on-surface)" }}>{filtered.length}</b>건 · {page} / {pageCount}페이지</span>
+          <button type="button" aria-label="이전 페이지" disabled={page <= 1} onClick={() => { setPagination({ key: filterKey, page: page - 1 }); listRef.current?.scrollTo({ top: 0 }); }}
+            style={{ width: 28, height: 28, borderRadius: 6, cursor: page <= 1 ? "not-allowed" : "pointer", opacity: page <= 1 ? 0.4 : 1, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }}>←</button>
+          <button type="button" aria-label="다음 페이지" disabled={page >= pageCount} onClick={() => { setPagination({ key: filterKey, page: page + 1 }); listRef.current?.scrollTo({ top: 0 }); }}
+            style={{ width: 28, height: 28, borderRadius: 6, cursor: page >= pageCount ? "not-allowed" : "pointer", opacity: page >= pageCount ? 0.4 : 1, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }}>→</button>
+        </div>
       </div>
 
-      <div className="flex items-center justify-end gap-3 mb-3 text-sm">
-        <span>{periodLabel} 검색 결과 {filtered.length}건 · {page} / {pageCount}페이지</span>
-        <button type="button" className="inline-flex h-9 items-center justify-center gap-1 rounded-md border px-3 text-sm font-semibold transition-colors hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-40 disabled:cursor-not-allowed" style={{ borderColor: "var(--surface-container-high)", background: "var(--surface-container-low)", color: "var(--on-surface)" }} disabled={page <= 1} onClick={() => { setPagination({ key: filterKey, page: page - 1 }); listRef.current?.scrollTo({ top: 0 }); }}><span aria-hidden="true">←</span> 이전</button>
-        <button type="button" className="inline-flex h-9 items-center justify-center gap-1 rounded-md border px-3 text-sm font-semibold transition-colors hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-40 disabled:cursor-not-allowed" style={{ borderColor: "var(--surface-container-high)", background: "var(--surface-container-low)", color: "var(--on-surface)" }} disabled={page >= pageCount} onClick={() => { setPagination({ key: filterKey, page: page + 1 }); listRef.current?.scrollTo({ top: 0 }); }}>다음 <span aria-hidden="true">→</span></button>
-      </div>
       {/* 테이블 */}
       <div className="overflow-x-auto" style={{ borderRadius: 10,
         border: "1px solid var(--surface-container-high)" }}>
-        <div style={{ minWidth: 600 }}>
+        <div style={{ minWidth: 900 }}>
         {/* 헤더 */}
         <div style={{
           display: "grid",
-          gridTemplateColumns: "40px 1fr 100px 100px 140px 64px 50px 70px",
+          gridTemplateColumns: "36px minmax(280px, 2.6fr) 92px minmax(90px, 1fr) minmax(120px, 1.2fr) 64px 44px 72px",
           padding: "8px 14px", gap: 8,
           background: "var(--surface-container)",
-          fontSize: "0.68rem", fontWeight: 700,
-          letterSpacing: "0.04em", textTransform: "uppercase",
+          fontSize: "0.75rem", fontWeight: 600,
           color: "var(--on-surface-variant)",
         }}>
           <span style={{ textAlign: "center" }}>No.</span>
@@ -1610,7 +1625,7 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
             <Fragment key={e.id}>
             <div style={{
               display: "grid",
-              gridTemplateColumns: "40px 1fr 100px 100px 140px 64px 50px 70px",
+              gridTemplateColumns: "36px minmax(280px, 2.6fr) 92px minmax(90px, 1fr) minmax(120px, 1.2fr) 64px 44px 72px",
               padding: "9px 14px", gap: 8, alignItems: "center",
               borderTop: idx > 0 ? "1px solid var(--surface-container-high)" : "none",
               background: hasIssue(e) ? "color-mix(in srgb, var(--color-danger) 2%, transparent)" : e.parent_event_id ? "var(--surface-container-low)" : "var(--surface-container-lowest)",
@@ -1633,7 +1648,7 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
                 )}
                 <div style={{ minWidth: 0, flex: 1 }}>
                   {e.parent_event_id && <span style={{ fontSize: "0.62rem", fontWeight: 700, color: "var(--on-surface-variant)", marginRight: 4 }}>↳ 동시개최</span>}
-                  {today && e.start_date <= today && overlapsEventPeriod(e, today, today) && <span className="text-xs text-green-700">진행 중</span>}
+                  {today && e.start_date <= today && overlapsEventPeriod(e, today, today) && <span style={{ marginRight: 6, padding: "1px 7px", borderRadius: 10, fontSize: "0.66rem", fontWeight: 700, background: "color-mix(in srgb, var(--color-success) 12%, transparent)", color: "var(--color-success)" }}>진행 중</span>}
                   <EditableCell onSaved={savedCell} id={e.id} field="event_name" value={e.event_name} />
                   {(childCount.get(e.id) ?? 0) > 0 && (
                     <button
