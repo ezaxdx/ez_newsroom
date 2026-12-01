@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { RefreshCw, MoreHorizontal, Loader2, Check, X } from "lucide-react";
+import { RefreshCw, Loader2, Check, X } from "lucide-react";
+import { Button, RowMenu } from "@/components/admin/ui";
 
 // 행사 정보 가져오기 — 버튼 하나로 AKEI·KEOA·쇼알라를 한꺼번에 수집하고, 진행 상황·결과를 한 줄로 보여줌.
 // 엑셀 업로드(AKEI)는 자동 수집이 막혔을 때를 위한 보조 기능으로 ⋯ 메뉴 안에 둠.
@@ -50,7 +51,6 @@ export default function EventCollectBar({ pendingCount, onReloadEvents, onScrape
   const [logs, setLogs] = useState<ScrapeLog[]>([]);
   const [status, setStatus] = useState<"idle" | "running" | "done" | "error">("idle");
   const [doneSrc, setDoneSrc] = useState<Set<string>>(new Set());
-  const [menuOpen, setMenuOpen] = useState(false);
   const [showImport, setShowImport] = useState(false);
 
   // 수행실적 엑셀 갱신 — 행사로 가져오지 않고 점수 계산용 발주처 목록만 갱신
@@ -152,7 +152,7 @@ export default function EventCollectBar({ pendingCount, onReloadEvents, onScrape
   }
 
   async function handleScrape() {
-    setStatus("running"); setDoneSrc(new Set()); setMenuOpen(false);
+    setStatus("running"); setDoneSrc(new Set());
     const prevIds = new Set(logs.map((l) => l.id));
     try {
       const res = await fetch("/api/admin/scrape-events", { method: "POST" });
@@ -223,11 +223,10 @@ export default function EventCollectBar({ pendingCount, onReloadEvents, onScrape
   }
 
   const running = status === "running";
-  const muted = { fontSize: "0.75rem", color: "var(--on-surface-variant)" } as const;
-  const sub = (b: boolean) => ({ padding: "6px 12px", borderRadius: 8, fontSize: "0.75rem", fontWeight: 600, cursor: "pointer", border: "1px solid var(--surface-container-high)", background: b ? "var(--surface-container)" : "transparent", color: "var(--on-surface)" } as const);
+  const muted = { fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" } as const;
 
   return (
-    <div style={{ marginBottom: 16, border: "1px solid var(--surface-container-high)", borderRadius: 12, background: "var(--surface-container-lowest)", padding: "12px 16px" }}>
+    <div className="adm-card" style={{ marginBottom: 16, padding: "12px 16px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
         <span style={muted}>
           {lastRun
@@ -236,36 +235,20 @@ export default function EventCollectBar({ pendingCount, onReloadEvents, onScrape
           다음 자동 수집 {nextAutoRun()}
           {trackMeta?.at ? ` · 수행실적 기준일 ${new Date(trackMeta.at).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric" })}` : " · 수행실적 미반영"}
         </span>
-        <span style={{ display: "flex", gap: 6, position: "relative" }}>
-          <button
-            onClick={handleScrape}
-            disabled={running}
-            style={{
-              display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 8, fontSize: "0.8rem", fontWeight: 700,
-              border: "none", background: "var(--primary)", color: "var(--color-on-fill)", cursor: running ? "wait" : "pointer", opacity: running ? 0.7 : 1,
-            }}
-          >
+        <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
+          <Button variant="primary" onClick={handleScrape} disabled={running}>
             {running ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
             {running ? "수집 중…" : "행사 정보 가져오기"}
-          </button>
-          <button aria-label="더보기" onClick={() => setMenuOpen((v) => !v)} style={{ ...sub(menuOpen), padding: "6px 8px", display: "inline-flex", alignItems: "center" }}>
-            <MoreHorizontal size={16} />
-          </button>
-          {menuOpen && (
-            <div style={{ position: "absolute", top: "calc(100% + 4px)", right: 0, zIndex: 20, minWidth: 190, padding: 4, borderRadius: 8, background: "var(--surface-container-lowest)", border: "1px solid var(--surface-container-high)", boxShadow: "0 6px 20px rgba(0,0,0,0.12)" }}>
-              <button onClick={() => { setShowImport(true); setMenuOpen(false); }} style={{ width: "100%", textAlign: "left", padding: "7px 10px", borderRadius: 6, border: "none", background: "transparent", fontSize: "0.78rem", cursor: "pointer", color: "var(--on-surface)" }}>
-                AKEI 엑셀로 가져오기 <span style={{ color: "var(--on-surface-variant)", fontSize: "0.68rem" }}>(보조)</span>
-              </button>
-              <button onClick={() => { setShowTrack(true); setMenuOpen(false); }} style={{ width: "100%", textAlign: "left", padding: "7px 10px", borderRadius: 6, border: "none", background: "transparent", fontSize: "0.78rem", cursor: "pointer", color: "var(--on-surface)" }}>
-                수행실적 엑셀 갱신 <span style={{ color: "var(--on-surface-variant)", fontSize: "0.68rem" }}>(행사 점수용)</span>
-              </button>
-            </div>
-          )}
+          </Button>
+          <RowMenu items={[
+            { label: "AKEI 엑셀로 가져오기 (보조)", onClick: () => setShowImport(true) },
+            { label: "수행실적 엑셀 갱신 (행사 점수용)", onClick: () => setShowTrack(true) },
+          ]} />
         </span>
       </div>
 
       {(running || status === "done" || status === "error") && (
-        <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid var(--surface-container-high)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", fontSize: "0.78rem" }}>
+        <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid var(--surface-container-high)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", fontSize: "var(--adm-fs-base)" }}>
           {running && (
             <span style={{ display: "flex", gap: 14, alignItems: "center" }}>
               {SOURCES.map((s) => (
@@ -296,15 +279,15 @@ export default function EventCollectBar({ pendingCount, onReloadEvents, onScrape
       {showTrack && (
         <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--surface-container-high)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-            <b style={{ fontSize: "0.8rem" }}>수행실적 엑셀 갱신 <span style={{ ...muted, fontWeight: 500 }}>(행사 점수용)</span></b>
-            <button onClick={() => { setShowTrack(false); resetTrack(); }} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--on-surface-variant)" }} aria-label="닫기"><X size={16} /></button>
+            <b style={{ fontSize: "var(--adm-fs-base)" }}>수행실적 엑셀 갱신 <span style={{ ...muted, fontWeight: 500 }}>(행사 점수용)</span></b>
+            <Button variant="ghost" icon aria-label="닫기" onClick={() => { setShowTrack(false); resetTrack(); }}><X size={16} /></Button>
           </div>
           <p style={{ ...muted, margin: "0 0 10px", lineHeight: 1.5 }}>
             수행실적 엑셀(Ezpmp_수행실적리스트_날짜.xlsx)을 올리면 발주처·주최·주관 기관만 뽑아 행사 점수에 반영합니다. 행사로 등록하거나 화면에 공개하지 않으며, 분기마다 최신 파일로 올려 주세요.
             {trackMeta?.at && <> 현재 반영본: {trackMeta.file ?? "-"} ({new Date(trackMeta.at).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })})</>}
           </p>
           {trackStatus === "idle" && (
-            <label style={{ ...sub(false), display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <label className="adm-btn adm-btn--sm">
               엑셀 선택
               <input ref={trackFileRef} type="file" accept=".xlsx,.xls" style={{ display: "none" }} onChange={handleTrackFile} />
             </label>
@@ -312,29 +295,29 @@ export default function EventCollectBar({ pendingCount, onReloadEvents, onScrape
           {trackStatus === "parsing" && <p style={{ ...muted, margin: 0 }}>파일 분석 중…</p>}
           {trackStatus === "ready" && trackPreview && (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <div style={{ padding: "10px 12px", borderRadius: 8, background: "var(--surface-container)", fontSize: "0.75rem", lineHeight: 1.7 }}>
+              <div style={{ padding: "10px 12px", borderRadius: 8, background: "var(--surface-container)", fontSize: "var(--adm-fs-sm)", lineHeight: 1.7 }}>
                 행사형 수행실적 <b>{trackPreview.event_rows}건</b> (전체 {trackPreview.total_rows}건 중 놀이터·플랫폼·연구용역 제외) · 인식한 기관 <b>{trackPreview.org_count}곳</b>
                 <br />이전 반영본 대비 신규 <b style={{ color: "var(--color-success)" }}>{trackPreview.added_count}곳</b> · 빠짐 <b style={{ color: "var(--color-warning)" }}>{trackPreview.removed_count}곳</b>
                 <br /><span style={{ color: "var(--on-surface-variant)" }}>상위: {trackPreview.top.join(", ")}</span>
                 {trackPreview.added_sample.length > 0 && <><br /><span style={{ color: "var(--on-surface-variant)" }}>신규 예: {trackPreview.added_sample.join(", ")}</span></>}
               </div>
               <div style={{ display: "flex", gap: 8 }}>
-                <button onClick={resetTrack} style={sub(false)}>취소</button>
-                <button onClick={applyTrack} style={{ ...sub(false), background: "var(--primary)", color: "var(--color-on-fill)", border: "none" }}>점수에 반영</button>
+                <Button size="sm" onClick={resetTrack}>취소</Button>
+                <Button size="sm" variant="primary" onClick={applyTrack}>점수에 반영</Button>
               </div>
             </div>
           )}
           {trackStatus === "running" && <p style={{ ...muted, margin: 0 }}>반영 중…</p>}
           {trackStatus === "done" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--color-success)", fontWeight: 600 }}>{trackMsg}</p>
-              <button onClick={resetTrack} style={{ ...sub(false), alignSelf: "flex-start" }}>다른 파일 올리기</button>
+              <p style={{ margin: 0, fontSize: "var(--adm-fs-sm)", color: "var(--color-success)", fontWeight: 600 }}>{trackMsg}</p>
+              <Button size="sm" onClick={resetTrack} style={{ alignSelf: "flex-start" }}>다른 파일 올리기</Button>
             </div>
           )}
           {trackStatus === "error" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--color-danger)" }}>{trackMsg}</p>
-              <button onClick={resetTrack} style={{ ...sub(false), alignSelf: "flex-start" }}>다시 시도</button>
+              <p style={{ margin: 0, fontSize: "var(--adm-fs-sm)", color: "var(--color-danger)" }}>{trackMsg}</p>
+              <Button size="sm" onClick={resetTrack} style={{ alignSelf: "flex-start" }}>다시 시도</Button>
             </div>
           )}
         </div>
@@ -343,15 +326,15 @@ export default function EventCollectBar({ pendingCount, onReloadEvents, onScrape
       {showImport && (
         <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--surface-container-high)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-            <b style={{ fontSize: "0.8rem" }}>AKEI 엑셀 가져오기 <span style={{ ...muted, fontWeight: 500 }}>(보조)</span></b>
-            <button onClick={() => { setShowImport(false); resetImport(); }} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--on-surface-variant)" }} aria-label="닫기"><X size={16} /></button>
+            <b style={{ fontSize: "var(--adm-fs-base)" }}>AKEI 엑셀 가져오기 <span style={{ ...muted, fontWeight: 500 }}>(보조)</span></b>
+            <Button variant="ghost" icon aria-label="닫기" onClick={() => { setShowImport(false); resetImport(); }}><X size={16} /></Button>
           </div>
           <p style={{ ...muted, margin: "0 0 10px", lineHeight: 1.5 }}>
             AKEI는 자동 수집됩니다. 자동 수집이 막혔을 때만 크롤러 엑셀을 올리세요. 자동 수집과 같은 중복 판정·비공개 규칙을 적용합니다.
           </p>
 
           {importStatus === "idle" && (
-            <label style={{ ...sub(false), display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <label className="adm-btn adm-btn--sm">
               엑셀 선택
               <input ref={importFileRef} type="file" accept=".xlsx,.xls" style={{ display: "none" }} onChange={handleFileChange} />
             </label>
@@ -360,7 +343,7 @@ export default function EventCollectBar({ pendingCount, onReloadEvents, onScrape
 
           {importStatus === "ready" && importPreview && (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <div style={{ padding: "10px 12px", borderRadius: 8, background: "var(--surface-container)", fontSize: "0.75rem" }}>
+              <div style={{ padding: "10px 12px", borderRadius: 8, background: "var(--surface-container)", fontSize: "var(--adm-fs-sm)" }}>
                 <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
                   <span>신규 <b style={{ color: "var(--color-success)" }}>{importPreview.new_count}건</b></span>
                   <span>보강 <b style={{ color: "var(--color-warning)" }}>{importPreview.merge_count}건</b></span>
@@ -368,17 +351,17 @@ export default function EventCollectBar({ pendingCount, onReloadEvents, onScrape
                   {!!importPreview.dropped_count && <span>규칙 제외 <b style={{ color: "var(--color-warning)" }}>{importPreview.dropped_count}건</b></span>}
                 </div>
                 {importPreview.preview_new.slice(0, 5).map((r, i) => (
-                  <p key={i} style={{ margin: "3px 0 0", fontSize: "0.68rem", color: "var(--on-surface-variant)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>신규 · {r.name} · {r.date}</p>
+                  <p key={i} style={{ margin: "3px 0 0", fontSize: "var(--adm-fs-xs)", color: "var(--on-surface-variant)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>신규 · {r.name} · {r.date}</p>
                 ))}
                 {!!importPreview.preview_dropped?.length && (
-                  <p style={{ margin: "6px 0 0", fontSize: "0.65rem", color: "var(--on-surface-variant)" }}>
+                  <p style={{ margin: "6px 0 0", fontSize: "var(--adm-fs-xs)", color: "var(--on-surface-variant)" }}>
                     제외 예: {importPreview.preview_dropped.slice(0, 3).map((d) => `${d.name}(${d.reason})`).join(", ")}
                   </p>
                 )}
               </div>
               <div style={{ display: "flex", gap: 8 }}>
-                <button onClick={resetImport} style={sub(false)}>취소</button>
-                <button onClick={runImport} style={{ ...sub(false), background: "var(--primary)", color: "var(--color-on-fill)", border: "none" }}>가져오기 실행</button>
+                <Button size="sm" onClick={resetImport}>취소</Button>
+                <Button size="sm" variant="primary" onClick={runImport}>가져오기 실행</Button>
               </div>
             </div>
           )}
@@ -386,14 +369,14 @@ export default function EventCollectBar({ pendingCount, onReloadEvents, onScrape
           {importStatus === "running" && <p style={{ ...muted, margin: 0 }}>가져오는 중…</p>}
           {importStatus === "done" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--color-success)", fontWeight: 600 }}>{importMsg}</p>
-              <button onClick={resetImport} style={{ ...sub(false), alignSelf: "flex-start" }}>다시 가져오기</button>
+              <p style={{ margin: 0, fontSize: "var(--adm-fs-sm)", color: "var(--color-success)", fontWeight: 600 }}>{importMsg}</p>
+              <Button size="sm" onClick={resetImport} style={{ alignSelf: "flex-start" }}>다시 가져오기</Button>
             </div>
           )}
           {importStatus === "error" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--color-danger)" }}>{importMsg}</p>
-              <button onClick={resetImport} style={{ ...sub(false), alignSelf: "flex-start" }}>다시 시도</button>
+              <p style={{ margin: 0, fontSize: "var(--adm-fs-sm)", color: "var(--color-danger)" }}>{importMsg}</p>
+              <Button size="sm" onClick={resetImport} style={{ alignSelf: "flex-start" }}>다시 시도</Button>
             </div>
           )}
         </div>

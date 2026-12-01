@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ExternalLink, Check, X, AlertTriangle, Star } from "lucide-react";
 import { NewsItem } from "@/lib/types";
 import HelpPanel, { HelpTrigger, Section, Step, Item, Indent, Note, Def } from "@/components/admin/HelpPanel";
-import { Tabs, Badge, Button, Chip, Segmented, RowMenu, EmptyState } from "@/components/admin/ui";
+import { Tabs, Badge, Button, Chip, Segmented, RowMenu, EmptyState, SectionHeader, StatStrip, Callout } from "@/components/admin/ui";
 import { useTabParam } from "@/lib/useTabParam";
 import EventChangesPanel from "@/components/admin/EventChangesPanel";
 import EventCollectBar from "@/components/admin/EventCollectBar";
@@ -706,8 +706,7 @@ function NewsTab({ news, view }: { news: NewsItem[]; view: "overview" | "issues"
 
       {view === "issues" && (
         <div>
-          <p style={{ margin: "0 0 4px", fontWeight: 700, fontSize: "0.95rem" }}>점검 필요 기사</p>
-          <p style={{ margin: "0 0 12px", fontSize: "0.78rem", color: "var(--on-surface-variant)" }}>발행 규칙(품질점수·적합성 기준)이 실제로 지켜졌는지, 필수 필드가 빠지지 않았는지 확인해요.</p>
+          <SectionHeader title="점검 필요 기사" desc="발행 규칙(품질점수·적합성 기준)이 실제로 지켜졌는지, 필수 필드가 빠지지 않았는지 확인해요." />
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
             {([
               { key: "all" as const, label: "전체 이슈", count: news.filter((n) => issuesOf(n).length > 0).length },
@@ -772,37 +771,34 @@ function NewsTab({ news, view }: { news: NewsItem[]; view: "overview" | "issues"
 
       {view === "audit" && (
       <div>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, flexWrap: "wrap", gap: 8 }}>
-          <div>
-            <p style={{ margin: 0, fontWeight: 700, fontSize: "0.95rem" }}>콘텐츠 품질 감사</p>
-            <p style={{ margin: "2px 0 0", fontSize: "0.78rem", color: "var(--on-surface-variant)" }}>발행 기사가 원문 내용에 충실한지(할루시네이션·과장 여부) AI로 재검증해요. 큐레이션이 끝나면 자동으로 새 기사만 검증해요.</p>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <SectionHeader
+          title="콘텐츠 품질 감사"
+          desc="발행 기사가 원문 내용에 충실한지(할루시네이션·과장 여부) AI로 재검증해요. 큐레이션이 끝나면 자동으로 새 기사만 검증해요."
+          actions={<>
             <Button onClick={() => setShowCriteria((v) => !v)}>판단 기준 {showCriteria ? "▲" : "▼"}</Button>
             <Button variant="primary" onClick={runAudit} disabled={auditRunning}>{auditRunning ? "실행 중..." : "감사 실행"}</Button>
-          </div>
-        </div>
+          </>}
+        />
 
         {showCriteria && (
-          <div style={{ marginBottom: 14, padding: "10px 14px", borderRadius: 8, fontSize: "0.75rem", lineHeight: 1.7, color: "var(--on-surface-variant)", background: "var(--surface-container-low)", border: "1px solid var(--surface-container-high)" }}>
-            <strong style={{ color: "var(--on-surface)" }}>충실도(1~10)는 아래 기준으로 AI가 판단합니다:</strong>
-            <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+          <Callout title="충실도(1~10)는 아래 기준으로 AI가 판단합니다">
+            <ul>
               <li>원문에 없는 사실을 지어내지 않았는가 (할루시네이션)</li>
               <li>제목이 원문 내용을 과장·왜곡하지 않았는가</li>
               <li>요약·본문이 원문의 핵심(숫자·고유명사 포함)을 정확히 전달하는가</li>
             </ul>
-            <p style={{ margin: "6px 0 0" }}>10=완벽히 충실 · 5~6=사소한 과장/누락 · 1~3=원문에 없는 내용 포함 또는 심각한 왜곡.</p>
-          </div>
+            <p>10=완벽히 충실 · 5~6=사소한 과장/누락 · 1~3=원문에 없는 내용 포함 또는 심각한 왜곡.</p>
+          </Callout>
         )}
 
-        {auditResult && <p style={{ fontSize: "0.78rem", margin: "0 0 12px", color: "var(--on-surface-variant)" }}>{auditResult}</p>}
+        {auditResult && <p className="adm-notice">{auditResult}</p>}
 
-        <div style={{ display: "flex", gap: 16, marginBottom: 14, fontSize: "0.78rem", color: "var(--on-surface-variant)", flexWrap: "wrap" }}>
-          <span>감사 완료 <strong style={{ color: "var(--on-surface)" }}>{contentAudit.auditedCount}</strong>건</span>
-          <span>미감사 <strong style={{ color: "var(--on-surface)" }}>{contentAudit.unauditedCount}</strong>건</span>
-          {contentAudit.avg != null && <span title="원문을 읽어 실제로 검증한 기사만 평균을 냈어요">평균 충실도 <strong style={{ color: "var(--on-surface)" }}>{contentAudit.avg}</strong>/10 <span>(검증 {contentAudit.verifiedCount}건 기준)</span></span>}
-          {contentAudit.dismissedCount > 0 && <span>완료처리 <strong style={{ color: "var(--on-surface)" }}>{contentAudit.dismissedCount}</strong>건</span>}
-        </div>
+        <StatStrip>
+          <span>감사 완료 <b>{contentAudit.auditedCount}</b>건</span>
+          <span>미감사 <b>{contentAudit.unauditedCount}</b>건</span>
+          {contentAudit.avg != null && <span title="원문을 읽어 실제로 검증한 기사만 평균을 냈어요">평균 충실도 <b>{contentAudit.avg}</b>/10 <small>(검증 {contentAudit.verifiedCount}건 기준)</small></span>}
+          {contentAudit.dismissedCount > 0 && <span>완료처리 <b>{contentAudit.dismissedCount}</b>건</span>}
+        </StatStrip>
 
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
           {([
@@ -813,7 +809,7 @@ function NewsTab({ news, view }: { news: NewsItem[]; view: "overview" | "issues"
             <Chip key={key} active={auditKind === key} count={contentAudit.byKind[key].length} onClick={() => { setAuditKind(key); setAuditShown(20); }}>{label}</Chip>
           ))}
         </div>
-        <p style={{ margin: "0 0 12px", fontSize: "0.75rem", color: "var(--on-surface-variant)" }}>{AUDIT_KIND_HINT[auditKind]}</p>
+        <p className="adm-hint">{AUDIT_KIND_HINT[auditKind]}</p>
 
         {contentAudit.byKind[auditKind].length > 0 ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -1049,7 +1045,7 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
   const [ruleStats, setRuleStats] = useState<{ stats: Record<string, number>; ready: boolean }>({ stats: {}, ready: false });
   // 행사 추가
   const [showAddModal, setShowAddModal] = useState(false);
-  const [period, setPeriod] = useState("upcoming");
+  const [period, setPeriod] = useState("month");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [today, setToday] = useState("");
@@ -1061,7 +1057,6 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
   }, []);
   const bounds = useMemo(() => {
     if (period === "custom") return { from: dateFrom, to: dateTo };
-    if (period === "upcoming") return { from: today, to: "" };
     if ((period === "month" || period === "next") && today) {
       const [y, m] = today.split("-").map(Number);
       const offset = period === "next" ? 1 : 0;
@@ -1343,91 +1338,6 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
         refreshKey={changesRefresh}
       />
 
-      {/* 규칙·점수 설정 — 자주 쓰지 않아 한 줄로 접어 둠 */}
-      <div style={{ marginBottom: 16 }}>
-        <button type="button" onClick={() => setSettingsOpen((v) => !v)} aria-expanded={settingsOpen}
-          style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 14px", borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 600, border: "1px solid var(--surface-container-high)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" }}>
-          규칙·점수 설정
-          <span style={{ fontWeight: 400, fontSize: 12, color: "var(--on-surface-variant)" }}>자동 비공개 규칙 · 행사 점수(주최사 가산)</span>
-          <span style={{ fontSize: 11, color: "var(--on-surface-variant)" }}>{settingsOpen ? "▲" : "▼"}</span>
-        </button>
-        {settingsOpen && (
-          <div style={{ paddingTop: 12 }}>
-      {/* 자동 비공개 규칙 관리 */}
-      <div style={{ marginBottom: 16, border: "1px solid var(--surface-container-high)", borderRadius: 10, overflow: "hidden" }}>
-        <button
-          onClick={() => { setFiltersOpen(o => !o); if (!filtersOpen && filters.length === 0) loadFilters(); }}
-          style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 16px", background: "var(--surface-container)", border: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, color: "var(--on-surface)" }}
-        >
-          <span>자동 비공개 규칙</span>
-          <span style={{ fontSize: 11, color: "var(--on-surface-variant)" }}>{filtersOpen ? "▲" : "▼"}</span>
-        </button>
-        {filtersOpen && (
-          <div style={{ padding: "12px 16px" }}>
-            <p style={{ margin: "0 0 10px", fontSize: 11, color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
-              규칙에 걸린 행사는 <b>수집 단계에서 미리 제외</b>됩니다. 행사명·분야 규칙은 추가 즉시 <b>기존 공개 행사도 비공개</b> 처리합니다
-              (EZPMP픽과, 직접 공개/비공개를 바꾼 행사는 건드리지 않음). 잘못 걸린 행사는 위 수집 변경 내역의 <b>자동 제외 내역</b>에서 <b>제외하지 않기</b>로 살립니다.
-            </p>
-            {ruleMsg && <p style={{ margin: "0 0 10px", fontSize: 11, fontWeight: 600, color: "var(--color-success)" }}>{ruleMsg}</p>}
-            {/* 규칙 추가 */}
-            <div style={{ display: "flex", gap: 6, marginBottom: 14 }}>
-              <select value={newFilterType} onChange={(e) => setNewFilterType(e.target.value as "name" | "industry" | "category")}
-                style={{ height: 30, padding: "0 6px", borderRadius: 6, fontSize: 12, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-low)", color: "var(--on-surface)", cursor: "pointer" }}>
-                <option value="name">행사명</option>
-                <option value="category">분야(AKEI)</option>
-                <option value="industry">품목(KEOA·쇼알라, AKEI는 분야명)</option>
-              </select>
-              <input value={newKeyword} onChange={(e) => setNewKeyword(e.target.value)} placeholder="키워드" onKeyDown={(e) => e.key === "Enter" && addKeyword()}
-                style={{ flex: 1, height: 30, padding: "0 8px", borderRadius: 6, fontSize: 12, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-low)", color: "var(--on-surface)", outline: "none" }} />
-              <input value={newMemo} onChange={(e) => setNewMemo(e.target.value)} placeholder="메모(선택)"
-                style={{ flex: 1, height: 30, padding: "0 8px", borderRadius: 6, fontSize: 12, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-low)", color: "var(--on-surface)", outline: "none" }} />
-              <button onClick={addKeyword} disabled={addingKeyword || !newKeyword.trim()} style={{ height: 30, padding: "0 12px", borderRadius: 6, border: "none", background: "var(--primary)", color: "var(--color-on-fill)", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>추가</button>
-            </div>
-            {/* 규칙 목록 — 유형별로 묶고, 최근 수집에서 걸린 건수를 표시 */}
-            {filters.length === 0 && <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>규칙 없음</span>}
-            {([
-              { type: "category", title: "분야 (AKEI 전시분야)", tone: "#059669", prefix: "분야" },
-              { type: "name",     title: "행사명",               tone: "#2563eb", prefix: "행사명" },
-              { type: "industry", title: "품목 (KEOA·쇼알라·AKEI 분야)",   tone: "#7c3aed", prefix: "품목" },
-            ] as const).map(({ type, title, tone, prefix }) => {
-              const group = filters.filter((f) => (f.filter_type ?? "name") === type);
-              if (!group.length) return null;
-              return (
-                <div key={type} style={{ marginBottom: 12 }}>
-                  <p style={{ margin: "0 0 6px", fontSize: 11, fontWeight: 700, color: tone }}>{title} · {group.length}개</p>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                    {group.map((f) => {
-                      const hits = ruleStats.stats[`${prefix}:${f.keyword}`] ?? 0;
-                      const idle = ruleStats.ready && hits === 0;
-                      return (
-                        <span key={f.id} title={idle ? "최근 수집에서 한 번도 걸리지 않은 규칙 — 정리 후보" : `최근 수집에서 ${hits}건 제외`}
-                          style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "3px 10px", borderRadius: 20, background: "var(--surface-container-high)", fontSize: 12, color: "var(--on-surface)", opacity: idle ? 0.6 : 1 }}>
-                          {f.keyword}
-                          {ruleStats.ready && (
-                            <span style={{ fontSize: 10, fontWeight: 700, padding: "0 5px", borderRadius: 4, background: idle ? "transparent" : `${tone}18`, color: idle ? "var(--on-surface-variant)" : tone }}>
-                              {idle ? "미적용" : `${hits}건`}
-                            </span>
-                          )}
-                          {f.memo && <span style={{ fontSize: 10, color: "var(--on-surface-variant)" }}>({f.memo})</span>}
-                          <button onClick={() => deleteKeyword(f.id)} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--color-danger)", fontSize: 14, lineHeight: 1, padding: "0 2px" }}>×</button>
-                        </span>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-            {ruleStats.ready && <p style={{ margin: "4px 0 0", fontSize: 10, color: "var(--on-surface-variant)" }}>건수는 최근 수집 기록 12개 기준입니다.</p>}
-          </div>
-        )}
-      </div>
-
-
-            <EventOrgAffinityPanel />
-          </div>
-        )}
-      </div>
-
       {/* 행사 추가 모달 */}
       {showAddModal && <AddEventModal onClose={() => setShowAddModal(false)} onAdd={row => {
         setEvents(prev => [row, ...prev].sort((a,b) => a.start_date.localeCompare(b.start_date)));
@@ -1440,7 +1350,7 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
         <Segmented
           value={period}
           onChange={setPeriod}
-          options={[["upcoming", "진행 중·예정"], ["month", "이번 달"], ["next", "다음 달"], ["custom", "직접 지정"], ["all", "전체 기간"]] as const}
+          options={[["all", "전체 기간"], ["month", "이번 달"], ["next", "다음 달"], ["custom", "직접 지정"]] as const}
         />
         {period === "custom" && (
           <div style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "var(--adm-fs-base)" }}>
@@ -1691,6 +1601,80 @@ function EventsTab({ initialEvents }: { initialEvents: EventRow[] }) {
           ))}
         </div>
         </div>
+      </div>
+
+      {/* 규칙·점수 설정 — 자주 쓰지 않아 표 아래에 한 줄로 접어 둠 */}
+      <div style={{ marginTop: 20 }}>
+        <button type="button" className="adm-btn" onClick={() => setSettingsOpen((v) => !v)} aria-expanded={settingsOpen}>
+          규칙·점수 설정
+          <span style={{ fontWeight: 400, color: "var(--on-surface-variant)" }}>자동 비공개 규칙 · 행사 점수(주최사 가산)</span>
+          <span style={{ fontSize: "var(--adm-fs-xs)", color: "var(--on-surface-variant)" }}>{settingsOpen ? "▲" : "▼"}</span>
+        </button>
+        {settingsOpen && (
+          <div style={{ paddingTop: 12 }}>
+      {/* 자동 비공개 규칙 관리 */}
+      <div className="adm-card" style={{ marginBottom: 16, overflow: "hidden" }}>
+        <button type="button" className="adm-acc-head" aria-expanded={filtersOpen}
+          onClick={() => { setFiltersOpen(o => !o); if (!filtersOpen && filters.length === 0) loadFilters(); }}>
+          <span>자동 비공개 규칙</span>
+          <span className="adm-acc-head__chev">{filtersOpen ? "▲" : "▼"}</span>
+        </button>
+        {filtersOpen && (
+          <div style={{ padding: "12px 16px" }}>
+            <p className="adm-hint" style={{ lineHeight: 1.6 }}>
+              규칙에 걸린 행사는 <b>수집 단계에서 미리 제외</b>됩니다. 행사명·분야 규칙은 추가 즉시 <b>기존 공개 행사도 비공개</b> 처리합니다
+              (EZPMP픽과, 직접 공개/비공개를 바꾼 행사는 건드리지 않음). 잘못 걸린 행사는 위 수집 변경 내역의 <b>자동 제외 내역</b>에서 <b>제외하지 않기</b>로 살립니다.
+            </p>
+            {ruleMsg && <p className="adm-notice" style={{ color: "var(--color-success-fg)", fontWeight: 600 }}>{ruleMsg}</p>}
+            {/* 규칙 추가 */}
+            <div style={{ display: "flex", gap: 6, marginBottom: 14 }}>
+              <select className="adm-input adm-input--auto" aria-label="규칙 종류" value={newFilterType} onChange={(e) => setNewFilterType(e.target.value as "name" | "industry" | "category")}>
+                <option value="name">행사명</option>
+                <option value="category">분야(AKEI)</option>
+                <option value="industry">품목(KEOA·쇼알라, AKEI는 분야명)</option>
+              </select>
+              <input className="adm-input" style={{ flex: 1 }} value={newKeyword} onChange={(e) => setNewKeyword(e.target.value)} placeholder="키워드" onKeyDown={(e) => e.key === "Enter" && addKeyword()} />
+              <input className="adm-input" style={{ flex: 1 }} value={newMemo} onChange={(e) => setNewMemo(e.target.value)} placeholder="메모(선택)" />
+              <Button variant="primary" onClick={addKeyword} disabled={addingKeyword || !newKeyword.trim()}>추가</Button>
+            </div>
+            {/* 규칙 목록 — 유형별로 묶고, 최근 수집에서 걸린 건수를 표시 */}
+            {filters.length === 0 && <p className="adm-hint">규칙 없음</p>}
+            {([
+              { type: "category", title: "분야 (AKEI 전시분야)", tone: "var(--color-success-fg)", prefix: "분야" },
+              { type: "name",     title: "행사명",               tone: "var(--color-info-fg)", prefix: "행사명" },
+              { type: "industry", title: "품목 (KEOA·쇼알라·AKEI 분야)",   tone: "var(--color-chart-1)", prefix: "품목" },
+            ] as const).map(({ type, title, tone, prefix }) => {
+              const group = filters.filter((f) => (f.filter_type ?? "name") === type);
+              if (!group.length) return null;
+              return (
+                <div key={type} style={{ marginBottom: 12 }}>
+                  <p className="adm-group-title" style={{ color: tone }}>{title} · {group.length}개</p>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {group.map((f) => {
+                      const hits = ruleStats.stats[`${prefix}:${f.keyword}`] ?? 0;
+                      const idle = ruleStats.ready && hits === 0;
+                      return (
+                        <span key={f.id} className={`adm-tag${idle ? " adm-tag--idle" : ""}`} title={idle ? "최근 수집에서 한 번도 걸리지 않은 규칙 — 정리 후보" : `최근 수집에서 ${hits}건 제외`}>
+                          {f.keyword}
+                          {ruleStats.ready && <Badge>{idle ? "미적용" : `${hits}건`}</Badge>}
+                          {f.memo && <span style={{ fontSize: "var(--adm-fs-xs)", color: "var(--on-surface-variant)" }}>({f.memo})</span>}
+                          <button type="button" className="adm-tag__x" aria-label={`${f.keyword} 삭제`} onClick={() => deleteKeyword(f.id)}>×</button>
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+            {ruleStats.ready && <p className="adm-hint" style={{ margin: "4px 0 0" }}>건수는 최근 수집 기록 12개 기준입니다.</p>}
+          </div>
+        )}
+      </div>
+
+
+            <EventOrgAffinityPanel />
+          </div>
+        )}
       </div>
     </div>
   );

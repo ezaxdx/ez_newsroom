@@ -17,6 +17,34 @@ export function PageHeader({ title, desc, help }: { title: string; desc?: ReactN
   );
 }
 
+/* ── 섹션 머리말 — 제목 + 한 줄 설명 + 오른쪽 버튼(actions) ── */
+export function SectionHeader({ title, desc, actions }: { title: string; desc?: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="adm-sec-head">
+      <div>
+        <h2 className="adm-sec-head__title">{title}</h2>
+        {desc && <p className="adm-sec-head__desc">{desc}</p>}
+      </div>
+      {actions && <div className="adm-sec-head__actions">{actions}</div>}
+    </div>
+  );
+}
+
+/* ── 요약 수치 줄 — 안에 라벨과 <b>값</b> 을 자유롭게. 예: <span>감사 완료 <b>1378</b>건</span> ── */
+export function StatStrip({ children }: { children: ReactNode }) {
+  return <div className="adm-stats">{children}</div>;
+}
+
+/* ── 안내 상자 — 기준·규칙처럼 길게 읽는 설명 ── */
+export function Callout({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <div className="adm-callout">
+      {title && <p className="adm-callout__title">{title}</p>}
+      {children}
+    </div>
+  );
+}
+
 /* ── 버튼 ── */
 export function Button({ variant = "secondary", size = "md", icon, className, type = "button", ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "secondary" | "ghost" | "danger";

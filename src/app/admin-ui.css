@@ -277,3 +277,79 @@
   .adm-tab[aria-selected="true"] { color: var(--on-surface); font-weight: 600; border-bottom-color: var(--on-surface); }
   .adm-tab .adm-badge { font-weight: 600; }
 }
+
+@layer components {
+  /* ── 섹션 머리말: 제목 16 → 설명 13, 오른쪽에 버튼 ── */
+  .adm-sec-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .adm-sec-head__title { margin: 0; font-size: var(--adm-fs-lg); font-weight: 700; letter-spacing: -0.01em; color: var(--on-surface); }
+  .adm-sec-head__desc { margin: 4px 0 0; max-width: 720px; font-size: var(--adm-fs-base); line-height: 1.6; color: var(--on-surface-variant); }
+  .adm-sec-head__actions { display: flex; align-items: center; gap: 8px; }
+
+  /* ── 요약 수치 줄: 라벨 + 굵은 값 ── */
+  .adm-stats {
+    display: flex; flex-wrap: wrap; gap: 8px 24px; margin-bottom: 16px; padding: 10px 16px;
+    border: 1px solid var(--adm-line); border-radius: var(--adm-r-card); background: var(--surface-container-lowest);
+    font-size: var(--adm-fs-base); color: var(--on-surface-variant);
+  }
+  .adm-stats b { margin: 0 2px; font-size: var(--adm-fs-md); font-weight: 700; color: var(--on-surface); }
+  .adm-stats small { font-size: var(--adm-fs-sm); color: var(--color-neutral); }
+
+  /* ── 안내 상자(판단 기준 같은 설명) ── */
+  .adm-callout {
+    margin-bottom: 16px; padding: 14px 16px; border: 1px solid var(--adm-line); border-radius: var(--adm-r-card);
+    background: var(--surface-container-low); font-size: var(--adm-fs-base); line-height: 1.7; color: var(--on-surface-variant);
+  }
+  .adm-callout__title { margin: 0 0 6px; font-size: var(--adm-fs-base); font-weight: 700; color: var(--on-surface); }
+  .adm-callout ul { margin: 0; padding-left: 18px; }
+  .adm-callout p { margin: 8px 0 0; }
+
+  /* ── 목록 위 한 줄 설명 / 결과 안내 ── */
+  .adm-hint { margin: 0 0 12px; font-size: var(--adm-fs-sm); color: var(--on-surface-variant); }
+  .adm-notice { margin: 0 0 12px; padding: 8px 12px; border-radius: var(--adm-r-control); background: var(--surface-container-low); font-size: var(--adm-fs-base); color: var(--on-surface); }
+}
+
+@layer components {
+  /* ── 접이식 패널 머리줄 ── */
+  .adm-acc-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 12px 16px; cursor: pointer;
+    border: 0; background: var(--surface-container); font-size: var(--adm-fs-base); font-weight: 600; color: var(--on-surface); text-align: left;
+  }
+  .adm-acc-head:hover { background: var(--surface-container-high); }
+  .adm-acc-head__sub { font-weight: 500; color: var(--on-surface-variant); }
+  .adm-acc-head__chev { font-size: var(--adm-fs-xs); color: var(--on-surface-variant); }
+
+  /* ── 목록 행(테두리로만 구분) ── */
+  .adm-rows { border: 1px solid var(--adm-line); border-radius: var(--adm-r-card); background: var(--surface-container-lowest); overflow: hidden; }
+  .adm-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; }
+  .adm-row + .adm-row { border-top: 1px solid var(--adm-line); }
+  .adm-row--stack { flex-direction: column; align-items: stretch; gap: 8px; }
+  .adm-row__main { flex: 1; min-width: 0; }
+  .adm-row__name { display: flex; align-items: center; gap: 6px; font-size: var(--adm-fs-base); font-weight: 600; color: var(--on-surface); }
+  .adm-row__name > span:last-child, .adm-row__name > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .adm-row__meta { margin-top: 2px; font-size: var(--adm-fs-sm); line-height: 1.55; color: var(--on-surface-variant); }
+  .adm-row__meta b { color: var(--color-warning-fg); }
+  .adm-row__actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+  /* ── 목록 위 도구줄(전체 선택 등) ── */
+  .adm-toolbar {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; padding: 6px 12px;
+    border-radius: var(--adm-r-control); background: var(--surface-container); font-size: var(--adm-fs-sm); color: var(--on-surface-variant);
+  }
+  .adm-toolbar label { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--on-surface); cursor: pointer; }
+
+  /* ── 오류 문구 ── */
+  .adm-error { margin: 0 0 8px; font-size: var(--adm-fs-sm); color: var(--color-danger); }
+}
+
+@layer components {
+  /* ── 지울 수 있는 태그(규칙 키워드·주최사 이름) ── */
+  .adm-tag {
+    display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; border-radius: var(--adm-r-pill);
+    background: var(--surface-container-high); font-size: var(--adm-fs-sm); color: var(--on-surface);
+  }
+  .adm-tag--idle { opacity: 0.6; }
+  .adm-tag__x { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; color: var(--color-danger); font-size: var(--adm-fs-md); line-height: 1; }
+  .adm-tag__x:hover { background: var(--color-danger-bg); }
+  .adm-group-title { margin: 0 0 6px; font-size: var(--adm-fs-sm); font-weight: 700; }
+  .adm-group-title span { font-weight: 500; color: var(--on-surface-variant); }
+}
