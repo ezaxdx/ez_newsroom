@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Loader2, Pencil, X as XIcon } from "lucide-react";
 import type { NewsItem } from "@/lib/types";
+import { Button, Segmented } from "@/components/admin/ui";
 
 export const CATEGORY_OPTIONS = ["MICE", "TOURISM", "AI", "EZPMP"];
 // 보드의 레벨 배지(Beginner / Intermediate / Advanced)와 같은 용어를 씀
@@ -16,11 +17,7 @@ type Rewrite = { title: string; summary_short: string; content_long: string; imp
 export default function CategoryEditor({ item, onOpen }: { item: NewsItem; onOpen: () => void }) {
   const tip = item.category_reason ? `AI 판단 근거: ${item.category_reason}\n(클릭해서 카테고리 변경)` : "클릭해서 카테고리 변경";
   return (
-    <button
-      type="button" title={tip} onClick={onOpen}
-      className="px-2 py-0.5 rounded-full text-[0.62rem] font-bold tracking-wide uppercase flex items-center gap-1"
-      style={{ background: "var(--surface-container-highest)", color: "var(--on-surface-variant)", border: "none", cursor: "pointer" }}
-    >
+    <button type="button" title={tip} onClick={onOpen} className="adm-badge adm-badge--btn" style={{ gap: 4, padding: "2px 8px" }}>
       {item.category}
       {item.category_edited && <Pencil size={8} aria-label="관리자가 수정함" />}
     </button>
@@ -92,7 +89,7 @@ export function CategoryChangeDialog({ item, target, onPatch, onClose, embedded 
       <div className="w-full rounded-xl p-5 flex flex-col gap-4" style={{ maxWidth: embedded ? "100%" : draft ? 960 : 520, background: "var(--surface-container-lowest)", boxShadow: embedded ? "none" : "0 8px 32px rgba(26,28,29,0.18)", textTransform: "none", letterSpacing: "normal", fontWeight: 400 }}>
         <div className="flex items-center justify-between">
           <h3 className="text-base font-bold m-0">카테고리 변경 · {item.category} → {target}</h3>
-          <button onClick={() => !busy && close()} aria-label="닫기" style={{ background: "none", border: "none", cursor: "pointer", color: "var(--on-surface-variant)" }}><XIcon size={18} /></button>
+          <Button variant="ghost" icon aria-label="닫기" onClick={() => !busy && close()}><XIcon size={18} /></Button>
         </div>
         <p className="text-sm m-0" style={{ color: "var(--on-surface)" }}>{item.title}</p>
 
@@ -103,28 +100,18 @@ export function CategoryChangeDialog({ item, target, onPatch, onClose, embedded 
             </p>
             <div className="flex flex-col gap-1.5">
               <span className="text-[0.7rem] font-semibold" style={{ color: "var(--on-surface-variant)" }}>다시 쓸 글의 수준 <span className="font-normal">(카테고리만 변경할 때는 적용되지 않아요)</span></span>
-              <div className="flex gap-1.5">
-                {LEVEL_CHOICES.map((c) => {
-                  const on = lvChoice === c;
-                  return (
-                    <button key={c} type="button" disabled={!!busy} onClick={() => setLvChoice(c)} className="flex-1 h-8 rounded-md text-xs font-semibold"
-                      style={{ background: on ? "var(--primary)" : "var(--surface-container-low)", color: on ? "var(--surface-container-lowest)" : "var(--on-surface-variant)", border: "none", cursor: "pointer" }}>
-                      {c === "keep" ? `유지 (${LEVEL_LABEL[curLevel] ?? curLevel})` : LEVEL_LABEL[c]}
-                    </button>
-                  );
-                })}
-              </div>
+              <Segmented
+                value={lvChoice}
+                onChange={(v) => { if (!busy) setLvChoice(v); }}
+                options={LEVEL_CHOICES.map((c) => [c, c === "keep" ? `유지 (${LEVEL_LABEL[curLevel] ?? curLevel})` : LEVEL_LABEL[c]] as const)}
+              />
               <span className="text-[0.68rem]" style={{ color: "var(--on-surface-variant)", lineHeight: 1.5 }}>카테고리가 바뀌면 독자층도 달라질 수 있어요. 바꾸지 않으면 지금 레벨({LEVEL_LABEL[curLevel] ?? curLevel})로 씁니다.</span>
             </div>
             {err && <p className="text-xs m-0" style={{ color: "var(--color-danger-fg)" }}>{err}</p>}
             <div className="flex justify-end gap-2 flex-wrap sticky bottom-0 py-3" style={{ background: "var(--surface-container-lowest)" }}>
-              <button onClick={close} disabled={!!busy} className="h-9 px-4 rounded-md text-sm font-medium" style={{ background: "var(--surface-container-highest)", color: "var(--on-surface)", border: "none", cursor: "pointer" }}>취소</button>
-              <button onClick={saveOnly} disabled={!!busy} className="h-9 px-4 rounded-md text-sm font-semibold flex items-center gap-2 disabled:opacity-50" style={{ background: "var(--surface-container-highest)", color: "var(--on-surface)", border: "none", cursor: "pointer" }}>
-                {busy === "only" && <Loader2 size={13} className="animate-spin" />}카테고리만 변경
-              </button>
-              <button onClick={makeDraft} disabled={!!busy || blocked} className="h-9 px-4 rounded-md text-sm font-semibold flex items-center gap-2 disabled:opacity-50" style={{ background: "var(--primary)", color: "var(--color-on-fill)", border: "none", cursor: "pointer" }}>
-                {busy === "rewrite" && <Loader2 size={13} className="animate-spin" />}{target} 관점으로 다시 쓰기
-              </button>
+              <Button onClick={close} disabled={!!busy}>취소</Button>
+              <Button onClick={saveOnly} disabled={!!busy}>{busy === "only" && <Loader2 size={13} className="animate-spin" />}카테고리만 변경</Button>
+              <Button variant="primary" onClick={makeDraft} disabled={!!busy || blocked}>{busy === "rewrite" && <Loader2 size={13} className="animate-spin" />}{target} 관점으로 다시 쓰기</Button>
             </div>
             {busy === "rewrite" && <p className="text-xs m-0" style={{ color: "var(--on-surface-variant)" }}>AI가 새로 쓰는 중이에요… (10~20초)</p>}
           </>
@@ -146,10 +133,8 @@ export function CategoryChangeDialog({ item, target, onPatch, onClose, embedded 
             <p className="text-xs m-0" style={{ color: "var(--on-surface-variant)" }}>[교체]하면 지금 글이 새 글로 바뀌고(글 수준: <b>{LEVEL_LABEL[effLevel] ?? effLevel}</b>), 품질 감사를 다시 받아요. 마음에 안 들면 [취소]하세요 (아무것도 바뀌지 않아요).</p>
             {err && <p className="text-xs m-0" style={{ color: "var(--color-danger-fg)" }}>{err}</p>}
             <div className="flex justify-end gap-2 flex-wrap sticky bottom-0 py-3" style={{ background: "var(--surface-container-lowest)" }}>
-              <button onClick={close} disabled={!!busy} className="h-9 px-4 rounded-md text-sm font-medium" style={{ background: "var(--surface-container-highest)", color: "var(--on-surface)", border: "none", cursor: "pointer" }}>취소</button>
-              <button onClick={replace} disabled={!!busy} className="h-9 px-4 rounded-md text-sm font-semibold flex items-center gap-2 disabled:opacity-50" style={{ background: "var(--primary)", color: "var(--color-on-fill)", border: "none", cursor: "pointer" }}>
-                {busy === "replace" && <Loader2 size={13} className="animate-spin" />}교체
-              </button>
+              <Button onClick={close} disabled={!!busy}>취소</Button>
+              <Button variant="primary" onClick={replace} disabled={!!busy}>{busy === "replace" && <Loader2 size={13} className="animate-spin" />}교체</Button>
             </div>
           </>
         )}

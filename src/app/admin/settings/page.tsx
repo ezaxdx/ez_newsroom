@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Plus, X, Sparkles, Loader2, ChevronLeft, ChevronRight, Check, ToggleLeft, ToggleRight, Lock } from "lucide-react";
+import { Plus, X, Sparkles, Loader2, ChevronLeft, ChevronRight, Check, Lock } from "lucide-react";
 import HelpPanel, { HelpTrigger, Section, Item, Def } from "@/components/admin/HelpPanel";
 import SettingsCard from "@/components/admin/SettingsCard";
+import { Button, Chip, Switch, PageHeader } from "@/components/admin/ui";
 import { useTabParam } from "@/lib/useTabParam";
 
 type Preset = { label: string; prompt: string };
@@ -69,33 +70,17 @@ function runWindows(days: number[]): { day: number; prev: number; gap: number }[
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 
-const inputStyle: React.CSSProperties = {
-  height: 34, padding: "0 10px", borderRadius: 6, fontSize: 13, outline: "none",
-  border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-low)", color: "var(--on-surface)",
-};
-const textareaStyle: React.CSSProperties = {
-  width: "100%", boxSizing: "border-box", padding: "10px 12px", borderRadius: 6, fontSize: 13, lineHeight: 1.6, resize: "vertical", fontFamily: "inherit", outline: "none",
-  border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-low)", color: "var(--on-surface)",
-};
-const ghostBtn: React.CSSProperties = {
-  height: 30, padding: "0 12px", borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap",
-  border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)",
-};
-const label: React.CSSProperties = { fontSize: 12, fontWeight: 600, color: "var(--on-surface-variant)" };
-
 /** 카드 안 맨 아래의 저장 줄 — 이 카드만 저장한다 */
 function SaveRow({ dirty, saving, saved, onSave }: { dirty: boolean; saving: boolean; saved: boolean; onSave: () => void }) {
   return (
     <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 10, marginTop: 14 }}>
-      <span style={{ fontSize: 12, color: saved ? "var(--color-success-fg)" : "var(--on-surface-variant)" }}>
+      <span style={{ fontSize: "var(--adm-fs-sm)", color: saved ? "var(--color-success-fg)" : "var(--on-surface-variant)" }}>
         {saved ? "저장했어요" : dirty ? "저장 안 한 변경이 있어요" : ""}
       </span>
-      <button type="button" onClick={onSave} disabled={!dirty || saving}
-        style={{ height: 32, padding: "0 16px", borderRadius: 6, border: "none", fontSize: 13, fontWeight: 600, background: "var(--primary)", color: "var(--color-on-fill)",
-          cursor: !dirty || saving ? "not-allowed" : "pointer", opacity: !dirty || saving ? 0.4 : 1, display: "inline-flex", alignItems: "center", gap: 6 }}>
+      <Button variant="primary" onClick={onSave} disabled={!dirty || saving}>
         {saving && <Loader2 size={13} className="animate-spin" />}
         {saving ? "저장 중..." : "저장"}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -307,25 +292,24 @@ export default function SettingsPage() {
 
   return (
     <div className="p-8" style={{ maxWidth: 1280 }}>
-      <div style={{ marginBottom: 20 }}>
-        <h2 className="text-xl font-bold tracking-tight m-0 flex items-center gap-2">큐레이션 설정 <HelpTrigger onClick={() => setHelpOpen(true)} /></h2>
-        <p className="text-sm m-0 mt-0.5" style={{ color: "var(--on-surface-variant)" }}>
-          카드마다 따로 저장해요. 카테고리 추가·숨기기는 누르면 바로 뉴스룸 메뉴에 반영돼요.
-        </p>
-        {error && <p role="alert" style={{ margin: "8px 0 0", fontSize: 13, color: "var(--color-danger-fg)" }}>{error}</p>}
-      </div>
+      <PageHeader
+        title="큐레이션 설정"
+        desc="카드마다 따로 저장해요. 카테고리 추가·숨기기는 누르면 바로 뉴스룸 메뉴에 반영돼요."
+        help={<HelpTrigger onClick={() => setHelpOpen(true)} />}
+      />
+      {error && <p role="alert" className="adm-error" style={{ marginTop: -12, marginBottom: 12 }}>{error}</p>}
 
       {/* ── 공통 설정 ── */}
-      <p style={{ ...label, margin: "0 0 8px" }}>공통</p>
+      <p className="adm-field__label" style={{ marginBottom: 8 }}>공통</p>
 
       <SettingsCard title="회사 컨텍스트" dirty={dirty.company}
         summary={companyContext.length > 0 ? `${companyContext.length.toLocaleString()}자 입력됨` : "비어 있음"}>
-        <p style={{ margin: "0 0 10px", fontSize: 12, color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
+        <p className="adm-hint">
           모든 카테고리에 공통으로 적용되는 회사 시각이에요. AI의 기사 평가 기준과 시사점 작성 방향에 반영돼요. 비어 있으면 회사 컨텍스트 없이 기사를 만들어요.
         </p>
         <textarea value={companyContext} onChange={(e) => setCompanyContext(e.target.value)} rows={12}
           placeholder={"당신은 [회사명]의 뉴스 큐레이션 AI입니다.\n\n【회사 소개】\n...\n\n【사업영역】\n...\n\n【시사점 작성 기준】\n시사점은 반드시 우리 회사 사업 관점에서 작성하세요."}
-          style={textareaStyle} />
+          className="adm-input" />
         <SaveRow dirty={dirty.company} saving={saving === "company"} saved={justSaved === "company"} onSave={saveCompany} />
       </SettingsCard>
 
@@ -334,11 +318,8 @@ export default function SettingsPage() {
           ? `켜짐 · ${runWindows(autoSchedule.days).map((w) => `${DAY_LABELS[w.day]} ${w.gap}일치`).join(" · ") || "요일 없음"} · ${String(autoSchedule.hour).padStart(2, "0")}:00 기준`
           : "꺼짐"}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
-          <button type="button" onClick={() => setAutoSchedule((s) => ({ ...s, enabled: !s.enabled }))}
-            style={{ background: "none", border: "none", cursor: "pointer", padding: 0, lineHeight: 0 }} aria-label="자동 큐레이션 켜기/끄기">
-            {autoSchedule.enabled ? <ToggleRight size={28} style={{ color: "var(--primary)" }} /> : <ToggleLeft size={28} style={{ color: "var(--on-surface-variant)" }} />}
-          </button>
-          <span style={{ fontSize: 13, fontWeight: 600 }}>{autoSchedule.enabled ? "켜짐" : "꺼짐"}</span>
+          <Switch checked={autoSchedule.enabled} label="자동 큐레이션 켜기/끄기" onChange={(next) => setAutoSchedule((s) => ({ ...s, enabled: next }))} />
+          <span style={{ fontSize: "var(--adm-fs-base)", fontWeight: 600 }}>{autoSchedule.enabled ? "켜짐" : "꺼짐"}</span>
           <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>
             {autoSchedule.enabled ? "선택한 요일에 자동으로 AI 큐레이션이 실행돼요" : "켜면 선택한 요일에 자동으로 AI 큐레이션이 실행돼요"}
           </span>
@@ -346,15 +327,13 @@ export default function SettingsPage() {
         {autoSchedule.enabled && (
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <div>
-              <p style={{ ...label, margin: "0 0 6px" }}>실행 요일</p>
+              <p className="adm-field__label">실행 요일</p>
               <div style={{ display: "flex", gap: 6 }}>
                 {DAY_LABELS.map((l, val) => {
                   const isOn = autoSchedule.days.includes(val);
                   return (
-                    <button key={val} type="button"
-                      onClick={() => setAutoSchedule((s) => ({ ...s, days: isOn ? s.days.filter((d) => d !== val) : [...s.days, val].sort() }))}
-                      style={{ width: 34, height: 34, borderRadius: "50%", fontSize: 12, fontWeight: 700, border: "none", cursor: "pointer",
-                        background: isOn ? "var(--primary)" : "var(--surface-container-highest)", color: isOn ? "var(--color-on-fill)" : "var(--on-surface-variant)" }}>
+                    <button key={val} type="button" className="adm-day" aria-pressed={isOn}
+                      onClick={() => setAutoSchedule((s) => ({ ...s, days: isOn ? s.days.filter((d) => d !== val) : [...s.days, val].sort() }))}>
                       {l}
                     </button>
                   );
@@ -362,14 +341,14 @@ export default function SettingsPage() {
               </div>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span style={label}>기준 시각 (한국시간)</span>
-              <select value={autoSchedule.hour} onChange={(e) => setAutoSchedule((s) => ({ ...s, hour: Number(e.target.value) }))} style={inputStyle}>
+              <span className="adm-field__label" style={{ margin: 0 }}>기준 시각 (한국시간)</span>
+              <select value={autoSchedule.hour} onChange={(e) => setAutoSchedule((s) => ({ ...s, hour: Number(e.target.value) }))} className="adm-input adm-input--auto">
                 {Array.from({ length: 24 }, (_, i) => <option key={i} value={i}>{String(i).padStart(2, "0")}:00</option>)}
               </select>
             </div>
             {autoSchedule.days.length > 0 && (
-              <div style={{ background: "var(--surface-container-low)", borderRadius: 8, padding: "10px 12px" }}>
-                <p style={{ ...label, margin: "0 0 6px" }}>뉴스를 가져오는 구간 (실행할 때마다 자동 계산)</p>
+              <div className="adm-callout" style={{ marginBottom: 0 }}>
+                <p className="adm-field__label">뉴스를 가져오는 구간 (실행할 때마다 자동 계산)</p>
                 {runWindows(autoSchedule.days).map((w) => (
                   <p key={w.day} style={{ margin: 0, fontSize: 13, lineHeight: 1.8 }}>
                     <strong>{DAY_LABELS[w.day]}요일 실행</strong> → {DAY_LABELS[w.prev]}요일 {String(autoSchedule.hour).padStart(2, "0")}:00 ~ {DAY_LABELS[w.day]}요일 {String(autoSchedule.hour).padStart(2, "0")}:00 <span style={{ color: "var(--on-surface-variant)" }}>({w.gap}일치)</span>
@@ -392,31 +371,31 @@ export default function SettingsPage() {
 
       <SettingsCard title="자동 발행 퀄리티 기준" dirty={dirty.quality}
         summary={`${qualityThresholds.auto_publish}점 이상 발행 · ${qualityThresholds.staging}~${qualityThresholds.auto_publish - 1}점 대기 · ${qualityThresholds.staging - 1}점 이하 폐기`}>
-        <p style={{ margin: "0 0 12px", fontSize: 12, color: "var(--on-surface-variant)" }}>AI가 생성한 기사의 퀄리티 점수(1~10)에 따라 자동으로 처리돼요.</p>
+        <p className="adm-hint">AI가 생성한 기사의 퀄리티 점수(1~10)에 따라 자동으로 처리돼요.</p>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>
-          <div style={{ padding: 12, borderRadius: 8, textAlign: "center", background: "var(--surface-container-low)" }}>
-            <p style={{ ...label, margin: "0 0 4px" }}>자동 발행</p>
-            <p style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>{qualityThresholds.auto_publish}<span style={{ fontSize: 12, fontWeight: 400, color: "var(--on-surface-variant)" }}> 점 이상</span></p>
+          <div className="adm-tile">
+            <p className="adm-field__label">자동 발행</p>
+            <p className="adm-tile__value">{qualityThresholds.auto_publish}<span style={{ fontSize: 12, fontWeight: 400, color: "var(--on-surface-variant)" }}> 점 이상</span></p>
             <input type="range" min={6} max={10} value={qualityThresholds.auto_publish} style={{ width: "100%", marginTop: 8 }}
               onChange={(e) => setQualityThresholds((t) => ({ ...t, auto_publish: Math.max(Number(e.target.value), t.staging + 1) }))} />
           </div>
-          <div style={{ padding: 12, borderRadius: 8, textAlign: "center", background: "var(--surface-container-low)" }}>
-            <p style={{ ...label, margin: "0 0 4px" }}>대기열</p>
-            <p style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>{qualityThresholds.staging}~{qualityThresholds.auto_publish - 1}<span style={{ fontSize: 12, fontWeight: 400, color: "var(--on-surface-variant)" }}> 점</span></p>
+          <div className="adm-tile">
+            <p className="adm-field__label">대기열</p>
+            <p className="adm-tile__value">{qualityThresholds.staging}~{qualityThresholds.auto_publish - 1}<span style={{ fontSize: 12, fontWeight: 400, color: "var(--on-surface-variant)" }}> 점</span></p>
             <input type="range" min={3} max={8} value={qualityThresholds.staging} style={{ width: "100%", marginTop: 8 }}
               onChange={(e) => setQualityThresholds((t) => ({ ...t, staging: Math.min(Number(e.target.value), t.auto_publish - 1) }))} />
           </div>
-          <div style={{ padding: 12, borderRadius: 8, textAlign: "center", background: "var(--surface-container-low)" }}>
-            <p style={{ ...label, margin: "0 0 4px" }}>자동 폐기</p>
-            <p style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>{qualityThresholds.staging - 1}<span style={{ fontSize: 12, fontWeight: 400, color: "var(--on-surface-variant)" }}> 점 이하</span></p>
+          <div className="adm-tile">
+            <p className="adm-field__label">자동 폐기</p>
+            <p className="adm-tile__value">{qualityThresholds.staging - 1}<span style={{ fontSize: 12, fontWeight: 400, color: "var(--on-surface-variant)" }}> 점 이하</span></p>
           </div>
         </div>
         <SaveRow dirty={dirty.quality} saving={saving === "quality"} saved={justSaved === "quality"} onSave={saveQuality} />
       </SettingsCard>
 
       {/* ── 카테고리 ── */}
-      <p style={{ ...label, margin: "20px 0 8px" }}>카테고리 — 뉴스룸 상단 메뉴에 이 순서로 보여요</p>
-      <div style={{ background: "var(--surface-container-lowest)", border: "1px solid var(--surface-container-highest)", borderRadius: 10, marginBottom: 12 }}>
+      <p className="adm-field__label" style={{ margin: "20px 0 8px" }}>카테고리 — 뉴스룸 상단 메뉴에 이 순서로 보여요</p>
+      <div className="adm-card" style={{ marginBottom: 12 }}>
         <div className="adm-tabs" role="tablist" style={{ alignItems: "flex-end", padding: "8px 12px 0" }}>
           {navCategories.map((cat) => (
             <button key={cat} type="button" role="tab" aria-selected={tab === cat} className="adm-tab"
@@ -424,20 +403,15 @@ export default function SettingsPage() {
               {cat}
             </button>
           ))}
-          <button type="button" onClick={() => setAddOpen((o) => !o)}
-            style={{ ...ghostBtn, marginLeft: "auto", marginBottom: 6, flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 4 }}>
-            <Plus size={13} /> 카테고리 추가
-          </button>
+          <Button size="sm" onClick={() => setAddOpen((o) => !o)} style={{ marginLeft: "auto", marginBottom: 6, flexShrink: 0 }}><Plus size={13} /> 카테고리 추가</Button>
         </div>
 
         {addOpen && (
           <div style={{ display: "flex", gap: 8, alignItems: "center", padding: "10px 12px", background: "var(--surface-container-low)", borderBottom: "1px solid var(--surface-container-high)" }}>
             <input value={newCat} onChange={(e) => setNewCat(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addCategory()} autoFocus
-              placeholder="새 카테고리 이름" style={{ ...inputStyle, width: 200 }} />
-            <button type="button" onClick={addCategory} disabled={!newCat.trim() || saving === "nav"}
-              style={{ height: 34, padding: "0 14px", borderRadius: 6, border: "none", fontSize: 13, fontWeight: 600, background: "var(--primary)", color: "var(--color-on-fill)",
-                cursor: !newCat.trim() ? "not-allowed" : "pointer", opacity: !newCat.trim() ? 0.4 : 1 }}>추가</button>
-            <button type="button" onClick={() => { setAddOpen(false); setNewCat(""); }} style={{ ...ghostBtn, height: 34 }}>취소</button>
+              placeholder="새 카테고리 이름" className="adm-input" style={{ width: 200 }} />
+            <Button variant="primary" onClick={addCategory} disabled={!newCat.trim() || saving === "nav"}>추가</Button>
+            <Button onClick={() => { setAddOpen(false); setNewCat(""); }}>취소</Button>
             <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>누르면 바로 뉴스룸 메뉴에 들어가요</span>
           </div>
         )}
@@ -446,14 +420,8 @@ export default function SettingsPage() {
           <div style={{ padding: 14 }}>
             {/* 순서 — 기능은 있고 지금은 잠겨 있음 */}
             <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 12, fontSize: 12, color: "var(--on-surface-variant)" }}>
-              <button type="button" disabled={CATEGORY_REORDER_LOCKED || idx <= 0} onClick={() => moveCategory(tab, -1)} aria-label="앞으로 옮기기"
-                style={{ ...ghostBtn, height: 26, padding: "0 8px", opacity: CATEGORY_REORDER_LOCKED || idx <= 0 ? 0.4 : 1, cursor: CATEGORY_REORDER_LOCKED || idx <= 0 ? "not-allowed" : "pointer" }}>
-                <ChevronLeft size={13} />
-              </button>
-              <button type="button" disabled={CATEGORY_REORDER_LOCKED || idx >= navCategories.length - 1} onClick={() => moveCategory(tab, 1)} aria-label="뒤로 옮기기"
-                style={{ ...ghostBtn, height: 26, padding: "0 8px", opacity: CATEGORY_REORDER_LOCKED || idx >= navCategories.length - 1 ? 0.4 : 1, cursor: CATEGORY_REORDER_LOCKED || idx >= navCategories.length - 1 ? "not-allowed" : "pointer" }}>
-                <ChevronRight size={13} />
-              </button>
+              <Button size="sm" disabled={CATEGORY_REORDER_LOCKED || idx <= 0} onClick={() => moveCategory(tab, -1)} aria-label="앞으로 옮기기"><ChevronLeft size={13} /></Button>
+              <Button size="sm" disabled={CATEGORY_REORDER_LOCKED || idx >= navCategories.length - 1} onClick={() => moveCategory(tab, 1)} aria-label="뒤로 옮기기"><ChevronRight size={13} /></Button>
               <span>메뉴 순서 {idx + 1} / {navCategories.length}</span>
               {CATEGORY_REORDER_LOCKED && (
                 <span title="개발팀 권한이 필요해요" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Lock size={12} /> 순서 바꾸기는 개발팀 권한이 필요해요</span>
@@ -462,56 +430,43 @@ export default function SettingsPage() {
 
             {/* 타겟 독자 · AI 페르소나 */}
             <SettingsCard title="타겟 독자 · AI 페르소나" defaultOpen dirty={dirty.persona} summary={`프리셋 ${(current.presets ?? []).length}개`}>
-              <p style={{ ...label, margin: "0 0 6px" }}>타겟 독자</p>
-              <input value={current.audience} onChange={(e) => update({ audience: e.target.value })} style={{ ...inputStyle, width: "100%", boxSizing: "border-box", marginBottom: 14 }} />
+              <p className="adm-field__label">타겟 독자</p>
+              <input value={current.audience} onChange={(e) => update({ audience: e.target.value })} className="adm-input" style={{ marginBottom: 14 }} />
 
               <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
                 <Sparkles size={14} style={{ color: "var(--on-surface-variant)" }} />
-                <span style={label}>AI 페르소나 프롬프트</span>
+                <span className="adm-field__label" style={{ margin: 0 }}>AI 페르소나 프롬프트</span>
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", marginBottom: 8 }}>
                 {(current.presets ?? []).map((preset, i) => {
                   const on = current.persona === preset.prompt;
                   return (
-                    <div key={i} style={{ display: "inline-flex", alignItems: "center", borderRadius: 20, overflow: "hidden", background: on ? "var(--primary)" : "var(--surface-container-highest)" }}>
-                      <button type="button" onClick={() => update({ persona: preset.prompt })}
-                        style={{ padding: "5px 12px", fontSize: 12, fontWeight: 600, background: "transparent", border: "none", cursor: "pointer", color: on ? "var(--color-on-fill)" : "var(--on-surface-variant)" }}>
-                        {preset.label}
-                      </button>
-                      <button type="button" onClick={() => removePreset(i)} title="프리셋 삭제" aria-label={`${preset.label} 프리셋 삭제`}
-                        style={{ padding: "0 8px 0 2px", display: "flex", alignItems: "center", background: "transparent", border: "none", cursor: "pointer", opacity: on ? 0.7 : 0.5 }}>
-                        <X size={11} style={{ color: on ? "var(--color-on-fill)" : "var(--on-surface-variant)" }} />
-                      </button>
+                    <div key={i} className={`adm-preset${on ? " adm-preset--on" : ""}`}>
+                      <button type="button" onClick={() => update({ persona: preset.prompt })}>{preset.label}</button>
+                      <button type="button" className="adm-preset__x" onClick={() => removePreset(i)} title="프리셋 삭제" aria-label={`${preset.label} 프리셋 삭제`}><X size={11} /></button>
                     </div>
                   );
                 })}
                 {!addingPreset && (
-                  <button type="button" onClick={() => setAddingPreset(true)}
-                    style={{ ...ghostBtn, height: 28, borderRadius: 20, display: "inline-flex", alignItems: "center", gap: 4 }}>
-                    <Plus size={11} /> 프리셋 추가
-                  </button>
+                  <Chip onClick={() => setAddingPreset(true)}><Plus size={11} /> 프리셋 추가</Chip>
                 )}
               </div>
 
               {addingPreset && (
-                <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: 12, borderRadius: 8, marginBottom: 8, background: "var(--surface-container-low)", border: "1px solid var(--surface-container-highest)" }}>
+                <div className="adm-callout" style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 8 }}>
                   <input value={newPresetLabel} onChange={(e) => setNewPresetLabel(e.target.value)} placeholder="버튼 라벨 (예: MICE 전략가)" autoFocus
-                    style={{ ...inputStyle, background: "var(--surface-container-lowest)" }} />
+                    className="adm-input" />
                   <textarea value={newPresetPrompt} onChange={(e) => setNewPresetPrompt(e.target.value)} rows={3}
                     placeholder="이 프리셋을 클릭하면 채워질 페르소나 프롬프트를 작성하세요"
-                    style={{ ...textareaStyle, background: "var(--surface-container-lowest)", resize: "none" }} />
+                    className="adm-input" style={{ resize: "none" }} />
                   <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-                    <button type="button" onClick={() => { setAddingPreset(false); setNewPresetLabel(""); setNewPresetPrompt(""); }} style={ghostBtn}>취소</button>
-                    <button type="button" onClick={addPreset} disabled={!newPresetLabel.trim() || !newPresetPrompt.trim()}
-                      style={{ ...ghostBtn, border: "none", background: "var(--primary)", color: "var(--color-on-fill)", display: "inline-flex", alignItems: "center", gap: 4,
-                        opacity: !newPresetLabel.trim() || !newPresetPrompt.trim() ? 0.4 : 1 }}>
-                      <Check size={11} /> 추가
-                    </button>
+                    <Button onClick={() => { setAddingPreset(false); setNewPresetLabel(""); setNewPresetPrompt(""); }}>취소</Button>
+                    <Button variant="primary" onClick={addPreset} disabled={!newPresetLabel.trim() || !newPresetPrompt.trim()}><Check size={11} /> 추가</Button>
                   </div>
                 </div>
               )}
 
-              <textarea value={current.persona} onChange={(e) => update({ persona: e.target.value })} rows={5} style={textareaStyle} />
+              <textarea value={current.persona} onChange={(e) => update({ persona: e.target.value })} rows={5} className="adm-input" />
               <p style={{ margin: "6px 0 0", fontSize: 12, color: "var(--on-surface-variant)" }}>
                 이 프롬프트가 <strong>{tab}</strong> 카테고리 기사의 AI 생성에 쓰여요.
               </p>
@@ -523,48 +478,37 @@ export default function SettingsPage() {
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
                 {current.keywords.length === 0 && <span style={{ fontSize: 12, color: "var(--on-surface-variant)" }}>아직 키워드가 없어요.</span>}
                 {current.keywords.map((kw, i) => (
-                  <span key={kw} style={{ display: "inline-flex", alignItems: "center", gap: 2, padding: "2px 6px 2px 8px", borderRadius: 20, fontSize: 12, fontWeight: 500, background: "var(--surface-container-highest)", color: "var(--on-surface)" }}>
-                    <button type="button" onClick={() => moveKeyword(i, -1)} disabled={i === 0} title="왼쪽으로"
-                      style={{ background: "transparent", border: "none", padding: "0 1px", display: "flex", cursor: i === 0 ? "default" : "pointer", opacity: i === 0 ? 0.25 : 0.6 }}><ChevronLeft size={12} /></button>
+                  <span key={kw} className="adm-tag" style={{ paddingLeft: 8, gap: 2 }}>
+                    <button type="button" className="adm-tag__x" style={{ color: "var(--on-surface-variant)" }} onClick={() => moveKeyword(i, -1)} disabled={i === 0} title="왼쪽으로"><ChevronLeft size={12} /></button>
                     <span style={{ padding: "0 4px" }}>{kw}</span>
-                    <button type="button" onClick={() => moveKeyword(i, 1)} disabled={i === current.keywords.length - 1} title="오른쪽으로"
-                      style={{ background: "transparent", border: "none", padding: "0 1px", display: "flex", cursor: i === current.keywords.length - 1 ? "default" : "pointer", opacity: i === current.keywords.length - 1 ? 0.25 : 0.6 }}><ChevronRight size={12} /></button>
-                    <button type="button" onClick={() => update({ keywords: current.keywords.filter((k) => k !== kw) })} title="삭제"
-                      style={{ background: "transparent", border: "none", padding: "0 1px", display: "flex", cursor: "pointer" }}><X size={11} style={{ color: "var(--on-surface-variant)" }} /></button>
+                    <button type="button" className="adm-tag__x" style={{ color: "var(--on-surface-variant)" }} onClick={() => moveKeyword(i, 1)} disabled={i === current.keywords.length - 1} title="오른쪽으로"><ChevronRight size={12} /></button>
+                    <button type="button" className="adm-tag__x" onClick={() => update({ keywords: current.keywords.filter((k) => k !== kw) })} title="삭제" aria-label={`${kw} 삭제`}><X size={11} /></button>
                   </span>
                 ))}
               </div>
               <div style={{ display: "flex", gap: 8 }}>
                 <input value={newKeyword} onChange={(e) => setNewKeyword(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addKeyword()}
-                  placeholder="키워드 입력 후 Enter" style={{ ...inputStyle, flex: 1 }} />
-                <button type="button" onClick={addKeyword} aria-label="키워드 추가"
-                  style={{ ...ghostBtn, height: 34, width: 34, padding: 0, display: "inline-flex", alignItems: "center", justifyContent: "center" }}><Plus size={14} /></button>
+                  placeholder="키워드 입력 후 Enter" className="adm-input" style={{ flex: 1 }} />
+                <Button icon onClick={addKeyword} aria-label="키워드 추가" style={{ height: "var(--adm-h-md)", width: "var(--adm-h-md)" }}><Plus size={14} /></Button>
               </div>
               <SaveRow dirty={dirty.keywords} saving={saving === `keywords:${tab}`} saved={justSaved === `keywords:${tab}`} onSave={saveKeywords} />
             </SettingsCard>
 
             {/* 레벨별 AI 작성 지침 */}
             <SettingsCard title="레벨별 AI 작성 지침" dirty={dirty.levels} summary="Beginner · Intermediate · Advanced">
-              <p style={{ margin: "0 0 10px", fontSize: 12, color: "var(--on-surface-variant)" }}>
+              <p className="adm-hint">
                 <strong>{tab}</strong> 카테고리 기사를 만들 때 레벨별로 적용되는 문체·관점 지침이에요.
               </p>
               <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
                 {LEVELS.map((lv) => (
-                  <button key={lv} type="button" onClick={() => setLevelTab(lv)}
-                    style={{ padding: "3px 12px", borderRadius: 20, fontSize: 12, cursor: "pointer",
-                      border: `1px solid ${levelTab === lv ? "var(--on-surface)" : "var(--surface-container-highest)"}`,
-                      background: levelTab === lv ? "var(--on-surface)" : "var(--surface-container-lowest)",
-                      color: levelTab === lv ? "var(--surface-container-lowest)" : "var(--on-surface)" }}>
-                    {lv}{currentLevels[lv] !== savedLevels[lv] ? " •" : ""}
-                  </button>
+                  <Chip key={lv} active={levelTab === lv} onClick={() => setLevelTab(lv)}>{lv}{currentLevels[lv] !== savedLevels[lv] ? " •" : ""}</Chip>
                 ))}
               </div>
-              <textarea value={currentLevels[levelTab]} onChange={(e) => updateLevelPrompt(levelTab, e.target.value)} rows={5} style={textareaStyle} />
+              <textarea value={currentLevels[levelTab]} onChange={(e) => updateLevelPrompt(levelTab, e.target.value)} rows={5} className="adm-input" />
               <SaveRow dirty={dirty.levels} saving={saving === `levels:${tab}`} saved={justSaved === `levels:${tab}`} onSave={saveLevels} />
             </SettingsCard>
 
-            <button type="button" onClick={() => hideCategory(tab)}
-              style={{ marginTop: 6, background: "none", border: "none", padding: 0, fontSize: 12, cursor: "pointer", color: "var(--on-surface-variant)", textDecoration: "underline" }}>
+            <button type="button" className="adm-textlink" style={{ marginTop: 6, fontSize: "var(--adm-fs-sm)" }} onClick={() => hideCategory(tab)}>
               이 카테고리를 메뉴에서 숨기기 (기사와 설정은 그대로 남아요)
             </button>
           </div>

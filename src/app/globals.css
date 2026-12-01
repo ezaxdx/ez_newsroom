@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "./admin-ui.css";   /* 관리자 화면 공통 부품 스타일 (탭·도움말·밑줄·행 목록·태그·표·KPI·저장바 포함) */
+@import "./admin-ui.css";   /* 관리자 화면 공통 부품 스타일 (탭·도움말·밑줄·행 목록·태그·표·KPI·저장바·설정카드 포함) */
 
 @custom-variant dark (&:is(.dark *));
 

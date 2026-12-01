@@ -395,3 +395,33 @@
   .adm-search svg { position: absolute; left: 10px; pointer-events: none; color: var(--on-surface-variant); }
   .adm-search .adm-input { padding-left: 32px; width: 224px; }
 }
+
+@layer components {
+  /* ── 설정 카드(접이식, 접어도 현재 상태 한 줄 요약) ── */
+  .adm-setting { margin-bottom: 12px; border: 1px solid var(--adm-line-strong); border-radius: var(--adm-r-card); background: var(--surface-container-lowest); }
+  .adm-setting__head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 14px 20px; border: 0; background: none; cursor: pointer; text-align: left; color: var(--on-surface); }
+  .adm-setting__head:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: var(--adm-r-card); }
+  .adm-setting__chev { display: inline-block; width: 12px; font-size: var(--adm-fs-sm); transition: transform 0.15s; }
+  .adm-setting__title { font-size: var(--adm-fs-base); font-weight: 700; }
+  .adm-setting__summary { margin-left: auto; font-size: var(--adm-fs-sm); color: var(--on-surface-variant); }
+  .adm-setting__summary--alert { font-weight: 600; color: var(--color-danger); }
+  .adm-setting__body { padding: 16px 20px 20px; border-top: 1px solid var(--adm-line); }
+}
+
+@layer components {
+  /* ── 요일 동그라미 버튼 ── */
+  .adm-day { width: 34px; height: 34px; border: 0; border-radius: 50%; cursor: pointer; font-size: var(--adm-fs-sm); font-weight: 700; background: var(--adm-line-strong); color: var(--on-surface-variant); }
+  .adm-day[aria-pressed="true"] { background: var(--primary); color: var(--color-on-fill); }
+  .adm-day:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+  /* ── 수치 타일 ── */
+  .adm-tile { padding: 12px; border-radius: 8px; text-align: center; background: var(--surface-container-low); }
+  .adm-tile__value { margin: 0; font-size: var(--adm-fs-xl); font-weight: 700; }
+
+  /* ── 프리셋 선택 버튼(이름 + 삭제) ── */
+  .adm-preset { display: inline-flex; align-items: center; overflow: hidden; border-radius: var(--adm-r-pill); background: var(--adm-line-strong); color: var(--on-surface-variant); }
+  .adm-preset--on { background: var(--primary); color: var(--color-on-fill); }
+  .adm-preset button { height: var(--adm-h-sm); padding: 0 12px; border: 0; background: transparent; color: inherit; font-size: var(--adm-fs-sm); font-weight: 600; cursor: pointer; }
+  .adm-preset button.adm-preset__x { display: flex; align-items: center; padding: 0 10px 0 2px; opacity: 0.6; }
+  .adm-tag__x:disabled { opacity: 0.25; cursor: default; }
+}
