@@ -3,23 +3,29 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 
-export default function SectionInfoModal({ title, children }: { title: string; children: React.ReactNode }) {
+export default function SectionInfoModal({ title, children, label }: { title: string; children: React.ReactNode; label?: string }) {
   const [open, setOpen] = useState(false);
 
   return (
     <>
-      <button
-        onClick={() => setOpen(true)}
-        title="설명 보기"
-        className="inline-flex items-center justify-center rounded-full"
-        style={{
-          width: 20, height: 20, fontSize: 11, fontWeight: 700, lineHeight: 1,
-          background: "var(--surface-container-high)", color: "var(--on-surface-variant)",
-          border: "1px solid var(--surface-container-highest)", cursor: "pointer", flexShrink: 0,
-        }}
-      >
-        ?
-      </button>
+      {label ? (
+        <button onClick={() => setOpen(true)} style={{ background: "none", border: "none", padding: 0, cursor: "pointer", fontSize: "inherit", color: "var(--on-surface-variant)", textDecoration: "underline" }}>
+          {label}
+        </button>
+      ) : (
+        <button
+          onClick={() => setOpen(true)}
+          title="설명 보기"
+          className="inline-flex items-center justify-center rounded-full"
+          style={{
+            width: 20, height: 20, fontSize: 11, fontWeight: 700, lineHeight: 1,
+            background: "var(--surface-container-high)", color: "var(--on-surface-variant)",
+            border: "1px solid var(--surface-container-highest)", cursor: "pointer", flexShrink: 0,
+          }}
+        >
+          ?
+        </button>
+      )}
 
       {open && (
         <div

@@ -1788,15 +1788,9 @@ export default function QualityDashboard({ news, events }: Props) {
   const [helpOpen, setHelpOpen] = useState(false);
 
   return (
-    <div style={{ padding: 32, maxWidth: 1200 }}>
-      <div style={{ marginBottom: 28 }}>
-        <p style={{ margin: 0, fontSize: "0.72rem", fontWeight: 600,
-          letterSpacing: "0.08em", textTransform: "uppercase",
-          color: "var(--on-surface-variant)" }}>
-          Data Quality
-        </p>
-        <h2 style={{ margin: "4px 0 0", fontSize: "1.5rem", fontWeight: 700,
-          letterSpacing: "-0.02em", color: "var(--on-surface)", display: "flex", alignItems: "center", gap: 8 }}>
+    <div style={{ padding: 32, maxWidth: 1280 }}>
+      <div style={{ marginBottom: 20 }}>
+        <h2 className="text-xl font-bold tracking-tight m-0 flex items-center gap-2">
           정합성 관리
           <HelpTrigger onClick={() => setHelpOpen(true)} />
         </h2>
