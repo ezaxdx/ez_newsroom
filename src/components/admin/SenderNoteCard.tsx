@@ -2,7 +2,7 @@
 
 // 설정 탭 — 인사말 박스 아래에 붙는 발신 안내 문구 (예: "* EZ LETTER는 AXDX팀에서 발송되었습니다.")
 import { useEffect, useState } from "react";
-import { Switch } from "@/components/admin/ui";
+import { Button, Switch } from "@/components/admin/ui";
 import SettingsCard from "@/components/admin/SettingsCard";
 
 export default function SenderNoteCard() {
@@ -58,35 +58,29 @@ export default function SenderNoteCard() {
 
   const current = saved || defaultText;
   const dirty = text.trim() !== current.trim();
-  const btn: React.CSSProperties = { height: 28, padding: "0 12px", borderRadius: 6, fontSize: "var(--adm-fs-sm)", border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)", color: "var(--on-surface)" };
 
   return (
     <SettingsCard title="인사말 아래 안내 문구" summary={loading ? "불러오는 중…" : enabled ? current : "꺼짐 — 메일에 표시하지 않아요"}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, width: "fit-content", marginBottom: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, marginBottom: 12 }}>
         <Switch checked={enabled} label="안내 문구 켜기/끄기" disabled={saving || loading || !toggleSupported} onChange={() => toggle()} />
         <span style={{ fontSize: "var(--adm-fs-base)", fontWeight: 600 }}>{enabled ? "노출 중" : "꺼짐"}</span>
       </div>
-      <p style={{ margin: "0 0 10px", fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
-        메일의 인사말 박스 맨 아래에 작게 붙는 한 줄이에요. 비워서 저장하면 기본 문구로 돌아가요.
-      </p>
       {(!supported || !toggleSupported) && (
         <p style={{ margin: "0 0 10px", fontSize: "var(--adm-fs-sm)", padding: "8px 10px", borderRadius: 6, background: "var(--color-warning-bg)", color: "var(--color-warning-fg)" }}>
           DB 마이그레이션 전이라 {supported ? "켜기/끄기를" : "저장을"} 쓸 수 없어요. <code>supabase/migrations/20261201110000_sender_note_columns.sql</code>을 먼저 실행해 주세요.
         </p>
       )}
-      <input type="text" value={text} onChange={(e) => setText(e.target.value)} disabled={loading || !supported} maxLength={200} className="adm-input" style={{ width: "100%", opacity: enabled ? 1 : 0.6 }}
-      />
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
-        <span style={{ fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>{msg || (saved ? "직접 고친 문구를 쓰는 중이에요" : "기본 문구를 쓰는 중이에요")}</span>
-        <span style={{ display: "inline-flex", gap: 6 }}>
-          <button type="button" disabled={saving || !saved} onClick={() => void saveNote(null)}
-            style={{ ...btn, cursor: saving || !saved ? "not-allowed" : "pointer", opacity: saving || !saved ? 0.5 : 1 }}>기본값으로 되돌리기</button>
-          <button type="button" disabled={saving || !dirty || !supported} onClick={() => void saveNote(text)}
-            style={{ ...btn, border: "none", fontWeight: 600, background: "var(--primary)", color: "var(--color-on-fill)", cursor: saving || !dirty ? "not-allowed" : "pointer", opacity: saving || !dirty ? 0.5 : 1 }}>
-            {saving ? "저장 중…" : "저장"}
-          </button>
-        </span>
+      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <input type="text" value={text} onChange={(e) => setText(e.target.value)} disabled={loading || !supported} maxLength={200} className="adm-input" style={{ flex: 1, minWidth: 0, opacity: enabled ? 1 : 0.6 }} />
+        <Button size="sm" disabled={saving || !saved} onClick={() => void saveNote(null)} style={{ flexShrink: 0 }}>기본값으로 되돌리기</Button>
+        <Button size="sm" variant="primary" disabled={saving || !dirty || !supported} onClick={() => void saveNote(text)} style={{ flexShrink: 0 }}>
+          {saving ? "저장 중…" : "저장"}
+        </Button>
       </div>
+      <p style={{ margin: "8px 0 0", fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>{msg || (saved ? "직접 고친 문구를 쓰는 중이에요" : "기본 문구를 쓰는 중이에요")}</p>
+      <p style={{ margin: "4px 0 0", fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
+        메일의 인사말 박스 맨 아래에 작게 붙는 한 줄이에요. 비워서 저장하면 기본 문구로 돌아가요.
+      </p>
     </SettingsCard>
   );
 }
