@@ -130,12 +130,9 @@ export default function NewsletterSchedule({ html, vol, subject, editorial, feat
   };
 
   return <>
-    <button type="button" onClick={() => dialogRef.current?.showModal()} aria-haspopup="dialog"
-      style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 18px", borderRadius: 6,
-        border: "1px solid var(--primary)", background: "transparent", color: "var(--primary)",
-        fontWeight: 600, fontSize: "var(--adm-fs-md)", cursor: "pointer", whiteSpace: "nowrap" }}>
+    <Button size="lg" onClick={() => dialogRef.current?.showModal()} aria-haspopup="dialog">
       <CalendarClock size={14} /> 예약 발송{active ? " · 진행 중" : ""}
-    </button>
+    </Button>
     <dialog ref={dialogRef} aria-labelledby="newsletter-schedule-title" className="backdrop:bg-black/40"
       style={{ margin: "auto", width: "min(560px, calc(100vw - 32px))", maxHeight: "85dvh", overflowY: "auto",
         padding: "18px 20px", border: "1px solid var(--surface-container-highest)", borderRadius: 12,

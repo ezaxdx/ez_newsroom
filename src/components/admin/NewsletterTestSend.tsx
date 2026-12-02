@@ -44,7 +44,7 @@ export default function NewsletterTestSend({ html, subject, disabled }: { html: 
 
   return (
     <div style={{ position: "relative" }}>
-      <Button aria-expanded={open}
+      <Button size="lg" aria-expanded={open}
         onClick={() => {
           if (!open && !to) { try { setTo(localStorage.getItem(STORAGE_KEY) ?? ""); } catch { /* 저장소를 못 써도 입력은 가능 */ } }
           setOpen((o) => !o); setResults(null); setError("");
