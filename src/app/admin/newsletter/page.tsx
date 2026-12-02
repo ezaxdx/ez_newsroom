@@ -11,6 +11,7 @@ import PickImagePanel from "@/components/admin/PickImagePanel";
 import CropCriteriaCard from "@/components/admin/CropCriteriaCard";
 import SettingsCard from "@/components/admin/SettingsCard";
 import SenderNoteCard from "@/components/admin/SenderNoteCard";
+import FooterBannersCard from "@/components/admin/FooterBannersCard";
 import { useTabParam } from "@/lib/useTabParam";
 import { extractContacts, type ParsedContact } from "@/lib/subscriber-excel";
 import { DEFAULT_EDITORIAL_PROMPT } from "@/lib/editorial-prompt";
@@ -133,17 +134,6 @@ export default function NewsletterPage() {
   const [sendProgress, setSendProgress] = useState<{ totalSent: number; targetCount: number; remainingCount: number; round: number } | null>(null);
   const [activeCount, setActiveCount] = useState<number | null>(null);
 
-  // ── 하단 상시 배너 (발송마다 고르는 게 아니라 켜두면 계속 노출되는 단일 설정) ──
-  const [bannerLoaded, setBannerLoaded] = useState(false);
-  const [bannerEnabled, setBannerEnabled] = useState(false);
-  const [bannerImageUrl, setBannerImageUrl] = useState("");
-  const [bannerLinkUrl, setBannerLinkUrl] = useState("");
-  const [bannerFile, setBannerFile] = useState<File | null>(null);
-  const [bannerUploading, setBannerUploading] = useState(false);
-  const [bannerSaving, setBannerSaving] = useState(false);
-  const [bannerSaved, setBannerSaved] = useState(false);
-  const [bannerError, setBannerError] = useState<string | null>(null);
-
   // ── Subscribers tab state ──
   const [subscribers, setSubscribers] = useState<Subscriber[]>([]);
   const [subLoading, setSubLoading] = useState(false);
@@ -251,7 +241,6 @@ export default function NewsletterPage() {
     prefetchEditorialContext();
     fetchSendProgress();
     fetchHeaderImages();
-    fetchFooterBanner();
   }, []);
 
   async function fetchHeaderImages() {
@@ -261,60 +250,6 @@ export default function NewsletterPage() {
       if (json.data) setHeaderImages(json.data);
     } catch {
       // 기본값 유지
-    }
-  }
-
-  async function fetchFooterBanner() {
-    try {
-      const res = await fetch("/api/admin/newsletter/footer-banner");
-      const json = await res.json();
-      if (json.data) {
-        setBannerEnabled(json.data.enabled === true);
-        setBannerImageUrl(json.data.image_url ?? "");
-        setBannerLinkUrl(json.data.link_url ?? "");
-      }
-    } catch {
-      // 기본값 유지
-    } finally {
-      setBannerLoaded(true);
-    }
-  }
-
-  async function handleSaveFooterBanner(next?: { enabled?: boolean }) {
-    setBannerSaving(true);
-    setBannerError(null);
-    setBannerSaved(false);
-    try {
-      let image_url = bannerImageUrl;
-      if (bannerFile) {
-        setBannerUploading(true);
-        image_url = await uploadImageFile(bannerFile);
-        setBannerImageUrl(image_url);
-        setBannerFile(null);
-        setBannerUploading(false);
-      }
-      const enabled = next?.enabled ?? bannerEnabled;
-      const res = await fetch("/api/admin/newsletter/footer-banner", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image_url, link_url: bannerLinkUrl, enabled }),
-      });
-      const json = await res.json();
-      if (json.data) {
-        setBannerEnabled(json.data.enabled === true);
-        setBannerImageUrl(json.data.image_url ?? "");
-        setBannerLinkUrl(json.data.link_url ?? "");
-        setBannerSaved(true);
-        invalidatePreview();
-        setTimeout(() => setBannerSaved(false), 2000);
-      } else {
-        setBannerError(json.error ?? "저장 실패");
-      }
-    } catch (e) {
-      setBannerError(e instanceof Error ? e.message : "저장 실패");
-    } finally {
-      setBannerSaving(false);
-      setBannerUploading(false);
     }
   }
 
@@ -1835,55 +1770,7 @@ export default function NewsletterPage() {
               )}
             </SettingsCard>
 
-            <SettingsCard title="하단 상시 배너" summary={bannerEnabled ? "노출 중" : "꺼짐"} onToggle={(o) => { if (o && !bannerLoaded) fetchFooterBanner(); }}>
-                <div style={{ display: "flex", flexDirection: "column", gap: 10, maxWidth: 460 }}>
-                  <p style={{ margin: 0, fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
-                    켜두면 다음 발송부터 계속 노출됩니다. 권장 사이즈: 가로 560px, 세로는 자유(보통 120~160px), PNG/JPG
-                  </p>
-
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, width: "fit-content" }}>
-                    <Switch checked={bannerEnabled} label="푸터 배너 노출" onChange={(next) => { setBannerEnabled(next); handleSaveFooterBanner({ enabled: next }); }} />
-                    <span style={{ fontSize: "var(--adm-fs-base)", fontWeight: 600 }}>{bannerEnabled ? "노출 중" : "꺼짐"}</span>
-                  </div>
-
-                  {bannerImageUrl && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={bannerImageUrl} alt="" style={{ width: "100%", maxWidth: 300, borderRadius: 6, border: "1px solid var(--surface-container-highest)" }} />
-                  )}
-
-                  <label style={{
-                    display: "block", padding: "10px 12px", borderRadius: 6,
-                    border: `1px dashed ${bannerFile ? "var(--primary)" : "var(--surface-container-highest)"}`,
-                    background: "var(--surface-container-lowest)", cursor: "pointer",
-                  }}>
-                    <span style={{ fontSize: "var(--adm-fs-base)", fontWeight: 600, color: "var(--on-surface)" }}>
-                      배너 이미지 {bannerFile ? `선택됨: ${bannerFile.name}` : "교체하기"}
-                    </span>
-                    <input
-                      type="file" accept="image/png,image/jpeg,image/webp"
-                      onChange={(e) => setBannerFile(e.target.files?.[0] ?? null)}
-                      style={{ display: "none" }}
-                    />
-                  </label>
-
-                  <input type="text" placeholder="클릭 시 이동할 링크 (선택사항)"
-                    value={bannerLinkUrl} onChange={(e) => setBannerLinkUrl(e.target.value)} className="adm-input"
-                  />
-
-                  {bannerError && <p style={{ margin: 0, fontSize: "var(--adm-fs-sm)", color: "var(--color-danger)" }}>{bannerError}</p>}
-
-                  <button
-                    onClick={() => handleSaveFooterBanner()}
-                    disabled={bannerSaving}
-                    style={{ padding: "8px 16px", borderRadius: 6, border: "1px solid var(--primary)",
-                      background: bannerSaving ? "var(--surface-container-highest)" : (bannerSaved ? "var(--color-success-bg)" : "var(--primary)"),
-                      color: bannerSaving ? "var(--on-surface-variant)" : (bannerSaved ? "var(--color-success-fg)" : "var(--color-on-fill)"),
-                      fontWeight: 600, fontSize: "var(--adm-fs-base)", cursor: bannerSaving ? "not-allowed" : "pointer", width: "fit-content" }}
-                  >
-                    {bannerUploading ? "업로드 중..." : bannerSaving ? "저장 중..." : bannerSaved ? "저장됨 ✓" : "저장"}
-                  </button>
-                </div>
-            </SettingsCard>
+            <FooterBannersCard onSaved={invalidatePreview} />
 
             <SenderNoteCard />
 
@@ -2822,9 +2709,9 @@ export default function NewsletterPage() {
             </Section>
 
             <Section title="하단 상시 배너">
-              <Item text="발송 설정 탭 → '하단 상시 배너'에서 이미지 업로드 + 클릭 링크(선택) 입력 후 켜기" />
-              <Item text="켜두면 다음 발송부터 계속 노출됩니다." />
-              <Item text="시즌이 바뀌면 이미지만 새로 올리고 저장하면 됩니다 (링크·켜짐 상태는 그대로 유지)." />
+              <Item text="발송 설정 탭 → '하단 상시 배너' → [배너 추가]로 이미지와 클릭 링크(선택)를 넣고 저장" />
+              <Item text="배너마다 따로 켜고 끌 수 있고, 켜 둔 배너는 다음 발송부터 등록 순서대로 모두 노출됩니다." />
+              <Item text="시즌이 바뀌면 해당 배너의 이미지만 교체하거나, 지난 배너는 끄거나 삭제하면 됩니다." />
               <Note>권장 사이즈: 가로 560px, 세로는 자유(보통 120~160px). 끄면 다음 발송부터 바로 사라집니다.</Note>
             </Section>
 

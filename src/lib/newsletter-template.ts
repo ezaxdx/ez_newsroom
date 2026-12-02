@@ -3,6 +3,7 @@ import { DEFAULT_SENDER_NOTE } from "@/lib/sender-note";
 import { createClient } from "@supabase/supabase-js";
 import { fetchRemoteImage, type CropSpec } from "@/lib/fetch-remote-image";
 import { newsletterSubject } from "@/lib/config";
+import { normalizeFooterBanners } from "@/lib/footer-banners";
 
 export type NewsCard = {
   id: string;
@@ -44,7 +45,7 @@ export type NewsletterData = {
   editorial_flap_url?: string; // 인사말 박스 위 봉투 뚜껑 장식(이벤트용) — 없으면 장식 없이 기본 박스만
   editorial_box_color?: string; // 이벤트 지붕 장식과 짝을 이루는 테두리 박스 색상 — 있으면 흰 박스를 감싸는 색상 프레임으로 렌더링
   sender_note?: string | null; // 인사말 박스 아래 발신 안내 문구 — 설정 탭에서 수정. 비우면 기본 문구, null이면 문구를 표시하지 않음
-  footer_banner?: { image_url?: string; link_url?: string; enabled?: boolean } | null; // 하단 상시 배너 — 발송마다 고르는 게 아니라 curation_settings에 저장된 값을 항상 그대로 노출
+  footer_banner?: unknown; // 하단 상시 배너 — curation_settings.newsletter_footer_banner 값 그대로(새 형식 {banners:[…]} 또는 옛 단일 형식). normalizeFooterBanners 가 읽는다
 };
 
 // ── 팔레트 ─────────────────────────────────────────────────
@@ -334,9 +335,10 @@ export async function generateNewsletterHTML(data: NewsletterData): Promise<stri
   const editorialBoxColor = editorial_box_color
     ? (editorial_box_color.startsWith("#") ? editorial_box_color : `#${editorial_box_color}`)
     : undefined;
-  const footerBannerSrc = footer_banner?.enabled && footer_banner.image_url
-    ? (footer_banner.image_url.startsWith("http") ? footer_banner.image_url : `${site_url}${footer_banner.image_url}`)
-    : null;
+  // 켜진 배너만, 등록 순서대로 위에서 아래로
+  const footerBanners = normalizeFooterBanners(footer_banner)
+    .filter((b) => b.enabled)
+    .map((b) => ({ src: b.image_url.startsWith("http") ? b.image_url : `${site_url}${b.image_url}`, link: b.link_url }));
 
   // Pick 4개 → 2행
   const picks = featured_events.slice(0, 4);
@@ -483,15 +485,15 @@ export async function generateNewsletterHTML(data: NewsletterData): Promise<stri
       </td>
     </tr>
 
-    ${footerBannerSrc ? `
-    <!-- ── 하단 상시 배너 (시즌마다 관리자가 이미지만 교체) ── -->
+    ${footerBanners.map((b, i) => `
+    <!-- ── 하단 상시 배너 ${i + 1} (켜진 배너마다 한 줄) ── -->
     <tr>
-      <td style="background:${C.white};padding:0 32px 24px;text-align:center;">
-        ${footer_banner?.link_url
-          ? `<a href="${withUTM(footer_banner.link_url, vol)}" style="display:block;text-decoration:none;"><img src="${footerBannerSrc}" width="100%" alt="" style="display:block;width:100%;max-width:536px;height:auto;margin:0 auto;border-radius:8px;"></a>`
-          : `<img src="${footerBannerSrc}" width="100%" alt="" style="display:block;width:100%;max-width:536px;height:auto;margin:0 auto;border-radius:8px;">`}
+      <td style="background:${C.white};padding:0 32px ${i === footerBanners.length - 1 ? 24 : 12}px;text-align:center;">
+        ${b.link
+          ? `<a href="${withUTM(b.link, vol)}" style="display:block;text-decoration:none;"><img src="${b.src}" width="100%" alt="" style="display:block;width:100%;max-width:536px;height:auto;margin:0 auto;border-radius:8px;"></a>`
+          : `<img src="${b.src}" width="100%" alt="" style="display:block;width:100%;max-width:536px;height:auto;margin:0 auto;border-radius:8px;">`}
       </td>
-    </tr>` : ""}
+    </tr>`).join("")}
 
     <!-- ── FOOTER ── -->
     <tr>
