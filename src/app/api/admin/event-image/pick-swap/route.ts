@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { loadScoringContext } from "@/lib/event-score-context";
 import { selectEvents } from "@/lib/newsletter-content";
 import { loadPickPins, savePickPins } from "@/lib/pick-pins";
+import { PICK_SWAP_ENABLED } from "@/lib/feature-flags";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -12,6 +13,7 @@ export const maxDuration = 30;
 export async function POST(req: NextRequest) {
   const unauth = await requireAdmin();
   if (unauth) return unauth;
+  if (!PICK_SWAP_ENABLED) return NextResponse.json({ error: "Pick 행사 교체 기능은 현재 꺼져 있어요." }, { status: 403 });
 
   const body = await req.json().catch(() => null) as { replace_id?: string; with_id?: string } | null;
   if (!body?.replace_id || !body?.with_id) return NextResponse.json({ error: "바꿀 행사와 새 행사를 골라 주세요." }, { status: 400 });

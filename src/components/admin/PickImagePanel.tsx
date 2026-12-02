@@ -9,6 +9,7 @@ import {
   type ImageMeta, type ImageSource, type ImageJudgement,
 } from "@/lib/event-image-shared";
 import { Button, Chip, Badge, Banner } from "@/components/admin/ui";
+import { PICK_SWAP_ENABLED } from "@/lib/feature-flags";
 
 type Pick = {
   id: string; event_name: string; start_date: string; end_date: string | null; venue: string | null; website: string | null;
@@ -328,9 +329,11 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
     const dirtyAuto = autoPos != null && Math.round(draft.pos) !== Math.round(autoPos);
     return (
       <div className="adm-card" style={{ gridColumn: "1 / -1", border: "2px solid var(--primary)", padding: 12 }}>
-        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 4 }}>
-          <Button size="sm" onClick={() => openSwap(p)}>다른 행사로 교체</Button>
-        </div>
+        {PICK_SWAP_ENABLED && (
+          <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 4 }}>
+            <Button size="sm" onClick={() => openSwap(p)}>다른 행사로 교체</Button>
+          </div>
+        )}
         <p style={{ margin: "0 0 8px", fontSize: "var(--adm-fs-base)", fontWeight: 700 }}>
           {p.event_name}
           <span style={{ marginLeft: 8, fontSize: "var(--adm-fs-xs)", fontWeight: 400, color: "var(--on-surface-variant)" }}>
