@@ -1838,8 +1838,7 @@ export default function NewsletterPage() {
             <SettingsCard title="하단 상시 배너" summary={bannerEnabled ? "노출 중" : "꺼짐"} onToggle={(o) => { if (o && !bannerLoaded) fetchFooterBanner(); }}>
                 <div style={{ display: "flex", flexDirection: "column", gap: 10, maxWidth: 460 }}>
                   <p style={{ margin: 0, fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
-                    발송마다 고르는 게 아니라, 켜두면 다음 발송부터 계속 노출됩니다. 시즌마다 이미지만 교체하면 됩니다.
-                    권장 사이즈: 가로 560px, 세로는 자유(보통 120~160px), PNG/JPG.
+                    켜두면 다음 발송부터 계속 노출됩니다. 권장 사이즈: 가로 560px, 세로는 자유(보통 120~160px), PNG/JPG
                   </p>
 
                   <div style={{ display: "flex", alignItems: "center", gap: 8, width: "fit-content" }}>
