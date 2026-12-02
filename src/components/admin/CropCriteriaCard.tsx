@@ -59,10 +59,10 @@ export default function CropCriteriaCard({ embedded = false }: { embedded?: bool
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
         <span style={{ fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>{msg || (saved ? "직접 수정한 기준을 쓰는 중이에요" : "기본 기준을 쓰는 중이에요")}</span>
         <span style={{ display: "inline-flex", gap: 6 }}>
-          <Button size="sm" disabled={saving || !saved} onClick={() => void save(null)}>
+          <Button disabled={saving || !saved} onClick={() => void save(null)}>
             기본값으로 되돌리기
           </Button>
-          <Button variant="primary" size="sm" disabled={saving || !dirty || !text.trim()} onClick={() => void save(text)}>
+          <Button variant="primary" disabled={saving || !dirty || !text.trim()} onClick={() => void save(text)}>
             {saving ? "저장 중…" : "저장"}
           </Button>
         </span>

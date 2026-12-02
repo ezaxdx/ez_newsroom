@@ -1853,18 +1853,11 @@ export default function NewsletterPage() {
                     />
                   </div>
 
-                  <button
-                    onClick={handleSaveCronSettings}
-                    disabled={cronSaving}
-                    style={{
-                      padding: "8px 18px", borderRadius: 6, border: "none",
-                      background: "var(--primary)", color: "var(--color-on-fill)", fontWeight: 600,
-                      fontSize: "var(--adm-fs-base)", cursor: cronSaving ? "not-allowed" : "pointer",
-                      opacity: cronSaving ? 0.6 : 1,
-                    }}
-                  >
-                    {cronSaving ? "저장 중..." : cronSaved ? "저장됨 ✓" : "설정 저장"}
-                  </button>
+                  <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                    <Button variant="primary" onClick={handleSaveCronSettings} disabled={cronSaving}>
+                      {cronSaving ? "저장 중..." : cronSaved ? "저장됨 ✓" : "설정 저장"}
+                    </Button>
+                  </div>
                 </div>
             </SettingsCard>
 
@@ -1892,13 +1885,8 @@ export default function NewsletterPage() {
                 </div>
                 <a
                   href="/api/gmail/auth"
-                  style={{
-                    display: "inline-flex", alignItems: "center", gap: 8,
-                    padding: "10px 20px", borderRadius: 8, fontSize: "var(--adm-fs-base)", fontWeight: 600,
-                    background: gmailStatus === "connected" ? "var(--surface-container-high)" : "var(--on-surface)",
-                    color: gmailStatus === "connected" ? "var(--on-surface)" : "var(--surface)",
-                    textDecoration: "none", marginLeft: "auto", flexShrink: 0,
-                  }}
+                  className={gmailStatus === "connected" ? "adm-btn" : "adm-btn adm-btn--primary"}
+                  style={{ textDecoration: "none", marginLeft: "auto", flexShrink: 0 }}
                 >
                   <ExternalLink size={15} />
                   {gmailStatus === "connected" ? "다시 인증 / 계정 바꾸기" : "Google 계정으로 인증"}
@@ -1919,14 +1907,16 @@ export default function NewsletterPage() {
                     AI가 인사말을 쓸 때 쓰는 지시문입니다. <code>{"{{월}}"}</code> <code>{"{{일}}"}</code> <code>{"{{뉴스}}"}</code>(이번 호 뉴스 제목) <code>{"{{행사}}"}</code>(주목할 행사, 없으면 빈칸)는 발송 시점에 자동으로 채워져요.
                   </p>
                   <textarea value={promptText} onChange={(e) => setPromptText(e.target.value)} rows={14} className="adm-input" style={{ width: "100%" }} />
-                  <div style={{ display: "flex", gap: 8, marginTop: 8, alignItems: "center", flexWrap: "wrap" }}>
-                    <Button variant="primary" onClick={() => savePrompt(promptText === DEFAULT_EDITORIAL_PROMPT ? "" : promptText)} disabled={promptSaving}>
-                      {promptSaving ? "저장 중..." : "저장"}
-                    </Button>
-                    <Button onClick={() => { if (confirm("기본 프롬프트로 되돌릴까요?")) savePrompt(""); }} disabled={promptSaving}>
-                      기본값으로 되돌리기
-                    </Button>
-                    {promptMsg && <span style={{ fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>{promptMsg}</span>}
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 8, alignItems: "center", flexWrap: "wrap" }}>
+                    <span style={{ fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>{promptMsg}</span>
+                    <span style={{ display: "inline-flex", gap: 6, marginLeft: "auto" }}>
+                      <Button onClick={() => { if (confirm("기본 프롬프트로 되돌릴까요?")) savePrompt(""); }} disabled={promptSaving}>
+                        기본값으로 되돌리기
+                      </Button>
+                      <Button variant="primary" onClick={() => savePrompt(promptText === DEFAULT_EDITORIAL_PROMPT ? "" : promptText)} disabled={promptSaving}>
+                        {promptSaving ? "저장 중..." : "저장"}
+                      </Button>
+                    </span>
                   </div>
                 </div>
               <div style={{ borderTop: "1px solid var(--surface-container-high)", marginTop: 18, paddingTop: 16 }}>

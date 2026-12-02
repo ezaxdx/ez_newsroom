@@ -68,8 +68,8 @@ export default function SenderNoteCard() {
       )}
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
         <input type="text" value={text} onChange={(e) => setText(e.target.value)} disabled={loading || !supported} maxLength={200} className="adm-input" style={{ flex: 1, minWidth: 0, opacity: enabled ? 1 : 0.6 }} />
-        <Button size="sm" disabled={saving || !saved} onClick={() => void saveNote(null)} style={{ flexShrink: 0 }}>기본값으로 되돌리기</Button>
-        <Button size="sm" variant="primary" disabled={saving || !dirty || !supported} onClick={() => void saveNote(text)} style={{ flexShrink: 0 }}>
+        <Button disabled={saving || !saved} onClick={() => void saveNote(null)} style={{ flexShrink: 0 }}>기본값으로 되돌리기</Button>
+        <Button variant="primary" disabled={saving || !dirty || !supported} onClick={() => void saveNote(text)} style={{ flexShrink: 0 }}>
           {saving ? "저장 중…" : "저장"}
         </Button>
       </div>
