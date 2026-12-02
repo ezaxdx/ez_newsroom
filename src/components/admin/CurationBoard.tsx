@@ -935,8 +935,8 @@ export default function CurationBoard({
             </>
           )}
           <span className="ml-auto flex items-center gap-2">
-            <Button size="sm" onClick={revertAll} disabled={saving}>되돌리기</Button>
-            <Button size="sm" variant="primary" onClick={handleSave} disabled={saving || archiving}>{saving ? "저장 중..." : "변경사항 저장"}</Button>
+            <Button onClick={revertAll} disabled={saving}>되돌리기</Button>
+            <Button variant="primary" onClick={handleSave} disabled={saving || archiving}>{saving ? "저장 중..." : "변경사항 저장"}</Button>
           </span>
         </div>
       )}

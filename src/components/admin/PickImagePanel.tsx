@@ -381,7 +381,7 @@ export default function PickImagePanel({ onStatus, onChanged }: { onStatus?: (s:
               <input type="text" value={urlInput} onChange={(e) => setUrlInput(e.target.value)} placeholder="이미지 주소(.jpg/.png)"
                 onKeyDown={(e) => { if (e.key === "Enter" && urlInput.trim()) void loadImage(p, urlInput.trim(), "manual"); }} className="adm-input" style={{ flex: 1, minWidth: 0 }}
               />
-              <Button size="sm" disabled={!urlInput.trim()} onClick={() => void loadImage(p, urlInput.trim(), "manual")} style={{ height: "var(--adm-h-md)" }}>불러오기</Button>
+              <Button disabled={!urlInput.trim()} onClick={() => void loadImage(p, urlInput.trim(), "manual")}>불러오기</Button>
             </div>
 
             {cands && (
