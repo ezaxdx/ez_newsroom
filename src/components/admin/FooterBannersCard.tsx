@@ -149,11 +149,12 @@ export default function FooterBannersCard({ onSaved }: { onSaved?: () => void })
         !loading && <p className="adm-hint" style={{ margin: "0 0 20px" }}>등록된 배너가 없어요. 오른쪽 아래 [새 배너 추가]로 만들어 주세요.</p>
       )}
 
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-        <p className="adm-hint" style={{ margin: 0, lineHeight: 1.6 }}>
-          배너를 여러 개 등록해 두고, 노출할 배너 하나만 켤 수 있습니다. 권장 사이즈: 가로 560px, 세로는 자유(보통 120~160px), PNG/JPG
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+        <p className="adm-hint" style={{ margin: 0, lineHeight: 1.6, flex: 1, minWidth: 0 }}>
+          배너를 여러 개 등록해 두고, 노출할 배너 하나만 켤 수 있습니다.<br />
+          권장 사이즈: 가로 560px, 세로는 자유(보통 120~160px), PNG/JPG
         </p>
-        <Button variant="primary" disabled={busy} onClick={openAdd} style={{ marginLeft: "auto" }}><Plus size={14} /> 새 배너 추가</Button>
+        <Button variant="primary" disabled={busy} onClick={openAdd} style={{ flexShrink: 0 }}><Plus size={14} /> 새 배너 추가</Button>
       </div>
       {error && !editor && <p className="adm-error" style={{ marginTop: 8 }}>{error}</p>}
 
