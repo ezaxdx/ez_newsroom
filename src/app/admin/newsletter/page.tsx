@@ -1890,21 +1890,20 @@ export default function NewsletterPage() {
                     </div>
                   )}
                 </div>
+                <a
+                  href="/api/gmail/auth"
+                  style={{
+                    display: "inline-flex", alignItems: "center", gap: 8,
+                    padding: "10px 20px", borderRadius: 8, fontSize: "var(--adm-fs-base)", fontWeight: 600,
+                    background: gmailStatus === "connected" ? "var(--surface-container-high)" : "var(--on-surface)",
+                    color: gmailStatus === "connected" ? "var(--on-surface)" : "var(--surface)",
+                    textDecoration: "none", marginLeft: "auto", flexShrink: 0,
+                  }}
+                >
+                  <ExternalLink size={15} />
+                  {gmailStatus === "connected" ? "다시 인증 / 계정 바꾸기" : "Google 계정으로 인증"}
+                </a>
               </div>
-
-              <a
-                href="/api/gmail/auth"
-                style={{
-                  display: "inline-flex", alignItems: "center", gap: 8,
-                  padding: "10px 20px", borderRadius: 8, fontSize: "var(--adm-fs-base)", fontWeight: 600,
-                  background: gmailStatus === "connected" ? "var(--surface-container-high)" : "var(--on-surface)",
-                  color: gmailStatus === "connected" ? "var(--on-surface)" : "var(--surface)",
-                  textDecoration: "none", marginBottom: 18,
-                }}
-              >
-                <ExternalLink size={15} />
-                {gmailStatus === "connected" ? "다시 인증 / 계정 바꾸기" : "Google 계정으로 인증"}
-              </a>
 
               <ul style={{ margin: 0, paddingLeft: 18, fontSize: "var(--adm-fs-base)", lineHeight: 1.8, color: "var(--on-surface-variant)" }}>
                 <li><b>인증한 구글 계정이 뉴스레터 발신 주소</b>가 돼요. 다른 계정으로 인증하면 이후 발송부터 그 주소로 나가요.</li>
