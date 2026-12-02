@@ -67,7 +67,7 @@ export default function SenderNoteCard() {
         <span style={{ fontSize: "var(--adm-fs-base)", fontWeight: 600 }}>{enabled ? "노출 중" : "꺼짐"}</span>
       </div>
       <p style={{ margin: "0 0 10px", fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
-        메일의 인사말 박스 맨 아래에 작게 붙는 한 줄이에요. 끄면 이 문구 한 줄만 메일에서 빠져요. 담당 팀이 바뀌면 여기서 고치면 돼요. 비워서 저장하면 기본 문구로 돌아가요.
+        메일의 인사말 박스 맨 아래에 작게 붙는 한 줄이에요. 비워서 저장하면 기본 문구로 돌아가요.
       </p>
       {(!supported || !toggleSupported) && (
         <p style={{ margin: "0 0 10px", fontSize: "var(--adm-fs-sm)", padding: "8px 10px", borderRadius: 6, background: "var(--color-warning-bg)", color: "var(--color-warning-fg)" }}>

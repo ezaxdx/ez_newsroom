@@ -88,8 +88,8 @@ export default function FooterBannersCard({ onSaved }: { onSaved?: () => void })
 
   return (
     <SettingsCard title="하단 상시 배너" summary={summary}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 460 }}>
-        <p style={{ margin: 0, fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", lineHeight: 1.6, whiteSpace: "nowrap" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <p style={{ margin: 0, fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
           배너를 여러 개 등록해 두고, 노출할 배너 하나만 켤 수 있습니다. 권장 사이즈: 가로 560px, 세로는 자유(보통 120~160px), PNG/JPG
         </p>
 
@@ -98,7 +98,7 @@ export default function FooterBannersCard({ onSaved }: { onSaved?: () => void })
         )}
 
         {banners.map((b, i) => (
-          <div key={b.id} style={{ display: "flex", flexDirection: "column", gap: 8, padding: 12, borderRadius: 10, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)" }}>
+          <div key={b.id} style={{ display: "flex", flexDirection: "column", gap: 8, padding: 12, maxWidth: 460, borderRadius: 10, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <Switch checked={b.enabled} label={`배너 ${i + 1} 노출`} disabled={busy} onChange={(next) => toggle(b, next)} />
               <span style={{ fontSize: "var(--adm-fs-base)", fontWeight: 600, flex: 1 }}>배너 {i + 1} · {b.enabled ? "노출 중" : "꺼짐"}</span>
