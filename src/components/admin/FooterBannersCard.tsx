@@ -90,7 +90,7 @@ export default function FooterBannersCard({ onSaved }: { onSaved?: () => void })
     <SettingsCard title="하단 상시 배너" summary={summary}>
       <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 460 }}>
         <p style={{ margin: 0, fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
-          배너를 여러 개 등록해 두고, 노출할 배너 하나만 켤 수 있습니다. 다른 배너를 켜면 켜져 있던 배너는 자동으로 꺼지고, 켜 둔 배너는 다음 발송부터 계속 노출됩니다. 권장 사이즈: 가로 560px, 세로는 자유(보통 120~160px), PNG/JPG
+          배너를 여러 개 등록해 두고, 노출할 배너 하나만 켤 수 있습니다. 권장 사이즈: 가로 560px, 세로는 자유(보통 120~160px), PNG/JPG
         </p>
 
         {!loading && banners.length === 0 && (
