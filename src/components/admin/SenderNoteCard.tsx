@@ -2,7 +2,7 @@
 
 // 설정 탭 — 인사말 박스 아래에 붙는 발신 안내 문구 (예: "* EZ LETTER는 AXDX팀에서 발송되었습니다.")
 import { useEffect, useState } from "react";
-import { ToggleLeft, ToggleRight } from "lucide-react";
+import { Switch } from "@/components/admin/ui";
 import SettingsCard from "@/components/admin/SettingsCard";
 
 export default function SenderNoteCard() {
@@ -62,16 +62,12 @@ export default function SenderNoteCard() {
 
   return (
     <SettingsCard title="인사말 아래 안내 문구" summary={loading ? "불러오는 중…" : enabled ? current : "꺼짐 — 메일에 표시하지 않아요"}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-        <button type="button" onClick={toggle} disabled={saving || loading || !toggleSupported} aria-label="안내 문구 켜기/끄기"
-          style={{ background: "none", border: "none", cursor: saving || !toggleSupported ? "not-allowed" : "pointer", padding: 0, lineHeight: 0, opacity: toggleSupported ? 1 : 0.4 }}>
-          {enabled ? <ToggleRight size={28} style={{ color: "var(--primary)" }} /> : <ToggleLeft size={28} style={{ color: "var(--on-surface-variant)" }} />}
-        </button>
-        <span style={{ fontSize: "var(--adm-fs-base)", fontWeight: 600 }}>{enabled ? "메일에 표시 중" : "메일에 표시 안 함"}</span>
-        <span style={{ fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>끄면 이 문구 한 줄만 메일에서 빠져요.</span>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, width: "fit-content", marginBottom: 12 }}>
+        <Switch checked={enabled} label="안내 문구 켜기/끄기" disabled={saving || loading || !toggleSupported} onChange={() => toggle()} />
+        <span style={{ fontSize: "var(--adm-fs-base)", fontWeight: 600 }}>{enabled ? "노출 중" : "꺼짐"}</span>
       </div>
       <p style={{ margin: "0 0 10px", fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
-        메일의 인사말 박스 맨 아래에 작게 붙는 한 줄이에요. 담당 팀이 바뀌면 여기서 고치면 돼요. 비워서 저장하면 기본 문구로 돌아가요.
+        메일의 인사말 박스 맨 아래에 작게 붙는 한 줄이에요. 끄면 이 문구 한 줄만 메일에서 빠져요. 담당 팀이 바뀌면 여기서 고치면 돼요. 비워서 저장하면 기본 문구로 돌아가요.
       </p>
       {(!supported || !toggleSupported) && (
         <p style={{ margin: "0 0 10px", fontSize: "var(--adm-fs-sm)", padding: "8px 10px", borderRadius: 6, background: "var(--color-warning-bg)", color: "var(--color-warning-fg)" }}>
