@@ -1,14 +1,13 @@
 "use client";
 
-// 설정 탭 — 뉴스레터 하단 상시 배너. 여러 개를 등록해 각각 켜고 끌 수 있다.
-// 한 번에 하나만 켤 수 있다(켜면 다른 배너는 자동으로 꺼짐). 여러 개를 동시에 노출하는 기능은 필요해질 때 추가. (저장 형식·메일 반영은 src/lib/footer-banners.ts)
+// 설정 탭 — 뉴스레터 하단 상시 배너. 템플릿 카드와 같은 목록형 화면.
+// 배너를 여러 개 등록해 두고 한 번에 하나만 켤 수 있다(켜면 다른 배너는 자동으로 꺼짐).
+// 여러 개를 동시에 노출하는 기능은 필요해질 때 추가. 저장 형식·메일 반영은 src/lib/footer-banners.ts
 import { useEffect, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
-import { Button, Switch } from "@/components/admin/ui";
+import { Plus } from "lucide-react";
+import { Badge, Button, Field, Modal, Switch } from "@/components/admin/ui";
 import SettingsCard from "@/components/admin/SettingsCard";
 import { type FooterBannerItem } from "@/lib/footer-banners";
-
-type Draft = FooterBannerItem & { file?: File | null };
 
 function newId() {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `b${Date.now()}${Math.random().toString(16).slice(2, 6)}`;
@@ -23,12 +22,34 @@ async function uploadImage(file: File): Promise<string> {
   return json.url as string;
 }
 
+function FilePreview({ file }: { file: File }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const reader = new FileReader();
+    reader.onload = () => { if (alive) setUrl(typeof reader.result === "string" ? reader.result : null); };
+    reader.readAsDataURL(file);
+    return () => { alive = false; };
+  }, [file]);
+  return (
+    <span style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {url && <img src={url} alt="" style={{ maxHeight: 110, maxWidth: "100%", objectFit: "contain", borderRadius: 4 }} />}
+      <span className="adm-sub" style={{ margin: 0 }}>{file.name}</span>
+    </span>
+  );
+}
+
+// 팝업으로 추가·수정 — editId 가 없으면 새 배너
+type Editor = { editId: string | null; file: File | null; link: string };
+
 export default function FooterBannersCard({ onSaved }: { onSaved?: () => void }) {
-  const [banners, setBanners] = useState<Draft[]>([]);
+  const [banners, setBanners] = useState<FooterBannerItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [editorError, setEditorError] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -43,101 +64,132 @@ export default function FooterBannersCard({ onSaved }: { onSaved?: () => void })
     return () => { alive = false; };
   }, []);
 
-  // 목록 전체를 저장 — 새로 고른 이미지는 먼저 올린 뒤 주소를 받아 함께 저장
-  async function persist(list: Draft[]) {
-    setBusy(true); setError(null); setSaved(false);
+  // 목록 전체를 저장하고 서버가 돌려준 목록으로 화면을 맞춘다. 실패하면 오류 문구를 던진다.
+  async function save(list: FooterBannerItem[]) {
+    const res = await fetch("/api/admin/newsletter/footer-banner", {
+      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ banners: list }),
+    });
+    const json = await res.json();
+    if (!Array.isArray(json.data)) throw new Error(json.error ?? "저장 실패");
+    setBanners(json.data);
+    onSaved?.();
+  }
+
+  async function run(list: FooterBannerItem[]) {
+    setBusy(true); setError(null);
+    try { await save(list); }
+    catch (e) { setError(e instanceof Error ? e.message : "저장 실패"); }
+    finally { setBusy(false); }
+  }
+
+  // 한 번에 하나만 노출 — 하나를 켜면 켜져 있던 다른 배너는 자동으로 꺼진다
+  const toggle = (id: string, next: boolean) =>
+    run(banners.map((b) => (b.id === id ? { ...b, enabled: next } : next ? { ...b, enabled: false } : b)));
+
+  const remove = (b: FooterBannerItem, i: number) => {
+    if (!window.confirm(`배너 ${i + 1}을 삭제할까요?\n이미 발송한 메일에는 영향이 없고, 켜져 있었다면 다음 발송부터 빠집니다.`)) return;
+    void run(banners.filter((x) => x.id !== b.id));
+  };
+
+  const openAdd = () => { setEditorError(null); setEditor({ editId: null, file: null, link: "" }); };
+  const openEdit = (b: FooterBannerItem) => { setEditorError(null); setEditor({ editId: b.id, file: null, link: b.link_url ?? "" }); };
+
+  async function submitEditor() {
+    if (!editor) return;
+    const current = editor.editId ? banners.find((b) => b.id === editor.editId) : null;
+    if (!current && !editor.file) return;
+    setBusy(true); setEditorError(null);
     try {
-      const out: FooterBannerItem[] = [];
-      for (const b of list) {
-        const image_url = b.file ? await uploadImage(b.file) : b.image_url;
-        if (!image_url) continue;   // 이미지가 없는 새 칸은 저장하지 않음
-        out.push({ id: b.id, image_url, link_url: b.link_url?.trim() || undefined, enabled: b.enabled });
-      }
-      const res = await fetch("/api/admin/newsletter/footer-banner", {
-        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ banners: out }),
-      });
-      const json = await res.json();
-      if (!Array.isArray(json.data)) throw new Error(json.error ?? "저장 실패");
-      // 아직 이미지가 없는 새 칸은 화면에 그대로 남긴다
-      setBanners([...json.data, ...list.filter((b) => !b.file && !b.image_url)]);
-      setSaved(true); onSaved?.();
-      setTimeout(() => setSaved(false), 2000);
+      const image_url = editor.file ? await uploadImage(editor.file) : current!.image_url;
+      const link_url = editor.link.trim() || undefined;
+      const list = current
+        ? banners.map((b) => (b.id === current.id ? { ...b, image_url, link_url } : b))
+        : [...banners, { id: newId(), image_url, link_url, enabled: !banners.some((b) => b.enabled) }];
+      await save(list);
+      setEditor(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "저장 실패");
+      setEditorError(e instanceof Error ? e.message : "저장 실패");
     } finally {
       setBusy(false);
     }
   }
 
-  const patch = (id: string, p: Partial<Draft>) => setBanners((bs) => bs.map((b) => (b.id === id ? { ...b, ...p } : b)));
-  const toggle = (b: Draft, next: boolean) => {
-    // 한 번에 하나만 노출 — 하나를 켜면 켜져 있던 다른 배너는 자동으로 꺼진다
-    const list = banners.map((x) => (x.id === b.id ? { ...x, enabled: next } : next ? { ...x, enabled: false } : x));
-    setBanners(list);
-    if (b.image_url || b.file) void persist(list);   // 이미지가 있는 배너는 누르는 즉시 저장
-  };
-  const remove = (b: Draft) => {
-    if ((b.image_url || b.file) && !window.confirm("이 배너를 삭제할까요? 다음 발송부터 메일에서 빠집니다.")) return;
-    const list = banners.filter((x) => x.id !== b.id);
-    setBanners(list);
-    if (b.image_url) void persist(list);
-  };
-
-  const onCount = banners.filter((b) => b.enabled && (b.image_url || b.file)).length;
-  const summary = loading ? "불러오는 중…" : onCount > 0 ? `${onCount}개 노출 중` : "꺼짐";
+  const onCount = banners.filter((b) => b.enabled).length;
+  const summary = loading ? "불러오는 중…" : onCount > 0 ? "1개 노출 중" : banners.length > 0 ? `${banners.length}개 등록 · 꺼짐` : "꺼짐";
+  const editing = editor?.editId ? banners.find((b) => b.id === editor.editId) : null;
 
   return (
     <SettingsCard title="하단 상시 배너" summary={summary}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        <p style={{ margin: 0, fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
+      <p className="adm-field__label" style={{ marginBottom: 8 }}>등록된 배너</p>
+      {banners.length > 0 ? (
+        <div className="adm-rows" style={{ marginBottom: 20 }}>
+          {banners.map((b, i) => (
+            <div key={b.id} className="adm-row">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={b.image_url} alt="" style={{ width: 160, aspectRatio: "560 / 140", objectFit: "cover", borderRadius: 6, border: "1px solid var(--adm-line)", background: "var(--surface-container)", flexShrink: 0 }} />
+              <div className="adm-row__main">
+                <div className="adm-row__name">
+                  <span>배너 {i + 1}</span>
+                  {b.enabled && <Badge tone="success">노출 중</Badge>}
+                </div>
+                <div className="adm-row__meta" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {b.link_url ? `링크 ${b.link_url}` : "클릭 링크 없음"}
+                </div>
+              </div>
+              <div className="adm-row__actions">
+                <Switch checked={b.enabled} label={`배너 ${i + 1} 노출`} disabled={busy} onChange={(next) => void toggle(b.id, next)} />
+                <Button size="sm" disabled={busy} onClick={() => openEdit(b)}>수정</Button>
+                <Button size="sm" variant="danger" disabled={busy} onClick={() => remove(b, i)}>삭제</Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        !loading && <p className="adm-hint" style={{ margin: "0 0 20px" }}>등록된 배너가 없어요. 오른쪽 아래 [새 배너 추가]로 만들어 주세요.</p>
+      )}
+
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+        <p className="adm-hint" style={{ margin: 0, lineHeight: 1.6 }}>
           배너를 여러 개 등록해 두고, 노출할 배너 하나만 켤 수 있습니다. 권장 사이즈: 가로 560px, 세로는 자유(보통 120~160px), PNG/JPG
         </p>
-
-        {!loading && banners.length === 0 && (
-          <p style={{ margin: 0, fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)" }}>등록된 배너가 없어요. 아래 [배너 추가]로 만들어 주세요.</p>
-        )}
-
-        {banners.map((b, i) => (
-          <div key={b.id} style={{ display: "flex", flexDirection: "column", gap: 8, padding: 12, maxWidth: 460, borderRadius: 10, border: "1px solid var(--surface-container-highest)", background: "var(--surface-container-lowest)" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <Switch checked={b.enabled} label={`배너 ${i + 1} 노출`} disabled={busy} onChange={(next) => toggle(b, next)} />
-              <span style={{ fontSize: "var(--adm-fs-base)", fontWeight: 600, flex: 1 }}>배너 {i + 1} · {b.enabled ? "노출 중" : "꺼짐"}</span>
-              <Button variant="ghost" icon aria-label={`배너 ${i + 1} 삭제`} disabled={busy} onClick={() => remove(b)}><Trash2 size={16} /></Button>
-            </div>
-
-            {b.image_url && !b.file && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={b.image_url} alt="" style={{ width: "100%", maxWidth: 300, borderRadius: 6, border: "1px solid var(--surface-container-highest)" }} />
-            )}
-
-            <label style={{
-              display: "block", padding: "8px 12px", borderRadius: 6, cursor: "pointer",
-              border: `1px dashed ${b.file ? "var(--primary)" : "var(--surface-container-highest)"}`,
-              background: "var(--surface-container-lowest)",
-            }}>
-              <span style={{ fontSize: "var(--adm-fs-sm)", fontWeight: 600 }}>
-                {b.file ? `선택됨: ${b.file.name}` : b.image_url ? "이미지 교체하기" : "이미지 선택"}
-              </span>
-              <input type="file" accept="image/png,image/jpeg,image/webp" style={{ display: "none" }}
-                onChange={(e) => patch(b.id, { file: e.target.files?.[0] ?? null })} />
-            </label>
-
-            <input type="text" placeholder="클릭 시 이동할 링크 (선택사항)" value={b.link_url ?? ""}
-              onChange={(e) => patch(b.id, { link_url: e.target.value })} className="adm-input" />
-          </div>
-        ))}
-
-        {error && <p style={{ margin: 0, fontSize: "var(--adm-fs-sm)", color: "var(--color-danger)" }}>{error}</p>}
-
-        <div style={{ display: "flex", gap: 8 }}>
-          <Button disabled={busy} onClick={() => setBanners((bs) => [...bs, { id: newId(), image_url: "", enabled: !bs.some((x) => x.enabled) }])}>
-            <Plus size={14} />배너 추가
-          </Button>
-          <Button variant="primary" disabled={busy || banners.length === 0} onClick={() => void persist(banners)}>
-            {busy ? "저장 중…" : saved ? "저장됨 ✓" : "저장"}
-          </Button>
-        </div>
+        <Button variant="primary" disabled={busy} onClick={openAdd} style={{ marginLeft: "auto" }}><Plus size={14} /> 새 배너 추가</Button>
       </div>
+      {error && !editor && <p className="adm-error" style={{ marginTop: 8 }}>{error}</p>}
+
+      {editor && (
+        <Modal
+          title={editing ? "배너 수정" : "새 배너 추가"}
+          width={560}
+          onClose={() => { if (!busy) setEditor(null); }}
+          error={editorError}
+          footer={<>
+            <Button onClick={() => setEditor(null)} disabled={busy}>취소</Button>
+            <Button variant="primary" onClick={() => void submitEditor()} disabled={busy || (!editing && !editor.file)}>
+              {busy ? "저장 중..." : editing ? "저장" : "추가"}
+            </Button>
+          </>}
+        >
+          <div style={{ display: "flex", flexDirection: "column", gap: 16, padding: "16px 0 8px" }}>
+            <div>
+              <span className="adm-field__label">배너 이미지 {!editing && "*"} <span className="adm-field__hint">(가로 560px 권장, 세로 120~160px)</span></span>
+              <label className={`adm-drop${editor.file ? " adm-drop--filled" : ""}`} style={{ minHeight: 120 }}>
+                <input type="file" accept="image/png,image/jpeg,image/webp" style={{ display: "none" }}
+                  onChange={(e) => { const f = e.target.files?.[0] ?? null; setEditor((ed) => (ed ? { ...ed, file: f } : ed)); }} />
+                {editor.file ? <FilePreview file={editor.file} />
+                  : editing ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <span><img src={editing.image_url} alt="" style={{ maxHeight: 110, maxWidth: "100%", objectFit: "contain", borderRadius: 4 }} /><br />클릭해서 이미지 교체</span>
+                  ) : <span>클릭해서 이미지 선택<br />PNG/JPG</span>}
+              </label>
+              {editor.file && <button type="button" className="adm-link adm-link--danger" style={{ marginTop: 4 }} onClick={() => setEditor((ed) => (ed ? { ...ed, file: null } : ed))}>이미지 제거</button>}
+            </div>
+            <Field label="클릭 시 이동할 링크" hint="(선택)">
+              <input className="adm-input" type="text" placeholder="https://" value={editor.link}
+                onChange={(e) => { const v = e.target.value; setEditor((ed) => (ed ? { ...ed, link: v } : ed)); }} />
+            </Field>
+          </div>
+        </Modal>
+      )}
     </SettingsCard>
   );
 }
