@@ -1,7 +1,7 @@
 "use client";
 
 // 설정 탭 — 뉴스레터 하단 상시 배너. 여러 개를 등록해 각각 켜고 끌 수 있다.
-// 켜진 배너는 다음 발송부터 등록 순서대로 메일 하단에 모두 노출된다. (저장 형식·메일 반영은 src/lib/footer-banners.ts)
+// 한 번에 하나만 켤 수 있다(켜면 다른 배너는 자동으로 꺼짐). 여러 개를 동시에 노출하는 기능은 필요해질 때 추가. (저장 형식·메일 반영은 src/lib/footer-banners.ts)
 import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button, Switch } from "@/components/admin/ui";
@@ -71,7 +71,8 @@ export default function FooterBannersCard({ onSaved }: { onSaved?: () => void })
 
   const patch = (id: string, p: Partial<Draft>) => setBanners((bs) => bs.map((b) => (b.id === id ? { ...b, ...p } : b)));
   const toggle = (b: Draft, next: boolean) => {
-    const list = banners.map((x) => (x.id === b.id ? { ...x, enabled: next } : x));
+    // 한 번에 하나만 노출 — 하나를 켜면 켜져 있던 다른 배너는 자동으로 꺼진다
+    const list = banners.map((x) => (x.id === b.id ? { ...x, enabled: next } : next ? { ...x, enabled: false } : x));
     setBanners(list);
     if (b.image_url || b.file) void persist(list);   // 이미지가 있는 배너는 누르는 즉시 저장
   };
@@ -89,7 +90,7 @@ export default function FooterBannersCard({ onSaved }: { onSaved?: () => void })
     <SettingsCard title="하단 상시 배너" summary={summary}>
       <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 460 }}>
         <p style={{ margin: 0, fontSize: "var(--adm-fs-sm)", color: "var(--on-surface-variant)", lineHeight: 1.6 }}>
-          배너를 여러 개 등록하고 각각 켜고 끌 수 있습니다. 켜 둔 배너는 다음 발송부터 등록 순서대로 모두 노출됩니다. 권장 사이즈: 가로 560px, 세로는 자유(보통 120~160px), PNG/JPG
+          배너를 여러 개 등록해 두고, 노출할 배너 하나만 켤 수 있습니다. 다른 배너를 켜면 켜져 있던 배너는 자동으로 꺼지고, 켜 둔 배너는 다음 발송부터 계속 노출됩니다. 권장 사이즈: 가로 560px, 세로는 자유(보통 120~160px), PNG/JPG
         </p>
 
         {!loading && banners.length === 0 && (
@@ -129,7 +130,7 @@ export default function FooterBannersCard({ onSaved }: { onSaved?: () => void })
         {error && <p style={{ margin: 0, fontSize: "var(--adm-fs-sm)", color: "var(--color-danger)" }}>{error}</p>}
 
         <div style={{ display: "flex", gap: 8 }}>
-          <Button disabled={busy} onClick={() => setBanners((bs) => [...bs, { id: newId(), image_url: "", enabled: true }])}>
+          <Button disabled={busy} onClick={() => setBanners((bs) => [...bs, { id: newId(), image_url: "", enabled: !bs.some((x) => x.enabled) }])}>
             <Plus size={14} />배너 추가
           </Button>
           <Button variant="primary" disabled={busy || banners.length === 0} onClick={() => void persist(banners)}>

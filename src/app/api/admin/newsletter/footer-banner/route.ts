@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { normalizeFooterBanners, type FooterBannerItem } from "@/lib/footer-banners";
 
 // 뉴스레터 하단 상시 배너 — 발송마다 고르는 게 아니라, 켜 둔 배너가 다음 발송부터 계속 노출된다.
-// 여러 개를 등록해 각각 켜고 끌 수 있고, 켜진 배너는 등록 순서대로 위에서 아래로 모두 보인다.
+// 여러 개를 등록해 두되 한 번에 하나만 켤 수 있다(PUT 에서 강제).
 // GET: 목록 / PUT: { banners: [...] } 전체 목록을 통째로 저장
 export async function GET() {
   const unauth = await requireAdmin();
@@ -26,7 +26,14 @@ export async function PUT(req: NextRequest) {
   catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
   if (!Array.isArray(body.banners)) return NextResponse.json({ error: "banners 배열이 필요합니다." }, { status: 400 });
 
-  const banners: FooterBannerItem[] = normalizeFooterBanners({ banners: body.banners });
+  // 한 번에 하나만 노출 — 켜진 배너가 여러 개 들어오면 맨 앞 하나만 남기고 끈다
+  let seenOn = false;
+  const banners: FooterBannerItem[] = normalizeFooterBanners({ banners: body.banners }).map((b) => {
+    if (!b.enabled) return b;
+    if (seenOn) return { ...b, enabled: false };
+    seenOn = true;
+    return b;
+  });
 
   const supabase = createAdminClient();
   const { data: existing } = await supabase
