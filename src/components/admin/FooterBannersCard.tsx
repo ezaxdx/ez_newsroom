@@ -41,7 +41,7 @@ function FilePreview({ file }: { file: File }) {
 }
 
 // 팝업으로 추가·수정 — editId 가 없으면 새 배너
-type Editor = { editId: string | null; file: File | null; link: string };
+type Editor = { editId: string | null; name: string; file: File | null; link: string };
 
 export default function FooterBannersCard({ onSaved }: { onSaved?: () => void }) {
   const [banners, setBanners] = useState<FooterBannerItem[]>([]);
@@ -87,12 +87,12 @@ export default function FooterBannersCard({ onSaved }: { onSaved?: () => void })
     run(banners.map((b) => (b.id === id ? { ...b, enabled: next } : next ? { ...b, enabled: false } : b)));
 
   const remove = (b: FooterBannerItem, i: number) => {
-    if (!window.confirm(`배너 ${i + 1}을 삭제할까요?\n이미 발송한 메일에는 영향이 없고, 켜져 있었다면 다음 발송부터 빠집니다.`)) return;
+    if (!window.confirm(`"${b.name || `배너 ${i + 1}`}" 배너를 삭제할까요?\n이미 발송한 메일에는 영향이 없고, 켜져 있었다면 다음 발송부터 빠집니다.`)) return;
     void run(banners.filter((x) => x.id !== b.id));
   };
 
-  const openAdd = () => { setEditorError(null); setEditor({ editId: null, file: null, link: "" }); };
-  const openEdit = (b: FooterBannerItem) => { setEditorError(null); setEditor({ editId: b.id, file: null, link: b.link_url ?? "" }); };
+  const openAdd = () => { setEditorError(null); setEditor({ editId: null, name: "", file: null, link: "" }); };
+  const openEdit = (b: FooterBannerItem) => { setEditorError(null); setEditor({ editId: b.id, name: b.name ?? "", file: null, link: b.link_url ?? "" }); };
 
   async function submitEditor() {
     if (!editor) return;
@@ -102,9 +102,10 @@ export default function FooterBannersCard({ onSaved }: { onSaved?: () => void })
     try {
       const image_url = editor.file ? await uploadImage(editor.file) : current!.image_url;
       const link_url = editor.link.trim() || undefined;
+      const name = editor.name.trim() || undefined;
       const list = current
-        ? banners.map((b) => (b.id === current.id ? { ...b, image_url, link_url } : b))
-        : [...banners, { id: newId(), image_url, link_url, enabled: !banners.some((b) => b.enabled) }];
+        ? banners.map((b) => (b.id === current.id ? { ...b, name, image_url, link_url } : b))
+        : [...banners, { id: newId(), name, image_url, link_url, enabled: !banners.some((b) => b.enabled) }];
       await save(list);
       setEditor(null);
     } catch (e) {
@@ -129,7 +130,7 @@ export default function FooterBannersCard({ onSaved }: { onSaved?: () => void })
               <img src={b.image_url} alt="" style={{ width: 160, aspectRatio: "560 / 140", objectFit: "cover", borderRadius: 6, border: "1px solid var(--adm-line)", background: "var(--surface-container)", flexShrink: 0 }} />
               <div className="adm-row__main">
                 <div className="adm-row__name">
-                  <span>배너 {i + 1}</span>
+                  <span>{b.name || `배너 ${i + 1}`}</span>
                   {b.enabled && <Badge tone="success">노출 중</Badge>}
                 </div>
                 <div className="adm-row__meta" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -137,7 +138,7 @@ export default function FooterBannersCard({ onSaved }: { onSaved?: () => void })
                 </div>
               </div>
               <div className="adm-row__actions">
-                <Switch checked={b.enabled} label={`배너 ${i + 1} 노출`} disabled={busy} onChange={(next) => void toggle(b.id, next)} />
+                <Switch checked={b.enabled} label={`${b.name || `배너 ${i + 1}`} 노출`} disabled={busy} onChange={(next) => void toggle(b.id, next)} />
                 <Button size="sm" disabled={busy} onClick={() => openEdit(b)}>수정</Button>
                 <Button size="sm" variant="danger" disabled={busy} onClick={() => remove(b, i)}>삭제</Button>
               </div>
@@ -170,6 +171,11 @@ export default function FooterBannersCard({ onSaved }: { onSaved?: () => void })
           </>}
         >
           <div style={{ display: "flex", flexDirection: "column", gap: 16, padding: "16px 0 8px" }}>
+            <Field label="배너 이름" hint="(관리 화면에서만 보이는 이름 · 메일에는 나오지 않아요)">
+              <input className="adm-input" type="text" placeholder="예: 12월 설문 이벤트" maxLength={60} value={editor.name} autoFocus
+                onChange={(e) => { const v = e.target.value; setEditor((ed) => (ed ? { ...ed, name: v } : ed)); }} />
+            </Field>
+
             <div>
               <span className="adm-field__label">배너 이미지 {!editing && "*"} <span className="adm-field__hint">(가로 560px 권장, 세로 120~160px)</span></span>
               <label className={`adm-drop${editor.file ? " adm-drop--filled" : ""}`} style={{ minHeight: 120 }}>
