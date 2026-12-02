@@ -198,7 +198,19 @@ async function fetchAnalytics(from: string | null = null, to: string | null = nu
       .slice(0, 10);
 
     // ── 카테고리별 성과 ──
-    const articleMap = new Map((articles ?? []).map((a) => [a.id, a]));
+    // 기사 정보는 로그에 나온 기사만 id로 찾아온다. (news 전체를 한 번에 읽으면 1,000건에서 잘려
+    // 잘린 뒤의 기사가 "삭제된 기사"처럼 보이고 카테고리 집계에서도 빠진다.)
+    const loggedIds = new Set<string>();
+    for (const log of [...(detailLogs ?? []), ...(outboundLogs ?? []), ...(readLogs ?? [])]) {
+      if (log.news_id) loggedIds.add(log.news_id);
+    }
+    const articleMap = new Map<string, { id: string; title: string | null; category: string | null }>();
+    for (const a of articles ?? []) articleMap.set(a.id, a);
+    const missingIds = [...loggedIds].filter((id) => !articleMap.has(id));
+    for (let i = 0; i < missingIds.length; i += 100) {
+      const { data: found } = await db.from("news").select("id, title, category").in("id", missingIds.slice(i, i + 100));
+      for (const a of found ?? []) articleMap.set(a.id, a);
+    }
     const catPageViews: Record<string, number>   = {};
     const catDetails:   Record<string, number>   = {};
     const catOut:       Record<string, number>   = {};
@@ -262,10 +274,12 @@ async function fetchAnalytics(from: string | null = null, to: string | null = nu
     const artOut:     Record<string, number> = {};
     for (const log of detailLogs ?? [])  artDetails[log.news_id] = (artDetails[log.news_id] ?? 0) + 1;
     for (const log of outboundLogs ?? []) artOut[log.news_id]    = (artOut[log.news_id]    ?? 0) + 1;
+    // 이미 지워진 기사는 제목을 알 수 없으므로 순위에서 뺀다 (남은 기사로 5개를 채움)
     const topArticles = Object.entries(artDetails)
-      .map(([id, dv]) => {
+      .flatMap(([id, dv]) => {
         const art = articleMap.get(id);
-        return { title: art?.title ?? "(삭제된 기사)", category: art?.category ?? "-", detail_views: dv, outbound: artOut[id] ?? 0 };
+        if (!art) return [];
+        return [{ title: art.title ?? "(제목 없음)", category: art.category ?? "-", detail_views: dv, outbound: artOut[id] ?? 0 }];
       })
       .sort((a, b) => b.detail_views - a.detail_views)
       .slice(0, 5);
