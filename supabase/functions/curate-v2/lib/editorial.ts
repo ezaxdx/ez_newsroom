@@ -1,4 +1,5 @@
 import type { WorkRow } from './queue.ts';
+import { geminiGenerateUrl } from "../../_shared/gemini.ts";
 
 export const EDITORIAL_START = Date.parse('2026-11-17T00:00:00+09:00');
 type Choice = { key: string; reason: string };
@@ -65,7 +66,7 @@ JSON만 출력: {"groups":[{"category":"MICE","choices":[{"key":"입력 key","re
       let response:Response|undefined;
       for(let attempt=0;attempt<2;attempt++) {
         try {
-          const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${opts.apiKey}`,{
+          const res=await fetch(geminiGenerateUrl(opts.apiKey),{
             method:'POST',headers:{'Content-Type':'application/json'},body,signal:AbortSignal.timeout(Math.max(1,deadline-Date.now()))});
           if(!res.ok)throw Object.assign(new Error(`편집 순서 판단 HTTP ${res.status}`),{retryable:res.status===429 || res.status>=500});
           response=res;break;

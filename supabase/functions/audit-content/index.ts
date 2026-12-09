@@ -2,6 +2,7 @@
 // 발행된 기사의 제목·요약·본문이 원문에 충실한지(할루시네이션·왜곡 여부) Gemini로 재검증.
 // 이미 감사한 기사(audited_at 존재)는 건너뛰어 실행할 때마다 새로 생성된 기사만 처리.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { geminiGenerateUrl } from "../_shared/gemini.ts";
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -70,7 +71,7 @@ JSON으로만 응답하세요 (마크다운 없이):
 
   try {
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+      geminiGenerateUrl(apiKey),
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },

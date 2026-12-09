@@ -1,5 +1,6 @@
 // curate-v2 기사 작성 (Gemini) — v1 프롬프트를 이어받고, 카테고리가 겹칠 때만 AI가 카테고리를 판단
 import { sleep } from "./util.ts";
+import { geminiGenerateUrl } from "../../_shared/gemini.ts";
 
 export type CatSetting = { audience: string; persona: string; keywords: string[] };
 export interface GenInput {
@@ -174,7 +175,7 @@ ${i.text.slice(0, 5000)}`;
   let lastError = "";
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${i.apiKey}`, {
+      const res = await fetch(geminiGenerateUrl(i.apiKey), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: judgeGenConfig(false) }),
@@ -231,7 +232,7 @@ ${i.text.slice(0, 3500)}`;
   for (let attempt = 0; attempt < 2; attempt++) {
     if (i.deadline != null && i.deadline - Date.now() < 2000) return { ok: false, error: "실행 시간 부족: 다음 회차에서 재시도" };
     try {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${i.apiKey}`, {
+      const res = await fetch(geminiGenerateUrl(i.apiKey), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: judgeGenConfig(true) }),
@@ -274,7 +275,7 @@ ${(i.b.text ?? "").slice(0, 400)}`;
   for (let attempt = 0; attempt < 2; attempt++) {
     if (i.deadline != null && i.deadline - Date.now() < 2000) return null;
     try {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${i.apiKey}`, {
+      const res = await fetch(geminiGenerateUrl(i.apiKey), {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: judgeGenConfig(true) }),
         signal: AbortSignal.timeout(Math.max(1, Math.min(20000, (i.deadline ?? Infinity) - Date.now() - 1000))),
@@ -442,7 +443,7 @@ export async function generateArticle(i: GenInput): Promise<{ ok: true; value: G
     if (i.deadline != null && i.deadline - Date.now() < 2000) return { ok: false, error: "실행 시간 부족: 다음 회차에서 재시도" };
     try {
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${i.apiKey}`,
+        geminiGenerateUrl(i.apiKey),
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
