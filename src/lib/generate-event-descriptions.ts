@@ -4,7 +4,7 @@
  * 생성 후 DB에 캐시 저장
  */
 
-import { geminiGenerateUrl } from "@/lib/gemini";
+import { geminiGenerateUrl, GEMINI_QUICK_THINKING } from "@/lib/gemini";
 
 type EventInput = {
   id: string;
@@ -66,7 +66,7 @@ JSON 배열로만 출력 (다른 설명 없이): ["소개1", "소개2", ...]`;
           generationConfig: {
             temperature: 0.7,
             maxOutputTokens: 256,
-            thinkingConfig: { thinkingBudget: 0 },
+            thinkingConfig: GEMINI_QUICK_THINKING,
           },
         }),
       }

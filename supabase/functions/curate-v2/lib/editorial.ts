@@ -1,5 +1,5 @@
 import type { WorkRow } from './queue.ts';
-import { geminiGenerateUrl } from "../../_shared/gemini.ts";
+import { geminiGenerateUrl, GEMINI_QUICK_THINKING } from "../../_shared/gemini.ts";
 
 export const EDITORIAL_START = Date.parse('2026-11-17T00:00:00+09:00');
 type Choice = { key: string; reason: string };
@@ -62,7 +62,7 @@ export async function rankEditorial(rows: WorkRow[], opts: {
 기사: ${JSON.stringify(input)}
 JSON만 출력: {"groups":[{"category":"MICE","choices":[{"key":"입력 key","reason":"선정 이유 1문장"}],"important_events":[]}]}. 모든 카테고리를 정확히 한번씩 포함하세요. 각 choices에는 상위 2개 기사만 넣고(후보가 1개면 1개), 첫 기사가 TOP입니다. 같은 기사 key를 중복하지 마세요. 나머지 기사는 서버가 기존 점수로 뒤에 배치합니다.`;
       const deadline=Date.now()+Math.min(20000,opts.timeoutMs);
-      const body=JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0.2,thinkingConfig:{thinkingBudget:0},maxOutputTokens:2048}});
+      const body=JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0.2,thinkingConfig:GEMINI_QUICK_THINKING,maxOutputTokens:2048}});
       let response:Response|undefined;
       for(let attempt=0;attempt<2;attempt++) {
         try {

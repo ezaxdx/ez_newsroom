@@ -1,6 +1,6 @@
 // curate-v2 기사 작성 (Gemini) — v1 프롬프트를 이어받고, 카테고리가 겹칠 때만 AI가 카테고리를 판단
 import { sleep } from "./util.ts";
-import { geminiGenerateUrl } from "../../_shared/gemini.ts";
+import { geminiGenerateUrl, GEMINI_QUICK_THINKING } from "../../_shared/gemini.ts";
 
 export type CatSetting = { audience: string; persona: string; keywords: string[] };
 export interface GenInput {
@@ -118,7 +118,7 @@ const DOMAIN_DEFS = `① 스마트립: 지역 관광 자원과 사용자 데이�
 ⑦ AXDX: 이즈피엠피 사내 AI 전환을 추진하는 영역. AI 산업 전반의 기술·서비스·산업 적용 동향(외부 일반 AI 뉴스 포함)도 여기에 해당 (인공지능, 생성형 AI, AI 에이전트, AI 도입, 업무 자동화, 디지털 전환)`;
 
 /**
- * 판정 호출 설정. thinking=false 면 AI의 긴 사고 단계를 끔(thinkingBudget 0) → 응답이 몇 배 빨라짐.
+ * 판정 호출 설정. thinking=false 면 AI의 긴 사고 단계를 줄임(thinkingLevel low, 모델 호환 때문에 예전 thinkingBudget 0 에서 변경) → 응답이 몇 배 빨라짐.
  * 관리자 판정 기준으로 시험한 결과가 호출마다 달라서 따로 정함:
  *  · 사업영역: 끄면 오히려 정답에 가까워짐 (일치 3/11 → 5/11, 3개 이상 태그 8건 → 1건) → 끔
  *  · 적합성:   끄면 대기열 기사가 "싣지 않음"으로 떨어지는 등 경계 판정이 나빠짐 (11/12 → 10/12) → 켬(기본)
@@ -126,7 +126,7 @@ const DOMAIN_DEFS = `① 스마트립: 지역 관광 자원과 사용자 데이�
 const judgeGenConfig = (thinking: boolean) => ({
   temperature: 0,
   responseMimeType: "application/json",
-  ...(thinking ? {} : { thinkingConfig: { thinkingBudget: 0 } }),
+  ...(thinking ? {} : { thinkingConfig: GEMINI_QUICK_THINKING }),
 });
 
 export type DomainJudgement = { ok: true; domains: string[]; evidence: Record<string, string> } | { ok: false; error: string };

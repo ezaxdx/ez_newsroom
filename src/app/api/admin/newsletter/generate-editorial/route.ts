@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { DEFAULT_EDITORIAL_PROMPT, fillEditorialPrompt } from "@/lib/editorial-prompt";
-import { geminiGenerateUrl } from "@/lib/gemini";
+import { geminiGenerateUrl, GEMINI_QUICK_THINKING } from "@/lib/gemini";
 
 export const maxDuration = 30;
 
@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
         generationConfig: {
           temperature: 0.85,
           maxOutputTokens: 1024,
-          thinkingConfig: { thinkingBudget: 0 },
+          thinkingConfig: GEMINI_QUICK_THINKING,
         },
       }),
     }

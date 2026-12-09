@@ -5,6 +5,13 @@ const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta";
 
 export const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
+/**
+ * "생각 단계를 거의 안 거치고 바로 답하게" 하는 설정. 모델마다 받는 값이 달라서 한 곳에서만 정한다.
+ *  · thinkingBudget:0 는 3.5 flash-lite 가 HTTP 400 으로 거부, thinkingLevel:"minimal" 은 3.8 flash 가 거부
+ *  · thinkingLevel:"low" 는 2.5·3.5 lite·3.6·3.8 모두 허용 (2026-12 확인)
+ */
+export const GEMINI_QUICK_THINKING = { thinkingLevel: "low" } as const;
+
 /** generateContent 호출 주소 */
 export function geminiGenerateUrl(apiKey: string): string {
   return `${GEMINI_BASE}/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
