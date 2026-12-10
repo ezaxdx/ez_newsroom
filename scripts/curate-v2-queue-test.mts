@@ -1,6 +1,6 @@
 // Offline regression tests. PGlite may be installed in a temporary directory:
 // CURATION_TEST_PGLITE=<absolute path to @electric-sql/pglite/dist/index.js>
-// node --experimental-strip-types --test scripts/curate-v2-queue-test.mts
+// node --experimental-strip-types --import 'data:text/javascript,globalThis.Deno={env:{get:()=>undefined}}' --test scripts/curate-v2-queue-test.mts
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
@@ -10,6 +10,68 @@ import { normalizeUrl, mapPool, calcScheduledRun } from '../supabase/functions/c
 import { normalizeUrl as appNormalize } from '../src/lib/normalize-url.ts';
 import { claimBatch, nextWindow, retryWork, queueCounts } from '../supabase/functions/curate-v2/lib/queue.ts';
 import { runCuration } from '../supabase/functions/curate-v2/lib/pipeline.ts';
+import { fetchWebList } from '../supabase/functions/curate-v2/lib/fetchers.ts';
+
+test('web list cancellation aborts the real request without retry or render fallback', async t => {
+  const originalFetch=globalThis.fetch;let calls=0,aborted=false;
+  t.after(()=>{globalThis.fetch=originalFetch;});
+  globalThis.fetch=async(_input,init)=>{
+    calls++;
+    return await new Promise<Response>((_resolve,reject)=>{
+      init!.signal!.addEventListener('abort',()=>{aborted=true;reject(init!.signal!.reason);},{once:true});
+    });
+  };
+  const controller=new AbortController();
+  const pending=fetchWebList('https://fixture.test/list',{render:true},{},controller.signal);
+  controller.abort(new Error('collection budget exhausted'));
+  assert.match((await pending).error ?? '',/collection budget exhausted/);
+  assert.equal(aborted,true);assert.equal(calls,1);
+});
+
+test('web sections checkpoint independently, resume failures only, dedupe and limit host concurrency', async t => {
+  const originalFetch=globalThis.fetch,originalNow=Date.now;
+  t.after(()=>{globalThis.fetch=originalFetch;Date.now=originalNow;});
+  let now=Date.parse('2026-12-10T00:00:00Z'),first=true,active=0,maxActive=0;
+  Date.now=()=>now;
+  const requests:string[]=[];const snapshots:any[]=[];
+  const urls=Array.from({length:6},(_,i)=>`https://fixture.test/list/${i+1}`);
+  const source={id:'web',source_name:'Web fixture',source_type:'web_list',url:urls[0],is_active:true,
+    default_category:'MICE',weight:8,fetch_config:{render:false,urls:[...urls.slice(1),urls[0]],link_pattern:'/article/'}};
+  const db:any={rpc:async(name:string,args:any)=>{
+    assert.equal(name,'save_curation_work');snapshots.push(structuredClone(args.p_snapshot));return {error:null};
+  },from:(table:string)=>{
+    const q:any={select(){return this;},eq(){return this;},gte(){return this;},order(){return this;},range(){return this;},limit(){return this;},update(){return this;},
+      single:async()=>({data:{auto_schedule:{days:[2,4],hour:8}},error:null}),
+      then(resolve:any){resolve({data:table==='rss_sources'?[source]:[],error:null});}};
+    return q;
+  }};
+  globalThis.fetch=async(input)=>{
+    const url=String(input);assert.ok(urls.includes(url),'only public-list mock requests allowed');
+    requests.push(url);active++;maxActive=Math.max(maxActive,active);
+    await new Promise(resolve=>setTimeout(resolve,2));active--;
+    if(url===urls[1]){if(first){now+=65000;first=false;}return new Response('slow source',{status:503});}
+    const n=url.split('/').at(-1);
+    const common=(n==='1'||n==='3')?'<a href="/article/common">공통 국제회의 개최 소식</a>':'';
+    return new Response(`${common}<a href="/article/${n}">국제회의 전시회 ${n} 개최 소식</a>`);
+  };
+  const batch:any={id:'batch',lease:'lease',window_start:'2026-12-07T23:00:00Z',window_end:'2026-12-09T23:00:00Z',snapshot:null};
+  const deps={supabase:db,env:(k:string)=>k==='GOOGLE_AI_API_KEY'?'fake':undefined,log:()=>{}};
+  const options={dry:true,stopAfter:1,writeLog:false,budgetMs:105000,batch};
+  const firstResult:any=await runCuration(deps,options);
+  assert.equal(firstResult.phase,'collecting');assert.equal(firstResult.fetched,2);
+  assert.equal(snapshots.at(-1).collection.length,2,'first good section survives a failed peer and budget deferral');
+  batch.snapshot=snapshots.at(-1);
+  const second:any=await runCuration(deps,options);
+  assert.equal(second.phase,'collecting','failed URL still has a bounded final retry');
+  batch.snapshot=snapshots.at(-1);
+  const final:any=await runCuration(deps,options);
+  assert.equal(final.stopped_after,1);assert.equal(final.fetched,6,'cross-section duplicate counted once');
+  assert.equal(requests.filter(u=>u===urls[0]).length,1,'saved successful section never requested again');
+  assert.equal(requests.filter(u=>u===urls[1]).length,3,'only failed section retried, at most three times');
+  assert.ok(urls.filter(u=>u!==urls[1]).every(u=>requests.filter(v=>v===u).length===1));
+  assert.equal(maxActive,2,'six sections do not cause six simultaneous requests to one host');
+  assert.equal(snapshots.at(-1).collection.find((x:any)=>x.t.listUrl===urls[1]).attempts,3);
+});
 
 test('URL identity: tracking removed, article parameters and encoded separators retained', () => {
   const variants = ['https://www.example.com/news?id=123&utm_source=google', 'http://example.com/news?id=123#naver'];

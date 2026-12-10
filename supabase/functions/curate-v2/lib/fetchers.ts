@@ -42,10 +42,14 @@ async function httpGet(url: string, init: RequestInit & { timeoutMs?: number } =
   let lastErr: unknown;
   for (let i = 0; i < tries; i++) {
     try {
-      const res = await fetch(url, { ...init, signal: AbortSignal.timeout(init.timeoutMs ?? 12000) });
+      init.signal?.throwIfAborted();
+      const timeout = AbortSignal.timeout(init.timeoutMs ?? 12000);
+      const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
+      const res = await fetch(url, { ...init, signal });
       return res;
     } catch (e) {
       lastErr = e;
+      if (init.signal?.aborted) throw e;
       if (i < tries - 1) await sleep(800);
     }
   }
@@ -246,11 +250,11 @@ export async function resolveGoogleNewsUrl(url: string): Promise<string | null> 
 }
 
 /* ── 렌더링 서비스 (JS로 목록을 불러오는 사이트용) ── */
-export async function fetchRendered(url: string, env: FetchEnv, format: "html" | "markdown" = "markdown"): Promise<string> {
+export async function fetchRendered(url: string, env: FetchEnv, format: "html" | "markdown" = "markdown", signal?: AbortSignal): Promise<string> {
   // X-No-Cache: 캐시된 "렌더링 전" 결과가 아니라 실제로 브라우저가 그려낸 결과를 받기 위함
   const headers: Record<string, string> = { "X-Return-Format": format, "X-No-Cache": "true" };
   if (env.jinaKey) headers["Authorization"] = `Bearer ${env.jinaKey}`;
-  const res = await httpGet(`https://r.jina.ai/${url}`, { headers, timeoutMs: 30000 }, 1);
+  const res = await httpGet(`https://r.jina.ai/${url}`, { headers, timeoutMs: 30000, signal }, 1);
   if (!res.ok) throw new Error(`렌더링 서비스 HTTP ${res.status}`);
   return await res.text();
 }
@@ -271,12 +275,13 @@ function markdownEntries(md: string, baseUrl: string, cfg: ListConfig): { url: s
 }
 
 /** 렌더링 서비스로 목록 가져오기 — markdown 으로 먼저, 기사가 부족하면 html(onclick 링크 등)로 한 번 더 */
-export async function renderAndExtract(url: string, cfg: ListConfig, env: FetchEnv): Promise<RawItem[]> {
+export async function renderAndExtract(url: string, cfg: ListConfig, env: FetchEnv, signal?: AbortSignal): Promise<RawItem[]> {
   let best: RawItem[] = [];
   let lastErr: unknown;
   for (const format of ["markdown", "html"] as const) {
+    signal?.throwIfAborted();
     try {
-      const body = await fetchRendered(url, env, format);
+      const body = await fetchRendered(url, env, format, signal);
       const items = format === "markdown" ? buildItems(markdownEntries(body, url, cfg), cfg) : extractListItems(body, url, cfg);
       if (items.length > best.length) best = items;
       if (best.length >= 2) break;
@@ -355,37 +360,38 @@ function buildItems(allEntries: { url: string; text: string; heading: string }[]
   }
   return items;
 }
-async function getListHtml(url: string, cfg: ListConfig): Promise<string> {
+async function getListHtml(url: string, cfg: ListConfig, signal?: AbortSignal): Promise<string> {
   const req = cfg.request;
   const headers: Record<string, string> = { "User-Agent": CHROME_UA, ...(req?.headers ?? {}) };
-  let init: RequestInit & { timeoutMs?: number } = { headers };
+  let init: RequestInit & { timeoutMs?: number } = { headers, signal };
   if (req?.method && req.method.toUpperCase() === "POST") {
     const fd = new FormData();
     for (const [k, v] of Object.entries(req.form ?? {})) fd.append(k, v);
-    init = { method: "POST", body: fd, headers };
+    init = { method: "POST", body: fd, headers, signal };
   }
   const res = await httpGet(url, init);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return await res.text();
 }
-export async function fetchWebList(url: string, cfg: ListConfig, env: FetchEnv): Promise<FetchResult> {
+export async function fetchWebList(url: string, cfg: ListConfig, env: FetchEnv, signal?: AbortSignal): Promise<FetchResult> {
   const urls = [url, ...(cfg.urls ?? [])];
   const all: RawItem[] = [];
   let mode = "direct";
   let firstError: string | undefined;
   for (const u of urls) {
+    signal?.throwIfAborted();
     let items: RawItem[] = [];
     if (cfg.render !== true) {
       try {
-        items = extractListItems(await getListHtml(u, cfg), u, cfg);
+        items = extractListItems(await getListHtml(u, cfg, signal), u, cfg);
       } catch (e) {
         firstError ??= (e as Error).message;
       }
     }
     // 직접 가져오기로 0건이면(JS로 목록을 그리는 사이트) 렌더링 서비스로 한 번 더 시도
-    if (items.length === 0 && cfg.render !== false) {
+    if (items.length === 0 && cfg.render !== false && !signal?.aborted) {
       try {
-        items = await renderAndExtract(u, cfg, env);
+        items = await renderAndExtract(u, cfg, env, signal);
         if (items.length) { mode = "render"; firstError = undefined; }
       } catch (e) {
         firstError ??= (e as Error).message;

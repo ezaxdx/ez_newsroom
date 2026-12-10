@@ -281,7 +281,7 @@ async function runCurationInner(deps: Deps, opts: RunOptions, logId: string | nu
   } else {
 
   const rawCands: { item: RawItem; src: SrcRef }[] = [];
-  interface Task { query?: string; key: string; run: () => Promise<FetchResult>; src: SrcRef; via: string }
+  interface Task { query?: string; key: string; run: () => Promise<FetchResult>; src: SrcRef; via: string; listUrl?: string }
   const tasks: Task[] = [];
   const srcRefOf = (s: Source, via: string): SrcRef => ({
     key: `src:${s.id}`, name: s.source_name, type: s.source_type, weight: s.weight ?? 0, category: (s.default_category ?? "MICE").toUpperCase(), via,
@@ -303,7 +303,11 @@ async function runCurationInner(deps: Deps, opts: RunOptions, logId: string | nu
       tasks.push({ query: s.url, key, via, src: srcRefOf(s, via), run: () => fetchRss(s.url) });
     } else if (t === "web_list" || t === "url") {
       const via = `web:${s.source_name}`;
-      tasks.push({ query: s.url, key, via, src: srcRefOf(s, via), run: () => fetchWebList(s.url, cfg, fenv) });
+      // One checkpoint/retry per URL: a slow section must not discard another section's candidates.
+      for (const url of new Set([s.url, ...(cfg.urls ?? [])])) {
+        tasks.push({ query: url, listUrl: url, key, via, src: srcRefOf(s, via),
+          run: () => fetchWebList(url, { ...cfg, urls: [] }, fenv, AbortSignal.timeout(38000)) });
+      }
     } else if (t === "json_list") {
       const via = `api:${s.source_name}`;
       tasks.push({ query: s.url, key, via, src: srcRefOf(s, via), run: () => fetchJsonList(s.url, cfg) });
@@ -322,7 +326,8 @@ async function runCurationInner(deps: Deps, opts: RunOptions, logId: string | nu
       tasks.push({ query: term, key, via: "google", src: ref, run: () => fetchGoogleSearch(term) });
     }
   }
-  const taskIdentity = (t: Task) => JSON.stringify([t.key, t.via, t.query]);
+  // Do not reuse an old bundled-URL checkpoint as a new single-URL result.
+  const taskIdentity = (t: Task) => JSON.stringify([t.key, t.via, t.query, t.listUrl ?? null]);
   const validTasks = new Set(tasks.map(taskIdentity));
   const taskResults: { t: Task; r: FetchResult; attempts: number }[] = (batch?.snapshot?.collection ?? []).filter(x=>validTasks.has(taskIdentity(x.t)));
   // A successful alternate engine for the same query is enough to continue.
@@ -347,10 +352,18 @@ async function runCurationInner(deps: Deps, opts: RunOptions, logId: string | nu
     if (batch) await supabase.from('curation_batches').update({ status: 'partial' }).eq('id',batch.id).eq('lease',batch.lease);
     return { ok: true, status: 'partial', phase: 'collecting', collection_pending: pendingSearches, fetched, batch_id: batch?.id, deferred: Math.max(1,pendingSearches), progress: taskResults.length, window_end: windowEnd } as any;
   };
-  for (let start=0; start<tasks.length; start+=6) {
-    const wave = tasks.slice(start,start+6).filter(t=>!collected.has(taskIdentity(t)));
-    if (!wave.length) continue;
+  const pendingTasks = tasks.filter(t=>!collected.has(taskIdentity(t)));
+  while (pendingTasks.length) {
     if (batch && overBudget(42_000)) return await finishCollectionLater();
+    const wave: Task[] = [];
+    const hostCounts = new Map<string, number>();
+    for (let i=0; i<pendingTasks.length && wave.length<6;) {
+      const t=pendingTasks[i];
+      const host=t.listUrl ? hostOf(normalizeUrl(t.listUrl)) : null;
+      if (host && (hostCounts.get(host) ?? 0)>=2) { i++; continue; }
+      if (host) hostCounts.set(host,(hostCounts.get(host) ?? 0)+1);
+      wave.push(t);pendingTasks.splice(i,1);
+    }
     const results = await mapPool(wave, 6, async (t) => {
       try { return { t, r: await withTimeout(t.run(), 40000, '목록 수집') }; }
       catch (e) { return { t, r: { items: [], error: (e as Error).message } as FetchResult }; }
@@ -364,12 +377,21 @@ async function runCurationInner(deps: Deps, opts: RunOptions, logId: string | nu
   }
   if (batch && taskResults.some(shouldRetry)) return await finishCollectionLater();
   const errorsBySource = new Map<string, string[]>();
+  const webItems = new Set<string>();
   for (const { t, r } of taskResults) {
     const st = stats.get(t.key)!;
-    if (r.error) (errorsBySource.get(t.key) ?? errorsBySource.set(t.key, []).get(t.key)!).push(`${t.via}: ${r.error}`);
+    if (r.error) (errorsBySource.get(t.key) ?? errorsBySource.set(t.key, []).get(t.key)!).push(`${t.via}${t.listUrl ? ` (${t.listUrl})` : ''}: ${r.error}`);
     if (r.mode) st.mode = r.mode;
-    st.fetched += r.items.length;
-    for (const item of r.items) rawCands.push({ item: { ...item, via: t.via }, src: t.src });
+    for (const item of r.items) {
+      // Preserve the same per-source URL deduplication that the bundled web fetcher performed.
+      if (t.listUrl) {
+        const key=JSON.stringify([t.key,item.link]);
+        if (webItems.has(key)) continue;
+        webItems.add(key);
+      }
+      st.fetched++;
+      rawCands.push({ item: { ...item, via: t.via }, src: t.src });
+    }
   }
   for (const [key, st] of stats) {
     if (st.status === "skipped") continue;
@@ -980,7 +1002,10 @@ async function runCurationInner(deps: Deps, opts: RunOptions, logId: string | nu
         last_error: st.error ?? null, ...(alerted ? { last_alerted_at: new Date().toISOString() } : {}),
       }).eq("id", s.id);
     });
-    const fallbackSources = [...stats.values()].filter(s=>s.status==='ok' && s.error && s.fetched>0);
+    const partialLists = [...stats.values()].filter(s=>s.status==='ok' && s.error && s.fetched>0 && ['web_list','url'].includes(s.type));
+    if (partialLists.length) alerts.push({title:'일부 목록 수집 오류 — 확보 후보 유지',level:'warning',
+      description:`${partialLists.map(s=>`${s.name}: 후보 ${s.fetched}건 보존. ${s.error}`).join('\n')}\n실패한 주소만 재시도한 뒤, 성공한 목록의 기사로 처리를 계속합니다.`});
+    const fallbackSources = [...stats.values()].filter(s=>s.status==='ok' && s.error && s.fetched>0 && !['web_list','url'].includes(s.type));
     if (fallbackSources.length) alerts.push({ title: '일부 검색 오류 — 대체 소스로 수집 계속', level: 'warning',
       description: `${fallbackSources.map(s=>`${s.name}: ${s.error} (다른 엔진에서 후보 ${s.fetched}건 확보)`).join('\n')}\n${batchStatus==='done' ? `최종 발행 ${results.published}건 완료.` : '확보한 후보를 처리 중이며 아직 최종 발행 전입니다.'}\n조치: 즉시 재실행할 필요는 없습니다. 최종 발행 완료 알림을 확인해주세요.` });
     // 오래된 대기열(30일 이상 미발행) 정리 — v1과 동일 (created_at 기준, 상한 200)
