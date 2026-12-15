@@ -22,14 +22,24 @@ export async function GET() {
   const issueIds = (data ?? []).map((i) => i.id);
   const openedCounts: Record<string, number> = {};
   if (issueIds.length > 0) {
-    const { data: openedLogs } = await supabase
-      .from("newsletter_send_logs")
-      .select("issue_id")
-      .in("issue_id", issueIds)
-      .not("opened_at", "is", null);
-    for (const l of openedLogs ?? []) {
-      const id = l.issue_id as string;
-      openedCounts[id] = (openedCounts[id] ?? 0) + 1;
+    // PostgREST 조회 상한에 잘려 최근 호가 0%로 보이지 않도록 ID 순으로 나눠 읽는다.
+    const PAGE_SIZE = 500;
+    let afterId: string | undefined;
+    while (true) {
+      let query = supabase.from("newsletter_send_logs")
+        .select("id, issue_id")
+        .in("issue_id", issueIds)
+        .not("opened_at", "is", null)
+        .order("id", { ascending: true }).limit(PAGE_SIZE);
+      if (afterId) query = query.gt("id", afterId);
+      const { data: openedLogs, error: openedError } = await query;
+      if (openedError) return NextResponse.json({ error: openedError.message }, { status: 500 });
+      for (const l of openedLogs ?? []) {
+        const id = l.issue_id as string;
+        openedCounts[id] = (openedCounts[id] ?? 0) + 1;
+      }
+      if (!openedLogs || openedLogs.length < PAGE_SIZE) break;
+      afterId = openedLogs[openedLogs.length - 1].id as string;
     }
   }
   const withOpened = (data ?? []).map((i) => ({ ...i, opened_count: openedCounts[i.id] ?? 0 }));
