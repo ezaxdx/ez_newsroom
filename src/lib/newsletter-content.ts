@@ -100,7 +100,7 @@ export async function selectEvents(supabase: SupabaseClient, opts: {
     const featuredRaw = existing.map((id) => byId.get(id)).filter((e): e is FeaturedEventRaw => !!e)
       .map((e) => ({ ...e, event_name: e.event_name ?? "", start_date: e.start_date ?? todayStr }))
       .sort((a, b) => a.start_date.localeCompare(b.start_date));
-    const upcoming = await weeklyList(supabase, { today, scoring, todayStr, endOfWeekStr, excludeIds: new Set(featuredRaw.map((e) => e.id)) });
+    const upcoming = await weeklyList(supabase, { today, scoring, todayStr, endOfWeekStr });
     return { featuredRaw: await withCrops(supabase, featuredRaw), upcoming, debug: { reused: true } };
   }
 
@@ -178,27 +178,42 @@ export async function selectEvents(supabase: SupabaseClient, opts: {
     })),
   ].sort((a, b) => a.start_date.localeCompare(b.start_date));
 
-  const upcoming = weeklyFromScored(scored, new Set(featuredRaw.map((e) => e.id)), endOfWeekStr);
+  // 주간 일정은 추천 슬롯 및 장소·날짜 기준 축약과 독립적으로 선정한다.
+  const upcoming = weeklyFromScored(scoredAll, endOfWeekStr);
   return {
     featuredRaw: await withCrops(supabase, featuredRaw), upcoming,
     debug: { pinned: pinnedRaw.map((e) => e.event_name), manual: manualPicks.map((e) => e.event_name), auto: autoPicks.map((e) => `${e.event_name}(${e._score})`), pool: scored.length },
   };
 }
 
-function weeklyFromScored(scored: PoolEvent[], excludeIds: Set<string>, endOfWeekStr: string): EventCard[] {
+// 연도·공백·구두점 차이만 흡수한다. 비슷한 이름이나 같은 장소의 다른 행사는 합치지 않는다.
+function weeklyEventKey(e: PoolEvent): string {
+  const name = (e.event_name ?? "").normalize("NFKC").toLowerCase()
+    .replace(/(^|[^0-9])20\d{2}년?(?=$|[^0-9])/g, "$1").replace(/[^\p{L}\p{N}]/gu, "");
+  const venue = (e.venue ?? "").normalize("NFKC").toLowerCase()
+    .replace(/coex/g, "코엑스").replace(/\([^)]*\)/g, "").replace(/[^\p{L}\p{N}]/gu, "");
+  // 이름·장소가 없으면 다른 행사와 묶지 않는다.
+  return name && venue ? `${name}:${e.start_date}:${venue}` : e.id;
+}
+
+function weeklyFromScored(scored: PoolEvent[], endOfWeekStr: string): EventCard[] {
+  const seen = new Set<string>();
   return scored.filter((e) => {
-    if (excludeIds.has(e.id)) return false;
     if (e.start_date > endOfWeekStr) return false;
     if (e._score < WEEKLY_LIST_MIN_SCORE) return false;
     const nl = (e.event_name ?? "").toLowerCase();
-    return !WEEKLY_EXCLUDE_KEYWORDS.some((kw) => nl.includes(kw.toLowerCase()));
+    if (WEEKLY_EXCLUDE_KEYWORDS.some((kw) => nl.includes(kw.toLowerCase()))) return false;
+    const key = weeklyEventKey(e);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
   }).sort((a, b) => a.start_date.localeCompare(b.start_date)).slice(0, 7).map((e) => ({
     name: e.event_name, start_date: e.start_date, end_date: e.end_date ?? null, venue: e.venue ?? null, website: e.website ?? null,
   }));
 }
 
 // 추천 행사를 재사용하는 경우에도 이번 주 행사 목록은 새로 계산
-async function weeklyList(supabase: SupabaseClient, o: { today: Date; scoring: ScoringContext; todayStr: string; endOfWeekStr: string; excludeIds: Set<string> }): Promise<EventCard[]> {
+async function weeklyList(supabase: SupabaseClient, o: { today: Date; scoring: ScoringContext; todayStr: string; endOfWeekStr: string }): Promise<EventCard[]> {
   const { data: pool } = await supabase.from("convention_events")
     .select("id, event_name, event_name_en, start_date, end_date, venue, website, category, industry, organizer, image_url, description, is_ezpmp_pick")
     .eq("is_published", true).neq("is_concurrent", true)
@@ -211,5 +226,5 @@ async function weeklyList(supabase: SupabaseClient, o: { today: Date; scoring: S
       industry: e.industry ?? null, organizer: e.organizer ?? null, venue: e.venue ?? "", start_date: e.start_date ?? o.todayStr,
     }, o.today, o.scoring),
   })).sort((a, b) => b._score - a._score);
-  return weeklyFromScored(scored, o.excludeIds, o.endOfWeekStr);
+  return weeklyFromScored(scored, o.endOfWeekStr);
 }
