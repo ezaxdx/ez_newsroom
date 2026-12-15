@@ -144,6 +144,7 @@ export async function POST(req: NextRequest) {
           total_sent,
           total_failed,
           status: "sent",
+          ...(batchSent > 0 ? { send_method: "manual" } : {}),
         }).eq("id", issue_id),
       ]);
     },

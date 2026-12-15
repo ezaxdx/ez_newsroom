@@ -146,7 +146,7 @@ export async function POST(req: NextRequest) {
             supabase.from("newsletter_send_logs")
               .insert(batchResults.map(r => ({ ...r, issue_id: issueId }))),
             supabase.from("newsletter_issues")
-              .update({ total_sent, total_failed })
+              .update({ total_sent, total_failed, ...(batchSent > 0 ? { send_method: "manual" } : {}) })
               .eq("id", issueId),
           ]);
         },
@@ -334,7 +334,7 @@ export async function POST(req: NextRequest) {
           supabase.from("newsletter_send_logs")
             .insert(batchResults.map(r => ({ ...r, issue_id: issueId2 }))),
           supabase.from("newsletter_issues")
-            .update({ total_sent: total_sent2, total_failed: total_failed2 })
+            .update({ total_sent: total_sent2, total_failed: total_failed2, ...(batchSent > 0 ? { send_method: "manual" } : {}) })
             .eq("id", issueId2),
         ]);
       },

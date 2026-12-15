@@ -2246,6 +2246,9 @@ export default function NewsletterPage() {
             const r = Array.isArray(i.newsletter_schedules) ? i.newsletter_schedules[0] : i.newsletter_schedules;
             if (r) {
               const when = `예약 시각: ${new Date(r.scheduled_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} (한국시간)`;
+              if (r.status === "cancelled" && i.send_method === "manual") {
+                return { label: "수동 발송", tip: `${when} · 예약 취소·중지 후 수동 발송` };
+              }
               return r.status === "cancelled" ? { label: "예약 취소·중지", tip: when, muted: true } : { label: "예약 발송", tip: when };
             }
             if (i.send_method === "auto") return { label: "자동 발송" };
